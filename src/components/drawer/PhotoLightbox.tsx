@@ -12,6 +12,8 @@ interface PhotoLightboxProps {
   onChangeIndex: (index: number) => void;
 }
 
+const withBase = (p: string) => (/^https?:\/\//.test(p) ? p : `${import.meta.env.BASE_URL}${p.replace(/^\/+/, '')}`);
+
 export const PhotoLightbox: React.FC<PhotoLightboxProps> = ({
   photos,
   currentIndex,
@@ -67,7 +69,7 @@ export const PhotoLightbox: React.FC<PhotoLightboxProps> = ({
             <ChevronLeft size={30} />
           </button>
         )}
-        <img key={photos[currentIndex]} src={photos[currentIndex]} alt={title} />
+        <img key={photos[currentIndex]} src={withBase(photos[currentIndex])} alt={title} />
         {showNavigation && (
           <button type="button" onClick={() => move(1)} aria-label={copy.nextPhotoAria}>
             <ChevronRight size={30} />
@@ -85,7 +87,7 @@ export const PhotoLightbox: React.FC<PhotoLightboxProps> = ({
               aria-label={copy.photoCount(index + 1, photos.length)}
               aria-current={index === currentIndex}
             >
-              <img src={src} loading="lazy" alt="" />
+              <img src={withBase(src)} loading="lazy" alt="" />
             </button>
           ))}
         </div>

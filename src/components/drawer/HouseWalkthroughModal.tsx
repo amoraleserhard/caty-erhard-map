@@ -9,6 +9,8 @@ interface HouseWalkthroughModalProps {
   onClose: () => void;
 }
 
+const withBase = (p: string) => (/^https?:\/\//.test(p) ? p : `${import.meta.env.BASE_URL}${p.replace(/^\/+/, '')}`);
+
 export const HouseWalkthroughModal: React.FC<HouseWalkthroughModalProps> = ({
   house,
   lang,
@@ -50,7 +52,7 @@ export const HouseWalkthroughModal: React.FC<HouseWalkthroughModalProps> = ({
       <div className="house-video-stage">
         {house.walkthroughVideoUrl && (
           <video
-            src={house.walkthroughVideoUrl}
+            src={house.walkthroughVideoUrl ? withBase(house.walkthroughVideoUrl) : undefined}
             poster={house.photos[0]}
             controls
             autoPlay

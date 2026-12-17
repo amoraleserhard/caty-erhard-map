@@ -1,14 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ArrowDown,
+  ArrowUp,
+  Download,
+  Images,
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   Bookmark,
   Check,
   FileDown,
-  Layers,
+  Map as MapIcon,
   Link2,
+  Phone,
   Mail,
   MapPin,
   Menu,
@@ -22,6 +25,7 @@ import {
   CuratedHouseListing,
   HERO_TOWERS,
   Language,
+  LISTINGS,
   SAN_PEDRO_HOUSES,
   TowerId,
   getListingsForTower,
@@ -36,6 +40,8 @@ import {
   formatCurrencyPrice,
   formatPricePerM2,
 } from '../../utils/propertyHelpers';
+import { zones } from '../../data/sanPedroZones';
+import catalog from '../../data/ametriaSanPedroListings.json';
 import './landing.css';
 
 export type LandingMapTarget =
@@ -62,615 +68,454 @@ interface CatyLandingPageProps {
   onPrintDossier?: (item: PrintableProperty) => void;
 }
 
-const INSTAGRAM_URL = 'https://www.instagram.com/catyerhard/';
+const EMAIL = 'cerhard@ametria.mx';
+const phone = CATY_CONTACT.phoneDisplay.replace(/^\+52 /, '');
+const whatsapp = (message: string) =>
+  `https://wa.me/${CATY_CONTACT.whatsappDigits}?text=${encodeURIComponent(message)}`;
+const assetUrl = (path: string) => import.meta.env.BASE_URL + path.replace(/^\/+/, '');
+const guide = assetUrl('downloads/guia-15-zonas-caty-erhard.pdf');
+const masterMap = assetUrl('downloads/mapa-maestro-san-pedro-caty-erhard.pdf');
+const padNumber = (n: number) => String(n).padStart(2, '0');
 
-const TOWERS = Object.values(HERO_TOWERS).map((tower) => {
-  const units = getListingsForTower(tower.id);
-  const photos = units[0].photos;
-  const cover = tower.id === 'punto-central' ? photos[3] : photos[0];
+const towers = Object.values(HERO_TOWERS).map(tower => ({
+  ...tower,
+  units: getListingsForTower(tower.id),
+}));
+
+const houses = SAN_PEDRO_HOUSES.map(house => {
+  const area = house.zone.split(' · ')[0];
   return {
-    ...tower,
-    units,
-    cover,
-    preview: tower.id === 'torre-arbol' ? photos[1] : cover,
+    ...house,
+    title: { es: `Casa en ${area}`, en: `House in ${area}` },
+    summary: house.id === 'casa-olinala' ? {
+      es: 'Casa rodeada de árboles, con 80 metros de frente, sala de doble altura, biblioteca, cuarto de juegos independiente, paneles solares y cochera para 8 autos.',
+      en: 'Surrounded by trees, this home has 80 meters of frontage, a double-height living room, a library, a separate game room, solar panels and parking for 8 cars.',
+    } : house.summary,
+    photos: house.photos.map(assetUrl),
+    walkthroughVideoUrl: house.walkthroughVideoUrl && assetUrl(house.walkthroughVideoUrl),
   };
 });
 
-const ROMAN = ['I', 'II', 'III'];
+// The agency feed already includes Caty's two houses. Apartments are supplied separately.
+const propertyCount = new Set([...catalog.listings, ...LISTINGS].map(item => item.ebId || item.id)).size;
+const highlights = catalog.listings.filter(item => [
+  'ametria-las-privanzas-renta', 'ametria-san-agustin-terreno',
+  'ametria-del-valle-los-rios-casa', 'ametria-callejones-casa-venta',
+].includes(item.id));
 
-// lucide-react 1.x no longer ships brand marks, so draw the camera outline in its style.
-const InstagramGlyph: React.FC = () => (
-  <svg className="lucide" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <rect x="3" y="3" width="18" height="18" rx="5" />
-    <circle cx="12" cy="12" r="4" />
-    <circle cx="17.3" cy="6.7" r=".6" fill="currentColor" stroke="none" />
-  </svg>
+const Brand = ({ advisor }: { advisor: string }) => (
+  <span className="landing-brand">
+    <svg viewBox="0 0 56 48" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5">
+      <path d="M39 10a20 20 0 1 0 0 28M52 7H29v34h23M29 24h20" />
+    </svg>
+    <span>Caty Erhard<small>{advisor}</small></span>
+  </span>
 );
 
-export const CatyLandingPage: React.FC<CatyLandingPageProps> = ({
-  lang,
-  currency,
-  shortlist,
-  highlightedHouseId,
-  open,
-  mapReady,
-  onChangeLang,
-  onChangeCurrency,
-  onToggleShortlist,
-  onClearHighlightedHouse,
-  onEnterMap,
-  onOpenQuiz,
-  onOpenLightbox,
-  onOpenHouseVideo,
-  onPrintDossier,
-}) => {
+function ZoneIndex({ lang, onEnterMap }: Pick<CatyLandingPageProps, 'lang' | 'onEnterMap'>) {
   const copy = landingT(lang);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const [scrolled, setScrolled] = useState(false);
-  const [filter, setFilter] = useState<PortfolioFilter>('all');
-  const [copiedHouseId, setCopiedHouseId] = useState<string | null>(null);
-  const copyTimerRef = useRef<number | undefined>(undefined);
+  const [active, setActive] = useState<number | null>(null);
+  return (
+    <section className="landing-section landing-zones" id="zonas">
+      <div className="landing-split">
+        <div>
+          <p className="landing-kicker">{copy.direction}</p>
+          <h2>{copy.zonesTitle}</h2>
+          <p>{copy.method}</p>
+          <div className="landing-downloads">
+            <a download href={guide}><Download />{copy.guide}</a>
+            <a download href={masterMap}><Download />{copy.masterMap}</a>
+          </div>
+        </div>
+        <figure>
+          {/* Use the original master map coordinates. The list provides keyboard access. */}
+          <svg className="landing-diagram" viewBox="72 40 1270 720" aria-hidden="true">
+            {zones.map(zone => (
+              <g key={zone.zone} data-active={active === zone.zone}
+                data-first={zone.episode === 1}
+                onMouseEnter={() => setActive(zone.zone)} onMouseLeave={() => setActive(null)}
+                onClick={() => onEnterMap()}>
+                <polygon points={zone.polygonPx.map(point => point.join(',')).join(' ')} />
+                <text x={zone.centerPx[0]} y={zone.centerPx[1]}>{zone.zone}</text>
+              </g>
+            ))}
+          </svg>
+          <figcaption>Caty Erhard · {copy.advisor}<br />{copy.credit}</figcaption>
+        </figure>
+      </div>
+      <ol className="landing-zone-list">
+        {zones.map(zone => (
+          <li key={zone.zone}>
+            <button type="button" data-active={active === zone.zone}
+              onFocus={() => setActive(zone.zone)} onBlur={() => setActive(null)}
+              onMouseEnter={() => setActive(zone.zone)} onMouseLeave={() => setActive(null)}
+              onClick={() => onEnterMap()}>
+              <span>{padNumber(zone.zone)}</span>
+              <span>{zone.shortName}
+                {zone.episode === 1 && <small>{copy.episode} · {zone.highlights[0]}</small>}
+              </span>
+              <ArrowUpRight aria-label={copy.mapLabel} />
+            </button>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
 
-  useEffect(() => {
-    return () => {
-      if (copyTimerRef.current !== undefined) window.clearTimeout(copyTimerRef.current);
-    };
-  }, []);
+type CardProps = Pick<CatyLandingPageProps, 'lang' | 'currency' | 'shortlist' | 'highlightedHouseId' |
+  'onToggleShortlist' | 'onOpenLightbox' | 'onOpenHouseVideo' | 'onPrintDossier' | 'onEnterMap'> &
+  ({ house: CuratedHouseListing } | { tower: typeof towers[number] });
 
+function PropertyCard(props: CardProps) {
+  const { lang, currency, shortlist, onToggleShortlist, onOpenLightbox, onOpenHouseVideo, onPrintDossier, onEnterMap } = props;
+  const copy = landingT(lang);
   const ui = t(lang);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuButton = useRef<HTMLButtonElement>(null);
-  const [plate, setPlate] = useState(0);
-  const featured = TOWERS[plate];
-  const step = (delta: number) => setPlate((n) => (n + delta + TOWERS.length) % TOWERS.length);
-
+  const [selected, setSelected] = useState<string>();
+  const [copied, setCopied] = useState<string>();
+  const tower = 'tower' in props ? props.tower : undefined;
+  const unit = tower?.units.find(item => item.id === selected) ?? tower?.units[0];
+  const item = 'house' in props ? props.house : unit;
   useEffect(() => {
-    if (!menuOpen) return;
-    rootRef.current?.querySelector<HTMLAnchorElement>('.landing-links a')?.focus({ preventScroll: true });
-    const desktop = window.matchMedia('(min-width: 1121px)');
-    const closeMenu = () => setMenuOpen(false);
-    desktop.addEventListener('change', closeMenu);
-    return () => desktop.removeEventListener('change', closeMenu);
-  }, [menuOpen]);
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(undefined), 2200);
+    return () => clearTimeout(timer);
+  }, [copied]);
 
-  // Scroll once to a deep-linked or shortlist-selected house when landing opens.
-  useEffect(() => {
-    if (!open || !highlightedHouseId) return;
-    setFilter((curr) => (curr === 'rent' ? 'all' : curr));
-    const timer = window.setTimeout(() => {
-      const target = rootRef.current?.querySelector<HTMLElement>(`#house-${highlightedHouseId}`);
-      if (target) {
-        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        target.scrollIntoView({ behavior: reduced ? 'instant' : 'smooth', block: 'center' });
-      }
-    }, 120);
-    return () => window.clearTimeout(timer);
-  }, [open, highlightedHouseId]);
+  if (!item) return null;
+  const house = 'constructionM2' in item ? item : undefined;
+  const title = tower?.name ?? item.title[lang];
+  const operation = unit?.operation ?? 'sale';
+  const area = 'constructionM2' in item ? item.constructionM2 : item.totalAreaM2;
+  const saved = shortlist.includes(item.id);
+  const photos = house?.photos ?? item.photos.map(assetUrl);
+  const photoIndex = unit?.id === 'torre-arbol-penthouse' ? 1 : unit?.id === 'punto-central-ventum' ? 3 : 0;
+  const gallery = () => onOpenLightbox?.(photos, photoIndex, title);
+  const label = operation === 'sale' ? copy.filterSale : copy.filterRent;
 
-  // Fade sections in as they scroll into the overlay's own viewport.
-  useEffect(() => {
-    const root = rootRef.current;
-    if (!root || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            entry.target.setAttribute('data-revealed', 'true');
-            io.unobserve(entry.target);
-          }
-        }
-      },
-      { root, threshold: 0.12 }
-    );
-    root.querySelectorAll('[data-reveal]').forEach((el) => io.observe(el));
-    root.setAttribute('data-reveal-ready', 'true');
-    return () => io.disconnect();
-  }, [filter]);
-
-  // Hand focus back to the page when the curtain comes down again.
-  const wasOpen = useRef(open);
-  useEffect(() => {
-    if (open && !wasOpen.current) rootRef.current?.focus({ preventScroll: true });
-    wasOpen.current = open;
-  }, [open]);
-
-  const scrollTo = (id: string) => (e: React.MouseEvent) => {
-    e.preventDefault();
-    setMenuOpen(false);
-    const section = rootRef.current?.querySelector<HTMLElement>(`#${id}`);
-    if (!section) return;
-    section.tabIndex = -1;
-    requestAnimationFrame(() => section.focus({ preventScroll: true }));
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    section.scrollIntoView({ behavior: reduced ? 'instant' : 'smooth' });
-  };
-
-  const handleCopyHouseLink = async (houseId: string) => {
-    const shareUrl = buildPropertyShareUrl(houseId, lang);
+  const share = async () => {
+    const url = buildPropertyShareUrl(item.id, lang);
     try {
-      await navigator.clipboard.writeText(shareUrl);
-      setCopiedHouseId(houseId);
-      if (copyTimerRef.current !== undefined) window.clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = window.setTimeout(
-        () => setCopiedHouseId((curr) => (curr === houseId ? null : curr)),
-        2200
-      );
+      await navigator.clipboard.writeText(url);
+      setCopied(item.id);
     } catch {
-      window.prompt(ui.copyLink, shareUrl);
+      window.prompt(ui.copyLink, url);
     }
   };
 
-  const filteredTowers =
-    filter === 'houses'
-      ? []
-      : TOWERS.map((tower) => {
-          const matchingUnits =
-            filter === 'all'
-              ? tower.units
-              : tower.units.filter((u) => u.operation === filter);
-          return { ...tower, matchingUnits };
-        }).filter((tower) => tower.matchingUnits.length > 0);
+  return (
+    <li className="landing-card" id={house && `house-${house.id}`} data-highlighted={props.highlightedHouseId === item.id}>
+      <div className="landing-cover">
+        <button type="button" onClick={gallery} aria-label={`${copy.viewGallery} · ${title}`}>
+          <img src={photos[photoIndex]} alt={title} loading="lazy" decoding="async" />
+          <span><Images /> {photos.length}</span>
+        </button>
+        <button type="button" className="landing-bookmark" aria-pressed={saved}
+          aria-label={saved ? ui.savedShortlist : ui.saveShortlist} onClick={() => onToggleShortlist(item.id)}>
+          <Bookmark fill={saved ? 'currentColor' : 'none'} />
+        </button>
+      </div>
+      <p className="landing-card-label">{label} · {item.ebId}</p>
+      <h3>{title}</h3>
+      {tower && tower.units.length > 1 && (
+        <div className="landing-units" role="group" aria-label={copy.unitsLabel}>
+          {tower.units.map(option => (
+            <button type="button" key={option.id} aria-pressed={option.id === item.id}
+              onClick={() => setSelected(option.id)}>
+              {option.totalAreaM2} m² · {option.operation === 'sale' ? copy.filterSale : copy.filterRent}
+            </button>
+          ))}
+        </div>
+      )}
+      {house && <p>{house.summary[lang]}</p>}
+      <div className="landing-price">
+        <strong>{formatCurrencyPrice(item.priceMxn, operation, currency, lang)}</strong>
+        <span>{area} m²{house && ` · ${house.lotM2.toLocaleString('en-US')} m² ${lang === 'es' ? 'de terreno' : 'lot'}`} · {formatPricePerM2(item.priceMxn, area, operation, currency, lang)}</span>
+      </div>
+      <div className="landing-card-actions">
+        {unit && (
+          <button type="button" onClick={() => onEnterMap({ tower: unit.towerId, unitId: unit.id })}>
+            {copy.viewOnMap}<ArrowUpRight />
+          </button>
+        )}
+        {house && <>
+          <button type="button" onClick={gallery}><Images />{copy.viewGallery}</button>
+          {house.walkthroughVideoUrl && (
+            <button type="button" onClick={() => onOpenHouseVideo?.(house)}>
+              <Play />{copy.viewWalkthrough}
+            </button>
+          )}
+          <a href={whatsapp(ui.whatsappPrefill(title, house.ebId))} target="_blank" rel="noreferrer">
+            {copy.inquirePrivate}<ArrowUpRight />
+          </a>
+        </>}
+      </div>
+      <div className="landing-card-tools">
+        <button type="button" onClick={share} aria-live="polite">
+          {copied === item.id ? <><Check />{ui.linkCopied}</> : <><Link2 />{ui.copyLink}</>}
+        </button>
+        <button type="button" onClick={() => onPrintDossier?.('constructionM2' in item
+          ? { kind: 'house', house: { ...item, photos } }
+          : { kind: 'unit', listing: { ...item, photos } })}>
+          <FileDown />{ui.downloadDossier}
+        </button>
+      </div>
+    </li>
+  );
+}
 
-  const showHouses = filter === 'all' || filter === 'sale' || filter === 'houses';
+export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
+  const { lang, currency, highlightedHouseId, open, mapReady, onChangeLang, onChangeCurrency,
+    onClearHighlightedHouse, onEnterMap, onOpenQuiz, onOpenLightbox } = props;
+  const copy = landingT(lang);
+  const ui = t(lang);
+  const root = useRef<HTMLDivElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [filter, setFilter] = useState<PortfolioFilter>('all');
+  const [plate, setPlate] = useState(0);
+  const featured = towers[plate];
+  const step = (delta: number) => setPlate(n => (n + delta + towers.length) % towers.length);
+  const filters: Record<PortfolioFilter, string> = {
+    all: copy.filterAll, sale: copy.filterSale, rent: copy.filterRent, houses: copy.filterHouses,
+  };
+  const filtered = towers.map(tower => ({
+    ...tower, units: tower.units.filter(unit => filter === 'all' || unit.operation === filter),
+  })).filter(tower => tower.units.length);
+  const enter = () => {
+    setMenuOpen(false);
+    onEnterMap();
+  };
 
-  const filterOptions: Array<{ id: PortfolioFilter; label: string }> = [
-    { id: 'all', label: copy.filterAll },
-    { id: 'sale', label: copy.filterSale },
-    { id: 'rent', label: copy.filterRent },
-    { id: 'houses', label: copy.filterHouses },
-  ];
+  useEffect(() => {
+    if (!menuOpen) return;
+    root.current?.querySelector<HTMLElement>('.landing-links button')?.focus({ preventScroll: true });
+    const desktop = window.matchMedia('(min-width: 1200px)');
+    const close = () => setMenuOpen(false);
+    desktop.addEventListener('change', close);
+    return () => desktop.removeEventListener('change', close);
+  }, [menuOpen]);
 
-  const mapStatus = (
-    <span className="landing-status" data-ready={mapReady} aria-live="polite">
-      <i aria-hidden="true" />
-      <span className="desktop-only">{mapReady ? copy.mapReady : copy.mapPreparing}</span>
-      <span className="mobile-only">{copy.mapDesktop}</span>
-    </span>
+  useEffect(() => {
+    if (!open || !highlightedHouseId) return;
+    setFilter(curr => curr === 'rent' ? 'all' : curr);
+    const frame = requestAnimationFrame(() =>
+      document.getElementById(`house-${highlightedHouseId}`)?.scrollIntoView({ block: 'center' })
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [open, highlightedHouseId]);
+
+  const wasOpen = useRef(open);
+  useEffect(() => {
+    if (open && !wasOpen.current) root.current?.focus({ preventScroll: true });
+    wasOpen.current = open;
+  }, [open]);
+
+  const scrollTo = (id: string) => (event: React.MouseEvent) => {
+    event.preventDefault();
+    setMenuOpen(false);
+    requestAnimationFrame(() => {
+      const section = document.getElementById(id);
+      if (!section) return;
+      section.tabIndex = -1;
+      section.focus({ preventScroll: true });
+      section.scrollIntoView();
+    });
+  };
+
+  const currencySwitch = (
+    <div className="landing-switch" role="group" aria-label={ui.currencyAria}>
+      {(['MXN', 'USD'] as const).map(code => (
+        <button type="button" key={code} aria-pressed={currency === code} onClick={() => onChangeCurrency(code)}>
+          {code}
+        </button>
+      ))}
+    </div>
   );
 
-  const whatsappHref = `https://wa.me/${CATY_CONTACT.whatsappDigits}?text=${encodeURIComponent(
-    copy.whatsappPrefill
-  )}`;
-
   return (
-    <div
-      ref={rootRef}
-      className="landing"
-      data-open={open}
-      data-scrolled={scrolled || menuOpen}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape' && menuOpen) {
+    <div ref={root} className="landing" data-open={open} inert={!open} tabIndex={-1}
+      onKeyDown={event => {
+        if (event.key === 'Escape' && menuOpen) {
           setMenuOpen(false);
           menuButton.current?.focus();
         }
-      }}
-      inert={!open}
-      tabIndex={-1}
-      onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 12)}
-    >
-      <a className="landing-skip" href="#landing-main" onClick={scrollTo('landing-main')}>
-        {copy.skipToContent}
-      </a>
-
+      }}>
+      <a className="landing-skip" href="#landing-main" onClick={scrollTo('landing-main')}>{copy.skipToContent}</a>
       <header className="landing-nav">
-        <a className="landing-mark" href="#landing-top" onClick={scrollTo('landing-top')}>
-          <span className="landing-mark-name">Caty Erhard</span>
-          <span className="landing-mark-sub">San Pedro Garza García</span>
-        </a>
-        <nav id="landing-links" aria-label={copy.navAria} className="landing-links" data-visible={menuOpen}>
-          <a href="#trayectoria" onClick={scrollTo('trayectoria')}>{copy.navStory}</a>
-          <a href="#asesoria" onClick={scrollTo('asesoria')}>{copy.navAdvisory}</a>
-          <a href="#comunidades" onClick={scrollTo('comunidades')}>{copy.navCommunities}</a>
-          <a href="#residencias" onClick={scrollTo('residencias')}>{copy.navResidences}</a>
+        <a href="#landing-main" onClick={scrollTo('landing-main')}><Brand advisor={copy.advisor} /></a>
+        <nav className="landing-links" id="landing-links" aria-label={copy.navAria} data-visible={menuOpen}>
+          <button type="button" onClick={enter}>{copy.mapLabel}</button>
+          <a href="#zonas" onClick={scrollTo('zonas')}>{copy.zonesLabel}</a>
+          <a href="#propiedades" onClick={scrollTo('propiedades')}>{copy.navResidences}</a>
+          <a href="#vender" onClick={scrollTo('vender')}>{copy.sellLabel}</a>
           <a href="#contacto" onClick={scrollTo('contacto')}>{copy.navContact}</a>
-        </nav>
-        <div className="landing-nav-end">
-          <div role="group" aria-label={ui.langSwitcherAria} className="landing-lang">
-            {(['es', 'en'] as const).map((code) => (
-              <button
-                key={code}
-                type="button"
-                lang={code}
-                aria-pressed={lang === code}
-                onClick={() => onChangeLang(code)}
-              >
-                {code.toUpperCase()}
-              </button>
-            ))}
+          <div className="landing-settings">
+            <div className="landing-switch" role="group" aria-label={ui.langSwitcherAria}>
+              {(['es', 'en'] as const).map(code => (
+                <button type="button" key={code} lang={code} aria-pressed={lang === code}
+                  onClick={() => onChangeLang(code)}>{code.toUpperCase()}</button>
+              ))}
+            </div>
+            {currencySwitch}
           </div>
-          <a className="landing-nav-cta" href="#contacto" onClick={scrollTo('contacto')}>
-            {copy.navContact} <ArrowUpRight aria-hidden="true" />
-          </a>
-          <button className="landing-menu" type="button" ref={menuButton}
-            aria-controls="landing-links" aria-expanded={menuOpen} aria-label={menuOpen ? ui.close : copy.menu}
-            onClick={() => setMenuOpen(!menuOpen)}>
-            {menuOpen ? <X /> : <Menu />}
-          </button>
-        </div>
+        </nav>
+        <button type="button" className="landing-btn landing-nav-cta" onClick={enter}>
+          {copy.heroPrimary}<ArrowUpRight />
+        </button>
+        <button type="button" className="landing-menu" ref={menuButton}
+          aria-controls="landing-links" aria-expanded={menuOpen} aria-label={menuOpen ? ui.close : copy.menu}
+          onClick={() => setMenuOpen(!menuOpen)}>
+          {menuOpen ? <X /> : <Menu />}
+        </button>
       </header>
 
       <main id="landing-main" inert={menuOpen}>
-        <section id="landing-top" className="landing-hero">
-          <div className="landing-hero-media" aria-hidden="true">
-            <img key={featured.id} src={featured.cover} alt="" fetchPriority="high" decoding="async" />
+        <section className="landing-hero">
+          <div className="landing-intro">
+            <p className="landing-kicker"><MapPin />San Pedro Garza García</p>
+            <h1>{copy.intro} <br />{copy.subject} <br /><strong>San Pedro</strong></h1>
+            <p className="landing-invite">{copy.invitation}</p>
           </div>
-          <div className="landing-hero-copy">
-            <p className="landing-eyebrow">{copy.heroEyebrow}</p>
-            <h1 className="landing-hero-title">
-              {copy.heroTitleLead} <em>{copy.heroTitleAccent}</em>
-            </h1>
-            <p className="landing-hero-lede">{copy.heroLede}</p>
-            <div className="landing-hero-actions">
-              <button type="button" className="landing-btn desktop-only" onClick={() => onEnterMap({ preset: 'municipio' })}>
-                <Layers aria-hidden="true" /> {copy.heroPrimary} <ArrowUpRight aria-hidden="true" />
-              </button>
-              <a className="landing-btn mobile-only" href="#residencias" onClick={scrollTo('residencias')}>
-                {copy.mobileBrowse} <ArrowDown aria-hidden="true" />
-              </a>
-              <button type="button" className="quiz-trigger" lang="es-MX" aria-haspopup="dialog" onClick={onOpenQuiz}>
-                ¿Qué zona va contigo? <ArrowRight size={18} aria-hidden="true" />
-              </button>
-              {mapStatus}
-            </div>
-          </div>
-          <div className="landing-hero-foot">
-            <a href="#trayectoria" onClick={scrollTo('trayectoria')}>
-              <ArrowDown aria-hidden="true" /> {copy.heroSecondary}
-            </a>
-            <div className="landing-plates">
-              <button type="button" className="landing-plate-name" aria-live="polite"
-                onClick={() => onEnterMap({ tower: featured.id })}>
-                <span>0{plate + 1}</span> {featured.name}
-                <ArrowUpRight aria-hidden="true" />
+          <figure className="landing-feature">
+            <button type="button" className="landing-feature-image" aria-label={`${copy.viewGallery} · ${featured.name}`}
+              onClick={() => onOpenLightbox?.(featured.units[0].photos.map(assetUrl), 0, featured.name)}>
+              <img key={featured.id} src={assetUrl(featured.units[0].photos[0])} alt={featured.name}
+                fetchPriority="high" decoding="async" />
+            </button>
+            <figcaption>
+              <span>{padNumber(plate + 1)}<i />{padNumber(towers.length)}</span>
+              <button type="button" aria-live="polite" onClick={() => onEnterMap({ tower: featured.id })}>
+                {featured.name}<ArrowUpRight />
               </button>
               <button type="button" aria-label={ui.prevPhotoAria} onClick={() => step(-1)}><ArrowLeft /></button>
               <button type="button" aria-label={ui.nextPhotoAria} onClick={() => step(1)}><ArrowRight /></button>
-            </div>
-          </div>
-        </section>
-
-        <section id="trayectoria" className="landing-section landing-story">
-          <figure className="landing-portrait" data-reveal>
-            <div><img src="/assets/brand/caty-portrait.webp" alt={copy.portraitAlt} loading="lazy" decoding="async" /></div>
-            <figcaption>Caty Erhard <span>Ametría Inmobiliaria</span></figcaption>
+            </figcaption>
           </figure>
-          <div className="landing-story-copy" data-reveal>
-            <p className="landing-eyebrow">{copy.storyEyebrow}</p>
-            <h2 className="landing-h2">{copy.storyTitle} <em>{copy.storyAccent}</em></h2>
-            <p className="landing-body">{copy.storyBody}</p>
-            <p className="landing-body">{copy.storyTeam}</p>
-            <h3 className="landing-eyebrow landing-recognitions-title">{copy.recognitionsTitle}</h3>
-            <dl className="landing-recognitions">
-              {copy.recognitions.map(({ name, detail }) => (
-                <div key={name}><dt>{name}</dt><dd>{detail}</dd></div>
-              ))}
-            </dl>
+          <div className="landing-invitations">
+            <button className="landing-btn" type="button" onClick={enter}>
+              <MapIcon />{copy.openMap}<ArrowUpRight />
+            </button>
+            <div className="landing-status" data-ready={mapReady} role="status">
+              <span>{mapReady ? copy.mapReady : copy.mapPreparing}</span>
+              <span>{copy.mapDesktop}</span>
+            </div>
+            <div className="landing-shortcuts">
+              <button type="button" aria-haspopup="dialog" onClick={onOpenQuiz}>
+                {copy.openQuiz}<ArrowRight />
+              </button>
+              <a href={guide} download><Download />{copy.guide}</a>
+            </div>
           </div>
         </section>
 
-        {/* Philosophy */}
-        <section className="landing-quote" aria-labelledby="landing-quote-label">
-          <p id="landing-quote-label" className="landing-eyebrow">{copy.quoteEyebrow}</p>
-          <blockquote data-reveal>
-            <p>“{copy.quote}”</p>
-            <footer>Caty Erhard</footer>
-          </blockquote>
-        </section>
+        <ZoneIndex lang={lang} onEnterMap={onEnterMap} />
 
-        {/* Who she serves */}
-        <section id="asesoria" className="landing-section landing-advisory">
-          <header className="landing-section-head" data-reveal>
-            <p className="landing-eyebrow">{copy.advisoryEyebrow}</p>
-            <h2 className="landing-h2">{copy.advisoryTitle}</h2>
-          </header>
-          <ol className="landing-pillars">
-            {copy.pillars.map((pillar, i) => (
-              <li key={ROMAN[i]} data-reveal>
-                <span className="landing-numeral">{ROMAN[i]}</span>
-                <h3>{pillar.title}</h3>
-                <p>{pillar.body}</p>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        {/* Communities */}
-        <section id="comunidades" className="landing-section landing-communities">
-          <header className="landing-communities-head" data-reveal>
-            <p className="landing-eyebrow">{copy.communitiesEyebrow}</p>
-            <h2 className="landing-h2">“{copy.communitiesTitle}”</h2>
-            <span>Caty Erhard</span>
-          </header>
-          <ul className="landing-community-grid">
-            {copy.communities.map((community, i) => (
-              <li key={community.name} data-reveal>
-                <span className="landing-community-index">0{i + 1}</span>
-                <h3>{community.name}</h3>
-                <p>{community.body}</p>
-              </li>
-            ))}
-          </ul>
-          <button type="button" className="landing-community-link desktop-only"
-            onClick={() => onEnterMap({ preset: 'arboleda' })}>
-            {copy.communityMapLink} <ArrowUpRight aria-hidden="true" />
-          </button>
-        </section>
-
-        {/* Residences on the 3D map */}
-        <section id="residencias" className="landing-section landing-residences">
-          <header className="landing-residences-head" data-reveal>
-            <div>
-              <p className="landing-eyebrow">{copy.residencesEyebrow}</p>
-              <h2 className="landing-h2">{copy.residencesTitle}</h2>
-            </div>
-            <p className="landing-body">{copy.residencesBody}</p>
-          </header>
-
-          {/* Editorial Filter & Currency Bar */}
-          <div className="landing-portfolio-bar" data-reveal>
-            <div className="landing-filter-tabs" role="group" aria-label={copy.filterAria}>
-              {filterOptions.map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  aria-pressed={filter === opt.id}
-                  onClick={() => {
-                    onClearHighlightedHouse?.();
-                    setFilter(opt.id);
-                  }}
-                >
-                  {opt.label}
+        <section className="landing-section landing-portfolio" id="propiedades">
+          <p className="landing-kicker">{copy.featuredLabel}</p>
+          <h2>{copy.propertiesTitle}</h2>
+          <div className="landing-bar">
+            <div className="landing-tabs" role="group" aria-label={copy.filterAria}>
+              {(Object.keys(filters) as PortfolioFilter[]).map(id => (
+                <button key={id} type="button" aria-pressed={filter === id}
+                  onClick={() => { onClearHighlightedHouse?.(); setFilter(id); }}>
+                  {filters[id]}
                 </button>
               ))}
             </div>
-            <div className="landing-currency-bar">
-              {currency === 'USD' && <span className="landing-usd-note">{ui.usdRefNote}</span>}
-              <div className="landing-currency-switch" role="group" aria-label={ui.currencyAria}>
-                {(['MXN', 'USD'] as const).map((code) => (
-                  <button
-                    key={code}
-                    type="button"
-                    aria-pressed={currency === code}
-                    onClick={() => onChangeCurrency(code)}
-                  >
-                    {code}
-                  </button>
-                ))}
-              </div>
-            </div>
+            {currency === 'USD' && <small>{ui.usdRefNote}</small>}
+            {currencySwitch}
           </div>
-
-          {filteredTowers.length > 0 && (
-            <ul className="landing-residence-grid">
-              {filteredTowers.map((tower, i) => {
-                const primaryUnit = tower.matchingUnits[0];
-                const isSaved = shortlist.includes(primaryUnit.id);
-                return (
-                  <li key={tower.id} className="landing-residence-item" data-reveal data-revealed="true">
-                    <button
-                      type="button"
-                      className="landing-card-bookmark"
-                      aria-pressed={isSaved}
-                      aria-label={isSaved ? ui.savedShortlist : ui.saveShortlist}
-                      title={isSaved ? ui.savedShortlist : ui.saveShortlist}
-                      onClick={() => onToggleShortlist(primaryUnit.id)}
-                    >
-                      <Bookmark size={15} fill={isSaved ? 'currentColor' : 'none'} aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      className="landing-residence-card-btn"
-                      onClick={() => onEnterMap({ tower: tower.id, unitId: primaryUnit.id })}
-                    >
-                      <span className="landing-residence-photo">
-                        <img src={tower.preview} alt="" loading="lazy" decoding="async" />
-                        <span>0{i + 1}</span>
-                      </span>
-                      <span className="landing-residence-name">
-                        {tower.name} <ArrowUpRight aria-hidden="true" />
-                      </span>
-                      {tower.matchingUnits.map((unit) => (
-                        <span key={unit.id} className="landing-residence-meta">
-                          <span>
-                            {unit.totalAreaM2} m²
-                            <small className="landing-meta-ppm2">
-                              {' '}· {formatPricePerM2(unit.priceMxn, unit.totalAreaM2, unit.operation, currency, lang)}
-                            </small>
-                          </span>
-                          <span>{formatCurrencyPrice(unit.priceMxn, unit.operation, currency, lang)}</span>
-                        </span>
-                      ))}
-                      <span className="landing-residence-link">
-                        <span className="desktop-only">{copy.viewOnMap}</span>
-                        <span className="mobile-only">{copy.viewDetails}</span>
-                        <ArrowRight aria-hidden="true" />
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
+          {filtered.length > 0 && (
+            <ul className="landing-grid">
+              {filtered.map(tower => <PropertyCard key={tower.id} {...props} tower={tower} />)}
             </ul>
           )}
-
-          {/* Caty Erhard's direct San Pedro single-family homes (private addresses kept off the 3D map) */}
-          {showHouses && (
-            <div className="landing-houses" data-compact={filter === 'houses'} data-reveal data-revealed="true">
-              <div className="landing-houses-head">
-                <div>
-                  <p className="landing-eyebrow">{copy.housesEyebrow}</p>
-                  <h3 className="landing-houses-title">{copy.housesTitle}</h3>
-                </div>
-                <p className="landing-body">{copy.housesNote}</p>
-              </div>
-              <ul className="landing-house-grid">
-                {SAN_PEDRO_HOUSES.map((house) => {
-                  const isSaved = shortlist.includes(house.id);
-                  const isCopied = copiedHouseId === house.id;
-                  const houseWa = `https://wa.me/${CATY_CONTACT.whatsappDigits}?text=${encodeURIComponent(
-                    lang === 'es'
-                      ? `Hola Caty, me interesa información sobre ${house.title.es} (${house.ebId}).`
-                      : `Hi Caty, I would like information about ${house.title.en} (${house.ebId}).`
-                  )}`;
-                  return (
-                    <li
-                      key={house.id}
-                      id={`house-${house.id}`}
-                      className="landing-house-card"
-                      data-highlighted={highlightedHouseId === house.id}
-                    >
-                      <div className="landing-house-media">
-                        <button
-                          type="button"
-                          className="landing-house-photo"
-                          aria-label={`${copy.viewGallery}: ${house.title[lang]}`}
-                          onClick={() => onOpenLightbox?.(house.photos, 0, house.title[lang])}
-                        >
-                          <img src={house.photos[0]} alt={house.title[lang]} loading="lazy" decoding="async" />
-                          <span>{house.ebId}</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="landing-card-bookmark"
-                          aria-pressed={isSaved}
-                          aria-label={isSaved ? ui.savedShortlist : ui.saveShortlist}
-                          title={isSaved ? ui.savedShortlist : ui.saveShortlist}
-                          onClick={() => onToggleShortlist(house.id)}
-                        >
-                          <Bookmark size={15} fill={isSaved ? 'currentColor' : 'none'} aria-hidden="true" />
-                        </button>
-                      </div>
-                      <div className="landing-house-body">
-                        <p className="landing-house-zone">{house.zone}</p>
-                        <h4 className="landing-house-name">{house.title[lang]}</h4>
-                        <p className="landing-house-summary">{house.summary[lang]}</p>
-                        <div className="landing-residence-meta">
-                          <span>
-                            {house.constructionM2} m² · {house.lotM2.toLocaleString('en-US')} m²
-                            <small className="landing-meta-ppm2">
-                              {' '}· {formatPricePerM2(house.priceMxn, house.constructionM2, 'sale', currency, lang)}
-                            </small>
-                          </span>
-                          <span>{formatCurrencyPrice(house.priceMxn, 'sale', currency, lang)}</span>
-                        </div>
-                        <div className="landing-house-actions">
-                          <button
-                            type="button"
-                            className="landing-residence-link"
-                            onClick={() => onOpenLightbox?.(house.photos, 0, house.title[lang])}
-                          >
-                            {copy.viewGallery} ({house.photos.length}) <ArrowRight aria-hidden="true" />
-                          </button>
-                          {house.walkthroughVideoUrl && (
-                            <button
-                              type="button"
-                              className="landing-residence-link landing-house-video-btn"
-                              onClick={() => onOpenHouseVideo?.(house)}
-                            >
-                              <Play size={13} aria-hidden="true" /> {copy.viewWalkthrough}
-                            </button>
-                          )}
-                          <a
-                            href={houseWa}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="landing-residence-link landing-house-wa"
-                          >
-                            {copy.inquirePrivate} <ArrowUpRight aria-hidden="true" />
-                          </a>
-                        </div>
-                        <div className="landing-house-tools">
-                          <button
-                            type="button"
-                            onClick={() => handleCopyHouseLink(house.id)}
-                            data-copied={isCopied}
-                          >
-                            {isCopied ? <Check size={13} aria-hidden="true" /> : <Link2 size={13} aria-hidden="true" />}
-                            <span>{isCopied ? ui.linkCopied : ui.copyLink}</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onPrintDossier?.({ kind: 'house', house })}
-                          >
-                            <FileDown size={13} aria-hidden="true" />
-                            <span>{ui.downloadDossier}</span>
-                          </button>
-                        </div>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
+          {filter !== 'rent' && <>
+            <div className="landing-houses">
+              <h3>{copy.housesTitle}</h3>
+              <p>{copy.housesPrivacy}</p>
             </div>
-          )}
+            <ul className="landing-grid landing-house-grid">
+              {houses.map(house => <PropertyCard key={house.id} {...props} house={house} />)}
+            </ul>
+          </>}
+          <p className="landing-note">{copy.availabilityNote}</p>
+        </section>
 
-          <p className="landing-fineprint">{copy.availabilityNote}</p>
+        <section className="landing-section landing-split landing-catalog">
+          <div>
+            <h2>{copy.catalog}</h2>
+            <p>{copy.catalogIntro}</p>
+            <button className="landing-btn" type="button" onClick={enter}>
+              {copy.catalogLink.replace('{count}', String(propertyCount))}<ArrowUpRight />
+            </button>
+          </div>
+          <ul>
+            {highlights.map(item => (
+              <li key={item.id}>
+                <span>{copy.zone} {padNumber(item.zoneId)}</span>
+                <div>{item.colonia}<small>
+                  {lang === 'es' ? item.propertyType : item.propertyType === 'Casa' ? 'House' :
+                    item.propertyType === 'Terreno' ? 'Land' : 'Apartment'}
+                  {' · '}{item.constructionM2 || item.landM2} m²
+                </small></div>
+                <span>{formatCurrencyPrice(item.priceAmount, item.operation === 'sale' ? 'sale' : 'rent', currency, lang)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
 
-          <div className="landing-map-band desktop-only" data-reveal>
+        <section id="vender" className="landing-section landing-seller">
+          <div className="landing-split">
             <div>
-              <h2>{copy.mapBandTitle}</h2>
-              <p>{copy.mapBandBody}</p>
+              <h2>{copy.sellerTitle}</h2>
+              <blockquote>“{copy.sellerQuote}”</blockquote>
+              <p>{copy.negotiation}</p>
             </div>
-            <div className="landing-map-band-action">
-              <button type="button" className="landing-btn landing-btn-gold" onClick={() => onEnterMap({ preset: 'municipio' })}>
-                {copy.heroPrimary}
-                <ArrowRight aria-hidden="true" />
-              </button>
-              {mapStatus}
-            </div>
+            <img src={houses[1].photos[0]} alt={`${copy.houseIn} Olinalá`} loading="lazy" />
+          </div>
+          <div className="landing-privacy">
+            <div><h3>{copy.privacyTitle}</h3><p>{copy.privacy}</p></div>
+            <a className="landing-btn" href={whatsapp(copy.sellMessage)} target="_blank" rel="noreferrer">
+              <MessageCircle />{copy.sellCta}<ArrowUpRight />
+            </a>
           </div>
         </section>
 
-        {/* Contact */}
-        <section id="contacto" className="landing-section landing-contact">
-          <div data-reveal>
-            <p className="landing-eyebrow">{copy.contactEyebrow}</p>
-            <h2 className="landing-h2 landing-contact-title">{copy.contactTitle}</h2>
-            <p className="landing-body">{copy.contactBody}</p>
-            <div className="landing-contact-actions">
-              <a className="landing-btn landing-btn-dark" href={whatsappHref} target="_blank" rel="noreferrer">
-                {copy.contactCta}
-                <ArrowUpRight aria-hidden="true" />
-              </a>
-              <button
-                type="button"
-                className="landing-btn landing-btn-outline"
-                onClick={downloadCatyVCard}
-              >
-                <UserPlus aria-hidden="true" />
-                {copy.saveContactCta}
-              </button>
-            </div>
+        <section className="landing-section landing-about" id="contacto">
+          <img src={assetUrl('assets/brand/caty-portrait.webp')} alt={copy.portraitAlt} loading="lazy" />
+          <div>
+            <h2>Caty Erhard</h2>
+            <h3>{copy.generation}</h3>
+            <p>{copy.bio}</p>
+            <p>{copy.series}</p>
+            <a className="landing-text-link" href="https://www.youtube.com/@catyerhard" target="_blank" rel="noreferrer">
+              {copy.watchSeries}<ArrowUpRight />
+            </a>
           </div>
-          <dl className="landing-contact-list" data-reveal>
-            <div>
-              <dt><MessageCircle aria-hidden="true" />{copy.contactPhoneLabel}</dt>
-              <dd><a href={whatsappHref} target="_blank" rel="noreferrer">{CATY_CONTACT.phoneDisplay}</a></dd>
-            </div>
-            <div>
-              <dt><Mail aria-hidden="true" />{copy.contactEmailLabel}</dt>
-              <dd><a href={`mailto:${CATY_CONTACT.email}`}>{CATY_CONTACT.email}</a></dd>
-            </div>
-            <div>
-              <dt><InstagramGlyph />{copy.contactInstagramLabel}</dt>
-              <dd><a href={INSTAGRAM_URL} target="_blank" rel="noreferrer">@catyerhard</a></dd>
-            </div>
-            <div>
-              <dt><MapPin aria-hidden="true" />{copy.contactLocationLabel}</dt>
-              <dd>{copy.contactLocation}</dd>
-            </div>
-          </dl>
+        </section>
+        <section className="landing-contact" aria-label={copy.navContact}>
+          <div>
+            <a href={CATY_CONTACT.phoneHref} aria-label={`${copy.phone} ${phone}`}><Phone />{phone}</a>
+            <a className="landing-btn" href={whatsapp(copy.whatsappPrefill)} target="_blank" rel="noreferrer">
+              <MessageCircle />{copy.contactCta}
+            </a>
+          </div>
+          <div>
+            <a href={`mailto:${EMAIL}`}><Mail />{EMAIL}</a>
+            <a href="https://www.instagram.com/catyerhard/" target="_blank" rel="noreferrer">
+              Instagram · @catyerhard<ArrowUpRight />
+            </a>
+            <button type="button" onClick={downloadCatyVCard}><UserPlus />{copy.saveContactCta}</button>
+          </div>
         </section>
       </main>
-
       <footer className="landing-footer" inert={menuOpen}>
-        <p className="landing-footer-mark">
-          Caty Erhard
-          <span>{copy.footerTagline}</span>
-        </p>
-        <p className="landing-footer-team">
-          <img src="/assets/brand/ametria-logo.png" alt="Ametría Inmobiliaria" />
-        </p>
-        <p className="landing-footer-legal">© {new Date().getFullYear()} Caty Erhard</p>
+        <a href="#landing-main" onClick={scrollTo('landing-main')}><Brand advisor={copy.advisor} /></a>
+        <small>© {new Date().getFullYear()} Caty Erhard</small>
+        <a href="#landing-main" onClick={scrollTo('landing-main')}>{copy.backToTop}<ArrowUp /></a>
+        <img src={assetUrl('assets/brand/ametria-wordmark-color.png')} alt="AMETRÍA" loading="lazy" />
       </footer>
     </div>
   );

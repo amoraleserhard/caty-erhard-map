@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowUpRight, Building2, Car, Compass, Globe2, Map, MapPin, Route, Moon, Mountain, Pause, Play, Sun, Sunset } from 'lucide-react';
-import { HERO_TOWERS, Language, TimeOfDay, TowerId } from '../../data/listings';
+import type { PropertyFilter } from '../scene/AmetriaListingsLayer3D';
+import { HERO_TOWERS, getListingsForTower, Language, TimeOfDay, TowerId } from '../../data/listings';
 import { t } from '../../data/i18n';
 import { cityCredit, CityLayers } from '../../data/sanPedroZones';
 import { CameraPresetKey } from '../../types/scene';
@@ -13,6 +14,11 @@ interface ControlDockProps {
   hoveredTower: TowerId | null;
   showTraffic: boolean;
   layers: CityLayers;
+  propertyCount: number;
+  showProperties: boolean;
+  onToggleProperties: () => void;
+  propertyFilter: PropertyFilter;
+  onPropertyFilter: (filter: PropertyFilter) => void;
   onToggleLayer: (layer: keyof CityLayers) => void;
   tourActive: boolean;
   hasGoogleTilesKey?: boolean;
@@ -35,6 +41,11 @@ export const ControlDock: React.FC<ControlDockProps> = ({
   showTraffic,
   layers,
   onToggleLayer,
+  propertyCount,
+  showProperties,
+  onToggleProperties,
+  propertyFilter,
+  onPropertyFilter,
   tourActive,
   hasGoogleTilesKey = false,
   useGoogleTiles = false,
@@ -58,6 +69,11 @@ export const ControlDock: React.FC<ControlDockProps> = ({
     { id: 'avenues', label: layers.avenues === 'zone' ? 'Avenidas · Zona' : 'Avenidas', Icon: Route },
     { id: 'landmarks', label: 'Hitos', Icon: MapPin },
   ] as const;
+  const propertyFilters = [
+    { id: 'all', label: 'Todas' },
+    { id: 'sale', label: 'Venta' },
+    { id: 'rent', label: 'Renta' },
+  ] as const;
   const cameraModes = [
     { id: 'municipio', label: 'Todo San Pedro', Icon: Globe2 },
     { id: 'overview', label: copy.camOverview, Icon: Compass },
@@ -69,32 +85,46 @@ export const ControlDock: React.FC<ControlDockProps> = ({
   return (
     <>
       {!tourActive && !selectedTower && (
-        <div role="group" aria-label="Capas del mapa" lang="es-MX"
-          className="city-layers max-lg:[&>button]:px-1! max-lg:[&_svg]:hidden!">
-          {cityLayers.map(({ id, label, Icon }) => (
-            <button type="button" key={id} aria-pressed={id === 'avenues' ? avenueState : layers[id]} onClick={() => onToggleLayer(id)}
-              title={id === 'avenues' && layers.avenues !== 'all' ? 'Mostrar las 38 avenidas' : label}>
-              <Icon size={17} aria-hidden="true" />{label}
+        <>
+          <div role="group" aria-label="Capas del mapa" lang="es-MX"
+            className="city-layers max-lg:[&>button]:px-1! max-lg:[&_svg]:hidden!">
+            {cityLayers.map(({ id, label, Icon }) => (
+              <button type="button" key={id} aria-pressed={id === 'avenues' ? avenueState : layers[id]} onClick={() => onToggleLayer(id)}
+                title={id === 'avenues' && layers.avenues !== 'all' ? 'Mostrar las 38 avenidas' : label}>
+                <Icon size={17} aria-hidden="true" />{label}
+              </button>
+            ))}
+            {hasGoogleTilesKey && onToggleGoogleTiles && (
+              <>
+                <button type="button" aria-pressed={!useGoogleTiles} title="Ciudad 3D 2026"
+                  onClick={() => useGoogleTiles && onToggleGoogleTiles()}>
+                  <Building2 aria-hidden="true" />Ciudad 3D
+                </button>
+                <button type="button" aria-pressed={useGoogleTiles}
+                  onClick={() => !useGoogleTiles && onToggleGoogleTiles()}>
+                  <Globe2 aria-hidden="true" />Satélite 3D
+                </button>
+              </>
+            )}
+          </div>
+          <div role="group" aria-label="Propiedades del mapa" lang="es-MX"
+            className="city-layers translate-y-[56px] max-lg:[&>button]:px-1!">
+            <button type="button" aria-pressed={showProperties} onClick={onToggleProperties}>
+              Propiedades ({propertyCount})
             </button>
-          ))}
-          {hasGoogleTilesKey && onToggleGoogleTiles && (
-            <>
-              <button type="button" aria-pressed={!useGoogleTiles} title="Ciudad 3D 2026"
-                onClick={() => useGoogleTiles && onToggleGoogleTiles()}>
-                <Building2 aria-hidden="true" />Ciudad 3D
+            {showProperties && propertyFilters.map(({ id, label }) => (
+              <button type="button" key={id} aria-pressed={propertyFilter === id} onClick={() => onPropertyFilter(id)}>
+                {label}
               </button>
-              <button type="button" aria-pressed={useGoogleTiles}
-                onClick={() => !useGoogleTiles && onToggleGoogleTiles()}>
-                <Globe2 aria-hidden="true" />Satélite 3D
-              </button>
-            </>
-          )}
-        </div>
+            ))}
+          </div>
+        </>
       )}
       <footer className="map-footer">
         <div className="rail">
           <div className="rail-towers" role="group" aria-label={copy.towersLabel}>
-            {Object.values(HERO_TOWERS).map(({ id, name }) => (
+            {Object.values(HERO_TOWERS).filter(({ id }) => !showProperties || propertyFilter === 'all' ||
+              getListingsForTower(id).some(unit => unit.operation === propertyFilter)).map(({ id, name }) => (
               <button
                 key={id}
                 type="button"

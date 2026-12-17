@@ -164,6 +164,8 @@ function Details({
   );
 }
 
+const withBase = (p: string) => (/^https?:\/\//.test(p) ? p : `${import.meta.env.BASE_URL}${p.replace(/^\/+/, '')}`);
+
 export const ListingDrawer: React.FC<ListingDrawerProps> = ({
   towerId,
   initialUnitId,
@@ -274,7 +276,7 @@ export const ListingDrawer: React.FC<ListingDrawerProps> = ({
           aria-label={copy.viewFullGallery}
           title={copy.viewFullGallery}
         >
-          <img key={listing.id} src={listing.photos[0]} alt={title} />
+          <img key={listing.id} src={withBase(listing.photos[0])} alt={title} />
           <span><Expand size={15} /> 01 / {String(listing.photos.length).padStart(2, '0')}</span>
         </button>
         <button type="button" ref={closeButton} className="sheet-close" onClick={onClose} aria-label={copy.close} title={copy.backToSkyline}>
@@ -341,7 +343,7 @@ export const ListingDrawer: React.FC<ListingDrawerProps> = ({
                 onClick={() => openPhoto(index)}
                 aria-label={copy.photoCount(index + 1, listing.photos.length)}
               >
-                <img src={photo} alt="" loading="lazy" />
+                <img src={withBase(photo)} alt="" loading="lazy" />
               </button>
             ))}
           </div>
@@ -351,7 +353,7 @@ export const ListingDrawer: React.FC<ListingDrawerProps> = ({
           <section className="floor-plan">
             {floorPlan ? (
               <button type="button" onClick={() => onOpenLightbox([floorPlan], 0, title)}>
-                <img src={floorPlan} alt={`${copy.tabFloorPlan} · ${title}`} />
+                <img src={withBase(floorPlan)} alt={`${copy.tabFloorPlan} · ${title}`} />
               </button>
             ) : (
               <>
@@ -373,7 +375,7 @@ export const ListingDrawer: React.FC<ListingDrawerProps> = ({
 
       <footer className="advisor">
         <div className="signature">
-          <span className="advisor-portrait"><img src="/assets/brand/caty-portrait.webp" alt="" width="44" height="44" loading="lazy" decoding="async" /></span>
+          <span className="advisor-portrait"><img src={withBase('assets/brand/caty-portrait.webp')} alt="" width="44" height="44" loading="lazy" decoding="async" /></span>
           <div>
             <p>Caty Erhard</p>
             <span>{copy.affiliation}</span>

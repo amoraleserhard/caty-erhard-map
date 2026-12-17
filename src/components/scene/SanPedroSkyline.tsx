@@ -1,13 +1,11 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
-import { Environment, Html, OrbitControls } from '@react-three/drei';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { Environment, Html, OrbitControls, useGLTF } from '@react-three/drei';
 import { Bloom, BrightnessContrast, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing';
 import { ToneMappingMode } from 'postprocessing';
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { drapeCitySurfaces, LivingCity3D } from './LivingCity3D';
 import { getApprovedFeaturedHomes3D } from '../../data/featuredHomes3D';
 import { InstancedTrees3D } from './InstancedTrees3D';
 import {
@@ -25,73 +23,45 @@ import { AvenuesOverlay3D } from './AvenuesOverlay3D';
 import { LandmarksLayer3D } from './LandmarksLayer3D';
 import type { FootprintMask } from './Google3DTilesLayer';
 
-// These district exports contain hundreds of opaque parts in world coordinates.
-// Batch nearby parts once before caching. Keep glass separate for depth sorting.
-function batchDistrict(root: THREE.Group) {
-  const batches = new Map<string, THREE.Mesh[]>();
-  const identity = new THREE.Matrix4();
-  root.updateMatrixWorld(true);
-  root.traverseVisible(node => {
-    if (!(node instanceof THREE.Mesh) || node.children.length || !node.matrixWorld.equals(identity)
-        || node instanceof THREE.InstancedMesh || node instanceof THREE.SkinnedMesh
-        || Array.isArray(node.material) || node.material.transparent) return;
-    const geometry: THREE.BufferGeometry = node.geometry;
-    if (!geometry.index || !geometry.boundingSphere || Object.keys(geometry.morphAttributes).length) return;
-    const { x, z } = geometry.boundingSphere.center;
-    const layout = Object.entries(geometry.attributes).map(([name, attr]) =>
-      [name, attr.array.constructor.name, attr.itemSize, attr.normalized].join(':')
-    ).join(',');
-    const key = [node.material.uuid, Math.round(x / 400), Math.round(z / 400), layout].join('/');
-    const batch = batches.get(key);
-    if (batch) batch.push(node);
-    else batches.set(key, [node]);
-  });
-  for (const parts of batches.values()) {
-    if (parts.length < 2) continue;
-    const geometry = mergeGeometries(parts.map(mesh => mesh.geometry));
-    if (!geometry) continue;
-    root.add(new THREE.Mesh(geometry, parts[0].material));
-    for (const part of parts) part.removeFromParent();
-  }
+function assetUrl(relPath: string) {
+  if (/^(?:https?:|blob:|data:|\/\/)/.test(relPath)) return relPath;
+  return import.meta.env.BASE_URL + relPath.replace(/^\/+/, '');
 }
 
-// Resolve missing or undecodable models as empty layers. This keeps failures
-// out of React's render path while retaining useLoader's URL cache and Suspense.
-class CityModelLoader extends THREE.Loader<THREE.Group | null> {
-  private gltf = new GLTFLoader()
-    .setDRACOLoader(new DRACOLoader().setDecoderPath('/draco/'))
-    .setMeshoptDecoder(MeshoptDecoder);
-
-  load(url: string, onLoad: (root: THREE.Group | null) => void) {
-    void this.gltf.loadAsync(url).then(({ scene }) => {
-      if (BATCHED_DISTRICTS.includes(url)) batchDistrict(scene);
-      return scene;
-    }).then(onLoad, () => onLoad(null));
-  }
-}
-
-const CITY_SURFACES = [
-  '/models/gta-roads-parks-2026.glb',
-  '/models/gta-fabric-east-2026.glb',
-  '/models/gta-fabric-central-2026.glb',
-  '/models/gta-fabric-midwest-2026.glb',
-  '/models/gta-fabric-farwest-2026.glb',
-];
-const BATCHED_DISTRICTS = [
-  '/models/san-pedro-west-2026.glb',
-  '/models/district-centrito-del-valle-2026.glb',
-  '/models/district-casco-poniente-2026.glb',
-];
+const TERRAIN = 'models/gta-terrain-sierra-2026.glb';
+const ROADS = 'models/gta-roads-parks-2026.glb';
+const FABRIC = ['east', 'central', 'midwest', 'farwest'];
+// Meshopt's district primitives already share GPU buffers. Merging their
+// interleaved attributes again at runtime stalls the first landmark frame.
 const DISTRICTS = [
-  '/models/modern-corridor-2026.glb',
-  '/models/corridor-landmarks-2026.glb',
-  ...BATCHED_DISTRICTS,
+  'models/modern-corridor-2026.glb',
+  'models/corridor-landmarks-2026.glb',
+  'models/san-pedro-west-2026.glb',
+  'models/district-centrito-del-valle-2026.glb',
+  'models/district-casco-poniente-2026.glb',
+  'models/hero-landmarks-wave2-2026.glb',
 ];
 const CITY_EXCLUSIONS = ['Club Campestre de Monterrey', 'Punto Valle Town Center'];
 const featuredHomes = getApprovedFeaturedHomes3D();
 
-for (const tower of ['tower-arbol', 'tower-dahlia', 'tower-punto-central']) {
-  useLoader.preload(CityModelLoader, `/models/${tower}.glb`);
+// Drei installs its bundled decoder after extendLoader. Pin the worker-enabled
+// Three decoder on the parser too. register deduplicates by callback identity.
+type ExtendLoader = NonNullable<Parameters<typeof useGLTF>[3]>;
+type ParserPlugin = Parameters<Parameters<ExtendLoader>[0]['register']>[0];
+const cityDecoder: ParserPlugin = parser => {
+  parser.options.meshoptDecoder = MeshoptDecoder;
+  return { name: 'CityMeshopt', beforeRoot: () => null };
+};
+const configureLoader: ExtendLoader = loader => {
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  loader.register(cityDecoder);
+};
+if (typeof Worker !== 'undefined' && MeshoptDecoder.supported) {
+  MeshoptDecoder.useWorkers(2);
+  import.meta.hot?.dispose(() => MeshoptDecoder.useWorkers(0));
+}
+for (const path of [TERRAIN, ROADS, 'models/tower-arbol.glb', 'models/tower-dahlia.glb', 'models/tower-punto-central.glb']) {
+  useGLTF.preload(assetUrl(path), assetUrl('draco/'), true, configureLoader);
 }
 
 interface SanPedroSkylineProps {
@@ -105,7 +75,8 @@ interface SanPedroSkylineProps {
   onFocusCity: (focus: CityFocus) => void;
   onLandmark: (landmark: Landmark) => void;
   cameraTrigger: number;
-  showTraffic: boolean;
+  showTraffic?: boolean;
+  extraOverlay?: React.ReactNode;
   lang: Language;
   onSelectTower: (towerId: TowerId) => void;
   onHoverTower: (towerId: TowerId | null) => void;
@@ -421,7 +392,7 @@ interface ModelProps {
 }
 
 function useSceneModel({ url, timeOfDay, atmosphere }: ModelProps, receiveOnly: boolean, boost = 0) {
-  const scene = useLoader(CityModelLoader, url);
+  const { scene } = useGLTF(assetUrl(url), assetUrl('draco/'), true, configureLoader);
   const gl = useThree(state => state.gl);
   const model = useMemo(
     () => scene && cloneAndBucketScene(scene, receiveOnly, atmosphere),
@@ -454,7 +425,7 @@ function useSceneModel({ url, timeOfDay, atmosphere }: ModelProps, receiveOnly: 
   return model?.scene;
 }
 
-class OptionalPerimeter extends React.Component<React.PropsWithChildren> {
+class OptionalPerimeter extends React.Component<React.PropsWithChildren<{ fallback?: React.ReactNode }>> {
   state = { failed: false };
 
   static getDerivedStateFromError() {
@@ -462,7 +433,7 @@ class OptionalPerimeter extends React.Component<React.PropsWithChildren> {
   }
 
   render() {
-    return this.state.failed ? null : this.props.children;
+    return this.state.failed ? this.props.fallback ?? null : this.props.children;
   }
 }
 
@@ -474,14 +445,6 @@ function OptionalLayer({ children }: React.PropsWithChildren) {
   );
 }
 
-function FallbackModel({ primaryUrl, fallbackUrl, ...props }: Omit<ModelProps, 'url'> & {
-  primaryUrl: string;
-  fallbackUrl: string;
-}) {
-  const primary = useLoader(CityModelLoader, primaryUrl);
-  return <DistrictModel {...props} url={primary ? primaryUrl : fallbackUrl} receiveOnly />;
-}
-
 // District replacements shared by both maps, including before satellite masks arrive.
 const SUPERSEDED_PERIMETER_NODES = [
   'KOI', 'Club Campestre', 'Metropolitan III', 'Metropolitan II', 'Safi', 'Helicon', 'Magma', 'Malva',
@@ -489,10 +452,10 @@ const SUPERSEDED_PERIMETER_NODES = [
 
 function DistrictModel({
   excludeNodes,
-  receiveOnly = false,
+  castShadow = true,
   ...props
-}: ModelProps & { excludeNodes?: string[]; receiveOnly?: boolean }) {
-  const scene = useSceneModel(props, receiveOnly);
+}: ModelProps & { excludeNodes?: string[]; castShadow?: boolean }) {
+  const scene = useSceneModel(props, !castShadow);
   React.useLayoutEffect(() => {
     if (!scene || !excludeNodes?.length) return;
     const excluded = new Set(excludeNodes);
@@ -643,7 +606,7 @@ function HeroTowerModel({
   return (
     <group>
       {anchor.modelUrl ? (
-        <OptionalLayer>
+        <OptionalPerimeter>
           <StandaloneHeroMesh
             url={anchor.modelUrl}
             timeOfDay={timeOfDay}
@@ -652,7 +615,7 @@ function HeroTowerModel({
             onSelect={onSelect}
             onHover={onHover}
           />
-        </OptionalLayer>
+        </OptionalPerimeter>
       ) : (
         <mesh
           position={anchor.center}
@@ -1550,15 +1513,117 @@ function CameraRig({
   );
 }
 
-function SceneReadySignal({ onReady }: { onReady: () => void }) {
-  const gl = useThree((state) => state.gl);
+function CityGround(modelProps: Omit<ModelProps, 'url'>) {
+  const root = useRef<THREE.Group>(null);
+  React.useLayoutEffect(() => {
+    drapeCitySurfaces(root.current!);
+  }, []);
+  return (
+    <group ref={root}>
+      <OptionalPerimeter>
+        <OptionalPerimeter fallback={
+          <DistrictModel url="models/terrain-and-sierra.glb" {...modelProps} castShadow={false} />
+        }>
+          <DistrictModel url={TERRAIN} {...modelProps} castShadow={false} />
+        </OptionalPerimeter>
+      </OptionalPerimeter>
+      <OptionalPerimeter>
+        <DistrictModel url={ROADS} {...modelProps} castShadow={false} />
+      </OptionalPerimeter>
+    </group>
+  );
+}
+
+// This component commits with the five base models in the same Suspense
+// boundary. Later requests each have their own boundary and cannot hide it.
+function CityStream({
+  onSceneReady, focus, googleTilesActive, showTraffic, paused, excludedNodes, ...modelProps
+}: Omit<ModelProps, 'url'> & Pick<SanPedroSkylineProps, 'onSceneReady' | 'focus' | 'showTraffic' | 'paused'> & {
+  googleTilesActive: boolean;
+  excludedNodes: string[];
+}) {
+  const gl = useThree(state => state.gl);
+  const [loadStage, setLoadStage] = useState(0);
+  const [fabric, setFabric] = useState<string[]>([]);
+  const zone = focus?.zone.zone ?? 1;
+  const priority = FABRIC[zone <= 3 ? 0 : zone <= 7 ? 1 : zone <= 11 ? 2 : 3];
+  const { timeOfDay } = modelProps;
+  const landmarksActive = loadStage >= 1;
   React.useLayoutEffect(() => {
     gl.shadowMap.needsUpdate = true;
-  }, [gl]);
+  }, [gl, timeOfDay, landmarksActive]);
+  const signalled = useRef(false);
   useEffect(() => {
-    onReady();
-  }, [onReady]);
-  return null;
+    if (signalled.current) return;
+    signalled.current = true;
+    onSceneReady();
+  }, [onSceneReady]);
+
+  useEffect(() => {
+    if (loadStage >= 5 || (googleTilesActive && loadStage >= 1)) return;
+    let idle: number | undefined;
+    const advance = () => {
+      if (loadStage >= 1) {
+        // Append only. Changing focus never evicts an already streamed district.
+        const next = [priority, ...FABRIC].find(key => !fabric.includes(key))!;
+        setFabric([...fabric, next]);
+      }
+      setLoadStage(loadStage + 1);
+    };
+    const timer = window.setTimeout(() => {
+      if (window.requestIdleCallback) idle = window.requestIdleCallback(advance, { timeout: 80 });
+      else advance();
+    }, loadStage === 0 ? 160 : 180);
+    return () => {
+      window.clearTimeout(timer);
+      if (idle !== undefined) window.cancelIdleCallback(idle);
+    };
+  }, [loadStage, priority, fabric, googleTilesActive]);
+
+  if (!landmarksActive) return null;
+  return (
+    <>
+      {DISTRICTS.map(url => (
+        <OptionalLayer key={url}>
+          <DistrictModel url={url} {...modelProps} />
+        </OptionalLayer>
+      ))}
+      <OptionalLayer>
+        <DistrictModel url="models/skyline-2026-perimeter.glb" excludeNodes={excludedNodes} {...modelProps} />
+      </OptionalLayer>
+      <OptionalLayer>
+        <DistrictModel url="models/city-landmarks-2026.glb" excludeNodes={CITY_EXCLUSIONS} {...modelProps} />
+      </OptionalLayer>
+      {!googleTilesActive && (
+        <>
+          <OptionalLayer>
+            <InstancedTrees3D url={assetUrl('models/gta-trees-2026.json')} timeOfDay={timeOfDay} />
+          </OptionalLayer>
+          <LivingCity3D timeOfDay={timeOfDay} showTraffic={showTraffic} paused={paused} />
+          {fabric.map(key => (
+            <OptionalLayer key={key}>
+              <DistrictModel url={`models/gta-fabric-${key}-2026.glb`} {...modelProps} castShadow={false} />
+            </OptionalLayer>
+          ))}
+          {featuredHomes.map(home => (
+            <OptionalLayer key={home.id}>
+              <group position={home.positionWorld} name={home.title}>
+                {home.glbUrl ? (
+                  <DistrictModel url={home.glbUrl} {...modelProps} />
+                ) : (
+                  <Html center style={{ pointerEvents: 'none' }}>
+                    <span className="block w-max rounded bg-[#F7F3EC] px-2 py-1 text-[#1F2A44]">
+                      {home.title} · {home.neighborhoodLabel}
+                    </span>
+                  </Html>
+                )}
+              </group>
+            </OptionalLayer>
+          ))}
+        </>
+      )}
+    </>
+  );
 }
 
 function useWaveTwoMasks() {
@@ -1566,7 +1631,7 @@ function useWaveTwoMasks() {
   useEffect(() => {
     const controller = new AbortController();
     async function load() {
-      const response = await fetch('/models/hero-landmarks-wave2-masks.json', { signal: controller.signal });
+      const response = await fetch(assetUrl('models/hero-landmarks-wave2-masks.json'), { signal: controller.signal });
       if (!response.ok) return;
       const manifest = await response.json();
       if (!controller.signal.aborted && Array.isArray(manifest?.masks)) {
@@ -1617,7 +1682,8 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
   onFocusCity,
   onLandmark,
   cameraTrigger,
-  showTraffic,
+  showTraffic = true,
+  extraOverlay,
   lang,
   onSelectTower,
   onHoverTower,
@@ -1704,54 +1770,8 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
             </group>
           </OptionalLayer>
         ) : (
-          <>
-            <OptionalLayer>
-              <FallbackModel
-                primaryUrl="/models/gta-terrain-sierra-2026.glb"
-                fallbackUrl="/models/terrain-and-sierra.glb"
-                {...modelProps}
-              />
-            </OptionalLayer>
-            {CITY_SURFACES.map(url => (
-              <OptionalLayer key={url}>
-                <DistrictModel url={url} {...modelProps} receiveOnly={url.includes('roads-parks')} />
-              </OptionalLayer>
-            ))}
-            <OptionalLayer>
-              <InstancedTrees3D url="/models/gta-trees-2026.json" timeOfDay={timeOfDay} />
-            </OptionalLayer>
-            {featuredHomes.map(home => (
-              <OptionalLayer key={home.id}>
-                <group position={home.positionWorld} name={home.title}>
-                  {home.glbUrl ? (
-                    <DistrictModel url={home.glbUrl} {...modelProps} />
-                  ) : (
-                    <Html center style={{ pointerEvents: 'none' }}>
-                      <span className="block w-max rounded bg-[#F7F3EC] px-2 py-1 text-[#1F2A44]">
-                        {home.title} · {home.neighborhoodLabel}
-                      </span>
-                    </Html>
-                  )}
-                </group>
-              </OptionalLayer>
-            ))}
-          </>
+          <CityGround {...modelProps} />
         )}
-
-        {DISTRICTS.map(url => (
-          <OptionalLayer key={url}>
-            <DistrictModel url={url} {...modelProps} />
-          </OptionalLayer>
-        ))}
-        <OptionalLayer>
-          <DistrictModel url="/models/skyline-2026-perimeter.glb" excludeNodes={excludedNodes} {...modelProps} />
-        </OptionalLayer>
-        <OptionalLayer>
-          <DistrictModel url="/models/city-landmarks-2026.glb" excludeNodes={CITY_EXCLUSIONS} {...modelProps} />
-        </OptionalLayer>
-        <OptionalLayer>
-          <DistrictModel url="/models/hero-landmarks-wave2-2026.glb" {...modelProps} />
-        </OptionalLayer>
 
         <HeroTowers
           manifest={manifest}
@@ -1777,7 +1797,8 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
           </>
         )}
 
-        {showTraffic && (
+        {extraOverlay && <OptionalLayer>{extraOverlay}</OptionalLayer>}
+        {googleTilesActive && showTraffic && (
           <TrafficFlow
             paths={manifest.trafficPaths}
             timeOfDay={timeOfDay}
@@ -1792,8 +1813,16 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
             <PaseoLights key={String(googleTilesActive)} manifest={manifest} terrain={terrain} />
           </>
         )}
-        <GlidingBirds timeOfDay={timeOfDay} />
-        <SceneReadySignal onReady={onSceneReady} />
+        {googleTilesActive && <GlidingBirds timeOfDay={timeOfDay} />}
+        <CityStream
+          {...modelProps}
+          focus={focus}
+          googleTilesActive={googleTilesActive}
+          paused={paused}
+          showTraffic={showTraffic}
+          excludedNodes={excludedNodes}
+          onSceneReady={onSceneReady}
+        />
       </Suspense>
 
       <EffectComposer multisampling={0}>

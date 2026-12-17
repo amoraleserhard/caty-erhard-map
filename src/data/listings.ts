@@ -89,7 +89,7 @@ export const CATY_CONTACT = {
   phoneDisplay: '+52 81 8087 2002',
   phoneHref: 'tel:+528180872002',
   whatsappDigits: '528180872002',
-  email: 'caty@catyerhard.com',
+  email: 'cerhard@ametria.mx',
   website: 'https://catyerhard.com/',
 } as const;
 

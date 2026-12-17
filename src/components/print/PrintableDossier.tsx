@@ -23,6 +23,8 @@ interface PrintableDossierProps {
  * Clean 1-page editorial brochure rendered only during window.print() (@media print).
  * Keeps zero visual footprint on screen while giving Caty and buyers an instant branded PDF.
  */
+const withBase = (p: string) => (/^https?:\/\//.test(p) ? p : `${import.meta.env.BASE_URL}${p.replace(/^\/+/, '')}`);
+
 export const PrintableDossier: React.FC<PrintableDossierProps> = ({ item, lang, currency }) => {
   if (!item) return null;
   const copy = t(lang);
@@ -66,17 +68,17 @@ export const PrintableDossier: React.FC<PrintableDossierProps> = ({ item, lang, 
           <p className="print-brand">Caty Erhard</p>
           <p className="print-sub">{copy.affiliation} · San Pedro Garza García</p>
         </div>
-        <img src="/assets/brand/ametria-logo.png" alt="Ametría Inmobiliaria" className="print-logo" />
+        <img src={withBase('assets/brand/ametria-logo.png')} alt="Ametría Inmobiliaria" className="print-logo" />
       </header>
 
       <section className="print-hero-row">
         <div className="print-hero-photo">
-          <img src={photos[0]} alt={title} />
+          <img src={withBase(photos[0])} alt={title} />
         </div>
         {photos.length > 2 && (
           <div className="print-side-photos">
-            <img src={photos[1]} alt="" />
-            <img src={photos[2]} alt="" />
+            <img src={withBase(photos[1])} alt="" />
+            <img src={withBase(photos[2])} alt="" />
           </div>
         )}
       </section>
@@ -132,7 +134,7 @@ export const PrintableDossier: React.FC<PrintableDossierProps> = ({ item, lang, 
 
       <footer className="print-dossier-foot">
         <div className="print-advisor">
-          <img src="/assets/brand/caty-portrait.webp" alt="Caty Erhard" />
+          <img src={withBase('assets/brand/caty-portrait.webp')} alt="Caty Erhard" />
           <div>
             <strong>Caty Erhard</strong>
             <span>{CATY_CONTACT.phoneDisplay} · {CATY_CONTACT.email} · catyerhard.com</span>

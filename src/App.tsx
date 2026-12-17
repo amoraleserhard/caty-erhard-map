@@ -3,17 +3,21 @@ import { ArrowLeft, Monitor } from 'lucide-react';
 import {
   CuratedHouseListing,
   Language,
+  LISTINGS,
   TimeOfDay,
   TowerId,
   getListingsForTower,
 } from './data/listings';
 import { landingT, t } from './data/i18n';
-import { CameraPresetKey, SceneManifest } from './types/scene';
+import { CameraPreset, CameraPresetKey, SceneManifest } from './types/scene';
 import { SceneErrorBoundary } from './components/scene/SceneErrorBoundary';
 import { TopBrandBar } from './components/hud/TopBrandBar';
 import { CityFocus, CityLayers, focusCamera, Landmark, municipio, zones } from './data/sanPedroZones';
 import { ZoneExplorerPanel } from './components/hud/ZoneExplorerPanel';
-import { ZoneMatchModal } from './components/quiz/ZoneMatchModal';
+import { AmetriaPropertyModal } from './components/drawer/AmetriaPropertyModal';
+import type { AmetriaListing, PropertyFilter } from './components/scene/AmetriaListingsLayer3D';
+import { listings } from './data/ametriaSanPedroListings.json';
+import { isMapUnlocked, loadContact, ZoneMatchModal } from './components/quiz/ZoneMatchModal';
 import { ControlDock } from './components/hud/ControlDock';
 import { ShortlistBar } from './components/hud/ShortlistBar';
 import { CatyLandingPage, LandingMapTarget } from './components/landing/CatyLandingPage';
@@ -26,6 +30,9 @@ import {
   syncBrowserUrl,
 } from './utils/propertyHelpers';
 
+const AmetriaListingsLayer3D = lazy(() =>
+  import('./components/scene/AmetriaListingsLayer3D').then(m => ({ default: m.AmetriaListingsLayer3D }))
+);
 const SanPedroSkyline = lazy(() => import('./components/scene/SanPedroSkyline'));
 const ListingDrawer = lazy(() =>
   import('./components/drawer/ListingDrawer').then((m) => ({ default: m.ListingDrawer }))
@@ -48,7 +55,7 @@ const FALLBACK_MANIFEST: SceneManifest = {
   },
   towers: {
     'torre-arbol': {
-      modelUrl: '/models/tower-arbol.glb',
+      modelUrl: 'models/tower-arbol.glb',
       center: [-22, 32, -8],
       pinPosition: [-22, 66, -8],
       cameraPosition: [-52, 46, 46],
@@ -72,7 +79,7 @@ const FALLBACK_MANIFEST: SceneManifest = {
       heightUnits: 25.54,
     },
     'torre-dahlia': {
-      modelUrl: '/models/tower-dahlia.glb',
+      modelUrl: 'models/tower-dahlia.glb',
       center: [6, 16, 12],
       pinPosition: [6, 34, 12],
       cameraPosition: [-16, 30, 56],
@@ -80,7 +87,7 @@ const FALLBACK_MANIFEST: SceneManifest = {
       heightUnits: 32,
     },
     'punto-central': {
-      modelUrl: '/models/tower-punto-central.glb',
+      modelUrl: 'models/tower-punto-central.glb',
       center: [42, 26, -10],
       pinPosition: [42, 56, -10],
       cameraPosition: [74, 42, 46],
@@ -94,6 +101,10 @@ const FALLBACK_MANIFEST: SceneManifest = {
     context: ['ContextWindowGlow'],
   },
 };
+
+function assetUrl(path: string) {
+  return path.startsWith('/') ? import.meta.env.BASE_URL + path.slice(1) : path;
+}
 
 const GOOGLE_MAPS_API_KEY = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined)?.trim() || '';
 
@@ -110,9 +121,21 @@ export const App: React.FC = () => {
   );
   const [shouldMountScene, setShouldMountScene] = useState(opensMap);
   const [quizOpen, setQuizOpen] = useState(false);
-  const openQuiz = () => setQuizOpen(true);
+  const [unlocked, setUnlocked] = useState(isMapUnlocked);
+  const [visitorName, setVisitorName] = useState(() => loadContact().name);
+  const [pendingMapTarget, setPendingMapTarget] = useState<LandingMapTarget>();
+  const [showProperties, setShowProperties] = useState(true);
+  const [propertyFilter, setPropertyFilter] = useState<PropertyFilter>('all');
+  const [property, setProperty] = useState<AmetriaListing | null>(null);
+  const openQuiz = () => {
+    if (isDesktop) setShouldMountScene(true);
+    setPendingMapTarget(undefined);
+    setQuizOpen(true);
+  };
   const [manifest, setManifest] = useState<SceneManifest | null>(null);
   const [sceneReady, setSceneReady] = useState(false);
+  const [sceneWarm, setSceneWarm] = useState(false);
+  const [sceneFailed, setSceneFailed] = useState(false);
   const [lang, setLang] = useState<Language>(() => initialLink.lang ?? 'es');
   const [currency, setCurrency] = useState<Currency>('MXN');
   const [shortlist, setShortlist] = useState<string[]>(() => loadShortlist());
@@ -142,7 +165,11 @@ export const App: React.FC = () => {
   const [activePreset, setActivePreset] = useState<CameraPresetKey | null>(() =>
     initialLink.towerId || initialLink.zone ? null : 'municipio'
   );
-  const activeCamera = useMemo(() => {
+  const activeCamera = useMemo<CameraPreset>(() => {
+    if (property) {
+      const [x, y, z] = property.worldPos;
+      return { position: [x + 46, y + 77, z - 112], target: [x, y, z] };
+    }
     const scene = manifest ?? FALLBACK_MANIFEST;
     if (selectedTower) {
       const anchor = scene.towers[selectedTower];
@@ -150,9 +177,9 @@ export const App: React.FC = () => {
     }
     if (cityFocus) return focusCamera(cityFocus);
     return activePreset === 'municipio' ? municipio : scene.cameraPresets[activePreset ?? 'overview'];
-  }, [manifest, selectedTower, cityFocus, activePreset]);
+  }, [manifest, selectedTower, cityFocus, activePreset, property]);
   const [cameraTrigger, setCameraTrigger] = useState(0);
-  const [showTraffic, setShowTraffic] = useState(false);
+  const [showTraffic, setShowTraffic] = useState(true);
   const [tourActive, setTourActive] = useState(false);
   const [lightbox, setLightbox] = useState<{
     photos: string[];
@@ -187,52 +214,23 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('afterprint', onAfterPrint);
   }, []);
 
-  // Defer the WebGL city warm-up until AFTER the landing hero paints and the
-  // browser goes idle, so the editorial landing loads instantaneously with zero contention.
+  // Start after the first landing paint, independently of slow photos or fonts.
   useEffect(() => {
     if (!isDesktop || shouldMountScene) return;
-    let cancelled = false;
-    let timerId: number | undefined;
-    let idleId: number | undefined;
-    const startWarmup = () => {
-      if (cancelled) return;
-      timerId = window.setTimeout(() => {
-        if (cancelled) return;
-        const win = window as Window & {
-          requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-          cancelIdleCallback?: (id: number) => void;
-        };
-        if (typeof win.requestIdleCallback === 'function') {
-          idleId = win.requestIdleCallback(() => {
-            if (!cancelled) setShouldMountScene(true);
-          }, { timeout: 2200 });
-        } else {
-          setShouldMountScene(true);
-        }
-      }, 1100);
-    };
-
-    if (document.readyState === 'complete') {
-      startWarmup();
-    } else {
-      window.addEventListener('load', startWarmup, { once: true });
-    }
-
+    let timer: number | undefined;
+    const frame = requestAnimationFrame(() => {
+      timer = window.setTimeout(() => setShouldMountScene(true), 600);
+    });
     return () => {
-      cancelled = true;
-      window.removeEventListener('load', startWarmup);
-      if (timerId !== undefined) window.clearTimeout(timerId);
-      const win = window as Window & { cancelIdleCallback?: (id: number) => void };
-      if (idleId !== undefined && typeof win.cancelIdleCallback === 'function') {
-        win.cancelIdleCallback(idleId);
-      }
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
     };
   }, [isDesktop, shouldMountScene]);
 
   useEffect(() => {
     if (!isDesktop || !shouldMountScene || manifest) return;
     let cancelled = false;
-    fetch('/models/scene-manifest.json')
+    fetch(import.meta.env.BASE_URL + 'models/scene-manifest.json')
       .then((res) => (res.ok ? res.json() : FALLBACK_MANIFEST))
       .then((data: SceneManifest) => {
         if (cancelled) return;
@@ -297,6 +295,17 @@ export const App: React.FC = () => {
     setCameraTrigger(n => n + 1);
   }, []);
 
+  const handleProperty = useCallback((listing: AmetriaListing) => {
+    const zone = zones.find(item => item.zone === listing.zoneId);
+    if (zone) handleFocus({ zone });
+    setProperty(listing);
+  }, [handleFocus]);
+
+  const handleMapTower = (towerId: TowerId) => {
+    const match = getListingsForTower(towerId).find(unit => !showProperties || propertyFilter === 'all' || unit.operation === propertyFilter);
+    handleSelectTower(towerId, match?.id);
+  };
+
   const handleLandmark = useCallback((landmark: Landmark) => {
     const tower = landmark.linkedTowerId;
     if (tower === 'torre-arbol' || tower === 'punto-central') {
@@ -347,6 +356,11 @@ export const App: React.FC = () => {
   const handleEnterMap = useCallback(
     (target?: LandingMapTarget) => {
       if (isDesktop) setShouldMountScene(true);
+      if (view === 'landing' && !unlocked && !isMapUnlocked()) {
+        setPendingMapTarget(target);
+        setQuizOpen(true);
+        return;
+      }
       if (target && 'tower' in target) {
         handleSelectTower(target.tower, target.unitId);
       } else {
@@ -354,7 +368,7 @@ export const App: React.FC = () => {
       }
       setView('map');
     },
-    [isDesktop, handleSelectTower, handleSelectPreset]
+    [isDesktop, view, unlocked, handleSelectTower, handleSelectPreset]
   );
 
   const handleReturnHome = useCallback(() => {
@@ -365,6 +379,7 @@ export const App: React.FC = () => {
     setSelectedTower(null);
     setSelectedUnitId(null);
     setHighlightedHouseId(null);
+    setCityFocus(null);
     setView('landing');
   }, []);
 
@@ -410,6 +425,8 @@ export const App: React.FC = () => {
     });
   }, []);
 
+  const handleSceneWarm = useCallback(() => setSceneWarm(true), []);
+
   const handleSceneReady = useCallback(() => {
     setSceneReady(true);
   }, []);
@@ -437,6 +454,7 @@ export const App: React.FC = () => {
   }, [view, quizOpen, lightbox, activeHouseVideo, selectedTower, handleCloseDrawer]);
 
   const copy = t(lang);
+  const mapReady = sceneReady && !sceneFailed && (sceneWarm || !showProperties || view === 'map');
 
   return (
     <>
@@ -448,11 +466,16 @@ export const App: React.FC = () => {
       >
         {/* 3D Interactive Skyline Viewport — lazy-loaded after hero paint */}
         <div className="map-scene" inert={view === 'landing'}>
-          <SceneErrorBoundary lang={lang} onError={handleSceneReady}>
+          <SceneErrorBoundary lang={lang} onError={() => setSceneFailed(true)}>
             {isDesktop && shouldMountScene && manifest && (
               <Suspense fallback={null}>
                 <SanPedroSkyline
                   manifest={manifest}
+                  extraOverlay={showProperties && !selectedTower && !tourActive && (
+                    <AmetriaListingsLayer3D filter={propertyFilter} showZones={layers.zones}
+                      onWarm={view === 'landing' && !sceneWarm ? handleSceneWarm : undefined}
+                      onSelect={handleProperty} />
+                  )}
                   timeOfDay={timeOfDay}
                   selectedTower={selectedTower}
                   hoveredTower={hoveredTower}
@@ -468,7 +491,7 @@ export const App: React.FC = () => {
                   googleMapsApiKey={GOOGLE_MAPS_API_KEY}
                   paused={view === 'landing'}
                   lang={lang}
-                  onSelectTower={(towerId) => handleSelectTower(towerId)}
+                  onSelectTower={handleMapTower}
                   onHoverTower={setHoveredTower}
                   onSceneReady={handleSceneReady}
                   onTourStop={handleTourStop}
@@ -479,7 +502,7 @@ export const App: React.FC = () => {
           </SceneErrorBoundary>
         </div>
 
-        {isDesktop && !sceneReady && (
+        {isDesktop && !sceneReady && !sceneFailed && (
           <div className="map-loader" role="status">
             <span className="brand-name">Caty Erhard</span>
             <span className="brand-city">San Pedro Garza García</span>
@@ -539,6 +562,11 @@ export const App: React.FC = () => {
           <ControlDock
             layers={layers}
             onToggleLayer={handleToggleLayer}
+            propertyCount={[...listings, ...LISTINGS].filter(item => propertyFilter === 'all' || item.operation === propertyFilter).length}
+            showProperties={showProperties}
+            onToggleProperties={() => setShowProperties(value => !value)}
+            propertyFilter={propertyFilter}
+            onPropertyFilter={setPropertyFilter}
             lang={lang}
             timeOfDay={timeOfDay}
             activePreset={activePreset}
@@ -553,7 +581,7 @@ export const App: React.FC = () => {
               setTimeOfDay(mode);
             }}
             onSelectPreset={handleSelectPreset}
-            onSelectTower={(towerId) => handleSelectTower(towerId)}
+            onSelectTower={handleMapTower}
             onHoverTower={setHoveredTower}
             onToggleTraffic={() => setShowTraffic((v) => !v)}
             onToggleTour={handleToggleTour}
@@ -583,6 +611,11 @@ export const App: React.FC = () => {
           )}
         </div>
 
+        {property && (
+          <AmetriaPropertyModal property={property} visitorName={visitorName}
+            onClose={() => setProperty(null)} onVideo={setActiveHouseVideo} />
+        )}
+
         {/* Fullscreen Photo Lightbox */}
         {lightbox && (
           <Suspense fallback={null}>
@@ -603,7 +636,11 @@ export const App: React.FC = () => {
         {activeHouseVideo && (
           <Suspense fallback={null}>
             <HouseWalkthroughModal
-              house={activeHouseVideo}
+              house={{
+                ...activeHouseVideo,
+                photos: activeHouseVideo.photos.map(assetUrl),
+                walkthroughVideoUrl: activeHouseVideo.walkthroughVideoUrl && assetUrl(activeHouseVideo.walkthroughVideoUrl),
+              }}
               lang={lang}
               onClose={() => setActiveHouseVideo(null)}
             />
@@ -617,7 +654,7 @@ export const App: React.FC = () => {
           shortlist={shortlist}
           highlightedHouseId={highlightedHouseId}
           open={view === 'landing'}
-          mapReady={sceneReady}
+          mapReady={mapReady}
           onChangeLang={setLang}
           onChangeCurrency={setCurrency}
           onToggleShortlist={handleToggleShortlist}
@@ -633,11 +670,23 @@ export const App: React.FC = () => {
 
         {quizOpen && (
           <ZoneMatchModal
-            onClose={() => setQuizOpen(false)}
-            onViewZone={(zone) => {
+            gateMode={view === 'landing' && !unlocked}
+            mapReady={mapReady}
+            onClose={() => {
               setQuizOpen(false);
+              setPendingMapTarget(undefined);
+            }}
+            onViewZone={(zone, name) => {
+              setUnlocked(true);
+              setVisitorName(name);
+              setQuizOpen(false);
+              setPendingMapTarget(undefined);
               setShouldMountScene(true);
-              handleFocus({ zone });
+              if (pendingMapTarget && 'tower' in pendingMapTarget) {
+                handleSelectTower(pendingMapTarget.tower, pendingMapTarget.unitId);
+              } else {
+                handleFocus({ zone });
+              }
               setView('map');
             }}
           />

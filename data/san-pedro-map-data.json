@@ -73232,9 +73232,9 @@
       "name": "Arboleda",
       "category": "desarrollo",
       "zone": 3,
-      "lat": 25.6492,
-      "lon": -100.354,
-      "elevationUnits": 16,
+      "lat": 25.648075,
+      "lon": -100.35525,
+      "elevationUnits": 14.0,
       "linkedTowerId": "torre-arbol",
       "note": "Desarrollo caminable con Parque de Arboleda. Sección privada con Casa Club: Cássea, Dahlia, Magnolia, Uvah, El Árbol, La Nube y Aérea. Cruzando la calle: Luna y Roble 700. Dana queda aparte, arriba de la zona comercial.",
       "px": [
@@ -73242,11 +73242,11 @@
         383.3
       ],
       "worldPosition": [
-        0.0,
-        16.18,
-        -0.0
+        -25.1,
+        14.07,
+        25.0
       ],
-      "groundY": 0.18,
+      "groundY": 0.07,
       "aerialPx": [
         2386.0,
         1074.8
@@ -73257,9 +73257,9 @@
       "name": "Punto Central",
       "category": "desarrollo",
       "zone": 3,
-      "lat": 25.6462,
-      "lon": -100.3558,
-      "elevationUnits": 15,
+      "lat": 25.64628,
+      "lon": -100.355787,
+      "elevationUnits": 15.0,
       "linkedTowerId": "punto-central",
       "note": "Desarrollo de departamentos y usos mixtos contiguo a Arboleda, incluyendo Torre Ventum.",
       "px": [
@@ -73267,11 +73267,11 @@
         416.3
       ],
       "worldPosition": [
-        -36.16,
-        16.28,
-        66.68
+        -35.9,
+        16.26,
+        64.9
       ],
-      "groundY": 1.28,
+      "groundY": 1.258,
       "aerialPx": [
         2344.1,
         1152.4
@@ -73282,20 +73282,20 @@
       "name": "JW Marriott Monterrey Valle",
       "category": "hotel",
       "zone": 3,
-      "lat": 25.651,
-      "lon": -100.3526,
-      "elevationUnits": 16,
+      "lat": 25.64911,
+      "lon": -100.355842,
+      "elevationUnits": 14.0,
       "note": "Hotel insignia sobre Av. Ricardo Margáin junto a Arboleda.",
       "px": [
         965.9,
         363.2
       ],
       "worldPosition": [
-        28.12,
-        15.04,
-        -40.01
+        -37.0,
+        13.95,
+        2.0
       ],
-      "groundY": -0.96,
+      "groundY": -0.048,
       "aerialPx": [
         2418.7,
         1028.3
@@ -73306,20 +73306,20 @@
       "name": "Club Campestre de Monterrey",
       "category": "club",
       "zone": 2,
-      "lat": 25.6438,
-      "lon": -100.3452,
-      "elevationUnits": 10,
+      "lat": 25.644741,
+      "lon": -100.346737,
+      "elevationUnits": 10.0,
       "note": "Club de golf privado en el corazón de la Zona 2, frente a San Patricio.",
       "px": [
         1037.9,
         431.2
       ],
       "worldPosition": [
-        176.76,
-        10.23,
-        120.02
+        145.9,
+        11.34,
+        99.1
       ],
-      "groundY": 0.23,
+      "groundY": 1.34,
       "aerialPx": [
         2591.1,
         1214.4
@@ -73330,20 +73330,20 @@
       "name": "Parque Rufino Tamayo",
       "category": "parque",
       "zone": 1,
-      "lat": 25.6458,
-      "lon": -100.3304,
-      "elevationUnits": 8,
+      "lat": 25.644498,
+      "lon": -100.328192,
+      "elevationUnits": 8.0,
       "note": "Parque icónico de Valle Oriente, rodeado de corporativos y torres.",
       "px": [
         1162.8,
         396.2
       ],
       "worldPosition": [
-        474.05,
-        4.9,
-        75.57
+        518.4,
+        3.53,
+        104.5
       ],
-      "groundY": -3.1,
+      "groundY": -4.47,
       "aerialPx": [
         2936.0,
         1162.7
@@ -73354,20 +73354,20 @@
       "name": "Fashion Drive / Plaza Fiesta San Agustín",
       "category": "comercio",
       "zone": 1,
-      "lat": 25.651328,
-      "lon": -100.334958,
-      "elevationUnits": 12,
+      "lat": 25.650959,
+      "lon": -100.335645,
+      "elevationUnits": 12.0,
       "note": "Corredor comercial y de restaurantes en el centro de Valle Oriente.",
       "px": [
         1111.3,
         355.5
       ],
       "worldPosition": [
-        382.5,
-        9.5,
-        -47.31
+        368.7,
+        10.19,
+        -39.1
       ],
-      "groundY": -2.5,
+      "groundY": -1.814,
       "aerialPx": [
         2810.1,
         1049.0
@@ -73378,20 +73378,20 @@
       "name": "Torre KOI / Distrito Valle Oriente",
       "category": "corporativo",
       "zone": 1,
-      "lat": 25.642056,
-      "lon": -100.32199,
-      "elevationUnits": 24,
+      "lat": 25.642591,
+      "lon": -100.322263,
+      "elevationUnits": 26.0,
       "note": "Referente corporativo y de departamentos en Valle Oriente.",
       "px": [
         1149.2,
         414.7
       ],
       "worldPosition": [
-        642.97,
-        18.03,
-        158.79
+        637.5,
+        19.94,
+        146.9
       ],
-      "groundY": -5.97,
+      "groundY": -6.062,
       "aerialPx": [
         2894.0,
         1204.1
@@ -73402,20 +73402,20 @@
       "name": "Hospital Ángeles Valle Oriente",
       "category": "hospital",
       "zone": 1,
-      "lat": 25.6426,
-      "lon": -100.3268,
-      "elevationUnits": 12,
+      "lat": 25.64529,
+      "lon": -100.320227,
+      "elevationUnits": 18.0,
       "note": "Hospital en Valle Oriente (por confirmar con Caty qué hospital destacar en pantalla).",
       "px": [
         1197.5,
         426.2
       ],
       "worldPosition": [
-        546.36,
-        9.52,
-        146.7
+        678.4,
+        12.46,
+        86.9
       ],
-      "groundY": -2.48,
+      "groundY": -5.537,
       "aerialPx": [
         3019.8,
         1245.4
@@ -73426,20 +73426,20 @@
       "name": "EGADE / Tecnológico de Monterrey (Valle Oriente)",
       "category": "educacion",
       "zone": 1,
-      "lat": 25.643324,
-      "lon": -100.325645,
-      "elevationUnits": 12,
+      "lat": 25.644318,
+      "lon": -100.32517,
+      "elevationUnits": 12.0,
       "note": "Sede EGADE Business School en Valle Oriente.",
       "px": [
         1219.8,
         392.0
       ],
       "worldPosition": [
-        569.57,
-        7.15,
-        130.6
+        579.1,
+        6.14,
+        108.5
       ],
-      "groundY": -4.85,
+      "groundY": -5.864,
       "aerialPx": [
         3089.7,
         1167.9
@@ -73450,20 +73450,20 @@
       "name": "Límite San Pedro–Monterrey (Costco / Walmart)",
       "category": "hito",
       "zone": 1,
-      "lat": 25.639832,
-      "lon": -100.317843,
-      "elevationUnits": 10,
+      "lat": 25.639018,
+      "lon": -100.316891,
+      "elevationUnits": 10.0,
       "note": "Referencia de la nota de voz de Caty sobre el límite San Pedro–Monterrey en el estacionamiento entre Costco y Walmart (punto exacto por confirmar).",
       "px": [
         1260.0,
         440.4
       ],
       "worldPosition": [
-        726.27,
-        4.53,
-        208.22
+        745.4,
+        4.63,
+        226.3
       ],
-      "groundY": -5.47,
+      "groundY": -5.371,
       "aerialPx": [
         3183.0,
         1297.1
@@ -73474,20 +73474,20 @@
       "name": "Punto Valle",
       "category": "comercio",
       "zone": 6,
-      "lat": 25.6579,
-      "lon": -100.3578,
-      "elevationUnits": 13,
+      "lat": 25.659098,
+      "lon": -100.354353,
+      "elevationUnits": 14.0,
       "note": "Town center y corredor gastronómico sobre Río Missouri en Zona 6.",
       "px": [
         913.3,
         296.1
       ],
       "worldPosition": [
-        -76.33,
-        8.66,
-        -193.37
+        -7.1,
+        9.46,
+        -220.0
       ],
-      "groundY": -4.34,
+      "groundY": -4.536,
       "aerialPx": [
         2297.5,
         849.9
@@ -73498,20 +73498,20 @@
       "name": "Hospital Zambrano Hellion TecSalud",
       "category": "hospital",
       "zone": 1,
-      "lat": 25.647018,
-      "lon": -100.333861,
-      "elevationUnits": 12,
+      "lat": 25.647121,
+      "lon": -100.333833,
+      "elevationUnits": 16.0,
       "note": "Hospital en Valle Oriente sobre Av. Batallón de San Patricio (por confirmar con Caty qué hospital destacar en pantalla).",
       "px": [
         1078.7,
         359.1
       ],
       "worldPosition": [
-        404.53,
-        11.94,
-        48.5
+        405.1,
+        15.92,
+        46.2
       ],
-      "groundY": -0.06,
+      "groundY": -0.076,
       "aerialPx": [
         2721.6,
         1049.0
@@ -73522,20 +73522,20 @@
       "name": "Club Alpino Chipinque",
       "category": "club",
       "zone": 4,
-      "lat": 25.6305,
-      "lon": -100.3602,
-      "elevationUnits": 18,
+      "lat": 25.628509,
+      "lon": -100.362842,
+      "elevationUnits": 10.0,
       "note": "Club social y deportivo en la zona de montaña de Chipinque / Valle de San Ángel.",
       "px": [
         924.1,
         584.3
       ],
       "worldPosition": [
-        -124.54,
-        34.79,
-        415.64
+        -177.6,
+        33.38,
+        459.9
       ],
-      "groundY": 16.79,
+      "groundY": 23.375,
       "aerialPx": [
         2241.6,
         1558.2
@@ -73546,20 +73546,20 @@
       "name": "Parque Los Olivos",
       "category": "parque",
       "zone": 5,
-      "lat": 25.6455,
-      "lon": -100.3658,
-      "elevationUnits": 9,
+      "lat": 25.637264,
+      "lon": -100.371061,
+      "elevationUnits": 8.0,
       "note": "Sobre Av. Jerónimo Siller, junto a la iglesia Nuestra Señora Reina de los Ángeles.",
       "px": [
         858.7,
         433.1
       ],
       "worldPosition": [
-        -237.03,
-        11.45,
-        82.24
+        -342.7,
+        21.81,
+        265.3
       ],
-      "groundY": 2.45,
+      "groundY": 13.807,
       "aerialPx": [
         2111.1,
         1170.5
@@ -73570,23 +73570,273 @@
       "name": "Parque El Caído",
       "category": "parque",
       "zone": 5,
-      "lat": 25.641,
-      "lon": -100.3672,
-      "elevationUnits": 9,
+      "lat": 25.642073,
+      "lon": -100.37128,
+      "elevationUnits": 8.0,
       "note": "Parque vecinal sobre Av. Alfonso Reyes en Zona 5.",
       "px": [
         851.9,
         481.4
       ],
       "worldPosition": [
-        -265.15,
-        16.57,
-        182.26
+        -347.1,
+        15.75,
+        158.4
       ],
-      "groundY": 7.57,
+      "groundY": 7.751,
       "aerialPx": [
         2078.5,
         1286.8
+      ]
+    },
+    {
+      "id": "hotel-chipinque",
+      "name": "Hotel Chipinque",
+      "category": "landmark",
+      "zone": 4,
+      "lat": 25.608303,
+      "lon": -100.356629,
+      "elevationUnits": 14.0,
+      "linkedTowerId": null,
+      "note": "Emblemático hotel de montaña en la meseta de Chipinque con vista a todo San Pedro.",
+      "px": [
+        0,
+        0
+      ],
+      "groundY": 135.65,
+      "worldPosition": [
+        -52.8,
+        149.65,
+        909.0
+      ],
+      "aerialPx": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "tunel-loma-larga",
+      "name": "Túnel de la Loma Larga",
+      "category": "landmark",
+      "zone": 1,
+      "lat": 25.655809,
+      "lon": -100.337487,
+      "elevationUnits": 12.0,
+      "linkedTowerId": null,
+      "note": "Acceso vehicular clave que conecta Valle Oriente con Monterrey.",
+      "px": [
+        0,
+        0
+      ],
+      "groundY": 1.7,
+      "worldPosition": [
+        331.7,
+        13.7,
+        -146.9
+      ],
+      "aerialPx": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "palacio-de-hierro",
+      "name": "El Palacio de Hierro · Paseo San Pedro",
+      "category": "retail",
+      "zone": 6,
+      "lat": 25.651238,
+      "lon": -100.359655,
+      "elevationUnits": 12.0,
+      "linkedTowerId": null,
+      "note": "Centro comercial sobre Av. José Vasconcelos y Av. Gómez Morín.",
+      "px": [
+        0,
+        0
+      ],
+      "groundY": -1.672,
+      "worldPosition": [
+        -113.6,
+        10.33,
+        -45.3
+      ],
+      "aerialPx": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "parque-el-capitan",
+      "name": "Parque El Capitán",
+      "category": "park",
+      "zone": 6,
+      "lat": 25.666,
+      "lon": -100.36208,
+      "elevationUnits": 8.0,
+      "linkedTowerId": null,
+      "note": "Parque lineal con lago y áreas familiares en Fuentes del Valle.",
+      "px": [
+        0,
+        0
+      ],
+      "groundY": -6.747,
+      "worldPosition": [
+        -162.3,
+        1.25,
+        -373.4
+      ],
+      "aerialPx": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "puente-atirantado",
+      "name": "Puente de la Unidad · Atirantado",
+      "category": "landmark",
+      "zone": 7,
+      "lat": 25.668623,
+      "lon": -100.380201,
+      "elevationUnits": 18.0,
+      "linkedTowerId": null,
+      "note": "Puente atirantado icónico que cruza el Río Santa Catarina por Humberto Lobo.",
+      "px": [
+        0,
+        0
+      ],
+      "groundY": -6.583,
+      "worldPosition": [
+        -526.3,
+        11.42,
+        -431.7
+      ],
+      "aerialPx": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "parque-bosques",
+      "name": "Parque Bosques del Valle",
+      "category": "park",
+      "zone": 8,
+      "lat": 25.645848,
+      "lon": -100.376109,
+      "elevationUnits": 8.0,
+      "linkedTowerId": null,
+      "note": "Superparque arbolado con canchas, anfiteatro y andadores en Bosques del Valle.",
+      "px": [
+        0,
+        0
+      ],
+      "groundY": 4.397,
+      "worldPosition": [
+        -444.1,
+        12.4,
+        74.5
+      ],
+      "aerialPx": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "plaza-juarez-casco",
+      "name": "Plaza Juárez y Museo El Centenario",
+      "category": "landmark",
+      "zone": 12,
+      "lat": 25.664812,
+      "lon": -100.401892,
+      "elevationUnits": 10.0,
+      "linkedTowerId": null,
+      "note": "Corazón histórico del Casco Urbano de San Pedro Garza García.",
+      "px": [
+        0,
+        0
+      ],
+      "groundY": 1.575,
+      "worldPosition": [
+        -962.0,
+        11.57,
+        -347.0
+      ],
+      "aerialPx": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "parque-clouthier",
+      "name": "Parque Clouthier",
+      "category": "park",
+      "zone": 14,
+      "lat": 25.679178,
+      "lon": -100.409285,
+      "elevationUnits": 8.0,
+      "linkedTowerId": null,
+      "note": "Parque lineal deportivo y recreativo en San Pedro Poniente.",
+      "px": [
+        0,
+        0
+      ],
+      "groundY": 0.551,
+      "worldPosition": [
+        -1110.5,
+        8.55,
+        -666.3
+      ],
+      "aerialPx": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "udem-campus",
+      "name": "Universidad de Monterrey (UDEM)",
+      "category": "education",
+      "zone": 15,
+      "lat": 25.663372,
+      "lon": -100.421631,
+      "elevationUnits": 14.0,
+      "linkedTowerId": null,
+      "note": "Campus universitario con CRGS, Estoa, Rectoría y Biblioteca Central.",
+      "px": [
+        0,
+        0
+      ],
+      "groundY": 5.346,
+      "worldPosition": [
+        -1358.5,
+        19.35,
+        -315.0
+      ],
+      "aerialPx": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "consulado-eeuu",
+      "name": "Consulado General de EE. UU.",
+      "category": "landmark",
+      "zone": 15,
+      "lat": 25.660272,
+      "lon": -100.444099,
+      "elevationUnits": 14.0,
+      "linkedTowerId": null,
+      "note": "Sede consular sobre Prolongación Alfonso Reyes en Valle Poniente.",
+      "px": [
+        0,
+        0
+      ],
+      "groundY": 8.117,
+      "worldPosition": [
+        -1809.8,
+        22.12,
+        -246.1
+      ],
+      "aerialPx": [
+        0,
+        0
       ]
     }
   ]
