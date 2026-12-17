@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Film } from 'lucide-react';
 import { Language } from '../../data/listings';
 import { landingT, t } from '../../data/i18n';
 
@@ -7,6 +7,7 @@ interface TopBrandBarProps {
   lang: Language;
   onToggleLang: (lang: Language) => void;
   onReturnHome: () => void;
+  onOpenVideos: () => void;
   onOpenQuiz: () => void;
 }
 
@@ -14,6 +15,7 @@ export const TopBrandBar: React.FC<TopBrandBarProps> = ({
   lang,
   onToggleLang,
   onReturnHome,
+  onOpenVideos,
   onOpenQuiz,
 }) => {
   const copy = t(lang);
@@ -29,6 +31,10 @@ export const TopBrandBar: React.FC<TopBrandBarProps> = ({
       <div className="masthead-right">
         <button type="button" className="quiz-trigger" aria-haspopup="dialog" onClick={onOpenQuiz}>
           {landingT(lang).openQuiz}
+        </button>
+        <button type="button" className="home-link videos-map-link" onClick={onOpenVideos} title={copy.videosNavAria}>
+          <Film aria-hidden="true" />
+          {copy.videosNavLabel}
         </button>
         <button type="button" className="home-link" onClick={onReturnHome} title={copy.homeAria}>
           <ArrowLeft aria-hidden="true" />

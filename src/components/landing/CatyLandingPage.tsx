@@ -9,6 +9,7 @@ import {
   Bookmark,
   Check,
   FileDown,
+  Film,
   Map as MapIcon,
   Link2,
   Phone,
@@ -67,6 +68,7 @@ interface CatyLandingPageProps {
   onClearHighlightedHouse?: () => void;
   onJumpToSchool: (school: Landmark) => void;
   onEnterMap: (target?: LandingMapTarget) => void;
+  onOpenVideos: () => void;
   onOpenQuiz: () => void;
   onOpenLightbox?: (photos: string[], index: number, title: string) => void;
   onOpenHouseVideo?: (house: CuratedHouseListing) => void;
@@ -292,7 +294,7 @@ function PropertyCard(props: CardProps) {
 
 export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
   const { lang, currency, highlightedHouseId, open, mapReady, onChangeLang, onChangeCurrency,
-    onClearHighlightedHouse, onEnterMap, onOpenQuiz, onOpenLightbox } = props;
+    onClearHighlightedHouse, onEnterMap, onOpenVideos, onOpenQuiz, onOpenLightbox } = props;
   const copy = landingT(lang);
   const ui = t(lang);
   const root = useRef<HTMLDivElement>(null);
@@ -312,6 +314,10 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
   const enter = () => {
     setMenuOpen(false);
     onEnterMap();
+  };
+  const openVideos = () => {
+    setMenuOpen(false);
+    onOpenVideos();
   };
 
   useEffect(() => {
@@ -375,6 +381,7 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
           <a href="#caty" onClick={scrollTo('caty')}>{copy.navStory}</a>
           <a href="#propiedades" onClick={scrollTo('propiedades')}>{copy.navResidences}</a>
           <button type="button" onClick={enter}>{copy.mapLabel}</button>
+          <button type="button" className="landing-links-videos" onClick={openVideos}>{copy.navVideos}</button>
           <a href="#vender" onClick={scrollTo('vender')}>{copy.sellLabel}</a>
           <a href="#contacto" onClick={scrollTo('contacto')}>{copy.navContact}</a>
           <div className="landing-settings">
@@ -387,6 +394,9 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
             {currencySwitch}
           </div>
         </nav>
+        <button type="button" className="landing-nav-videos-mobile" onClick={openVideos}>
+          <Film aria-hidden="true" />{copy.navVideos}
+        </button>
         <a className="landing-btn landing-nav-cta" href={whatsapp(copy.whatsappPrefill)} target="_blank" rel="noreferrer">
           {copy.navChat}<ArrowUpRight />
         </a>
@@ -430,6 +440,9 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
             </a>
             <button className="landing-text-link" type="button" onClick={enter}>
               <MapIcon />{copy.heroSecondary}<ArrowUpRight />
+            </button>
+            <button className="landing-text-link landing-videos-link" type="button" onClick={openVideos}>
+              <Film />{copy.heroVideosCta}<ArrowRight />
             </button>
             <button className="landing-text-link landing-quiz" type="button" aria-haspopup="dialog" onClick={onOpenQuiz}>
               {copy.openQuiz}<ArrowRight />
@@ -515,6 +528,34 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
 
         <SellerStrategy lang={lang} />
         <CommonQuestions lang={lang} />
+
+        <section className="landing-section landing-videos-band" id="videos-episodio" aria-labelledby="landing-videos-heading">
+          <div className="landing-videos-band-copy">
+            <p className="landing-kicker">{copy.videosBandEyebrow}</p>
+            <h2 id="landing-videos-heading">{copy.videosBandTitle}</h2>
+            <p>{copy.videosBandBody}</p>
+            <button type="button" className="landing-btn" onClick={openVideos}>
+              <Film aria-hidden="true" />{copy.videosBandCta}<ArrowRight aria-hidden="true" />
+            </button>
+          </div>
+          <button
+            type="button"
+            className="landing-videos-band-preview"
+            onClick={openVideos}
+            aria-label={copy.videosBandCta}
+          >
+            <img
+              src={assetUrl('assets/videos-episodio-1/previews/00-mapa-15-zonas-16x9.png')}
+              alt="Vista previa del mapa de las 15 zonas de San Pedro Garza García"
+              loading="lazy"
+              decoding="async"
+            />
+            <span className="landing-videos-band-play" aria-hidden="true">
+              <Play size={16} fill="currentColor" />
+              <span>9 clips</span>
+            </span>
+          </button>
+        </section>
 
         <section className="landing-contact" id="contacto">
           <p className="landing-kicker">{copy.navContact} · Caty Erhard</p>
