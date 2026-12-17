@@ -24,7 +24,6 @@ import {
   CuratedHouseListing,
   HERO_TOWERS,
   Language,
-  LISTINGS,
   SAN_PEDRO_HOUSES,
   TowerId,
   getListingsForTower,
@@ -39,9 +38,13 @@ import {
   formatCurrencyPrice,
   formatPricePerM2,
 } from '../../utils/propertyHelpers';
-import { type Zone, zones } from '../../data/sanPedroZones';
+import { type Landmark, type Zone, zones } from '../../data/sanPedroZones';
 import catalog from '../../data/ametriaSanPedroListings.json';
 import { WalkthroughPlayer } from '../drawer/WalkthroughPlayer';
+import {
+  BuyerAlerts, CommonQuestions, FloatingChat, SellerStrategy, ZoneTools,
+  type Comparison, propertyCount, whatsapp,
+} from './LeadConversionBlocks';
 import './landing.css';
 
 export type LandingMapTarget =
@@ -62,6 +65,7 @@ interface CatyLandingPageProps {
   onChangeCurrency: (currency: Currency) => void;
   onToggleShortlist: (id: string) => void;
   onClearHighlightedHouse?: () => void;
+  onJumpToSchool: (school: Landmark) => void;
   onEnterMap: (target?: LandingMapTarget) => void;
   onOpenQuiz: () => void;
   onOpenLightbox?: (photos: string[], index: number, title: string) => void;
@@ -70,8 +74,6 @@ interface CatyLandingPageProps {
 }
 
 const phone = CATY_CONTACT.phoneDisplay.replace(/^\+52 /, '');
-const whatsapp = (message: string) =>
-  `https://wa.me/${CATY_CONTACT.whatsappDigits}?text=${encodeURIComponent(message)}`;
 const assetUrl = (path: string) => import.meta.env.BASE_URL + path.replace(/^\/+/, '');
 const guide = assetUrl('downloads/guia-15-zonas-caty-erhard.pdf');
 const masterMap = assetUrl('downloads/mapa-maestro-san-pedro-caty-erhard.pdf');
@@ -94,8 +96,6 @@ const houses = SAN_PEDRO_HOUSES.map(house => {
   };
 });
 
-// The agency feed already includes Caty's two houses. Apartments are supplied separately.
-const propertyCount = new Set([...catalog.listings, ...LISTINGS].map(item => item.ebId || item.id)).size;
 const highlights = catalog.listings.filter(item => [
   'ametria-las-privanzas-renta', 'ametria-san-agustin-terreno',
   'ametria-del-valle-los-rios-casa', 'ametria-callejones-casa-venta',
@@ -106,8 +106,8 @@ const Brand = ({ dark = false }: { dark?: boolean }) => (
     alt="Caty Erhard" width="87" height="38" />
 );
 
-function ZoneIndex({ lang, onEnterMap, onOpenQuiz, mapReady }: Pick<CatyLandingPageProps,
-  'lang' | 'onEnterMap' | 'onOpenQuiz' | 'mapReady'>) {
+function ZoneIndex({ lang, onEnterMap, onOpenQuiz, mapReady, children }: React.PropsWithChildren<Pick<CatyLandingPageProps,
+  'lang' | 'onEnterMap' | 'onOpenQuiz' | 'mapReady'>>) {
   const copy = landingT(lang);
   const [active, setActive] = useState<number | null>(null);
   return (
@@ -150,6 +150,7 @@ function ZoneIndex({ lang, onEnterMap, onOpenQuiz, mapReady }: Pick<CatyLandingP
           <a download href={masterMap}><Download />{copy.masterMap}</a>
         </div>
       </div>
+      {children}
       <ol className="landing-zone-list">
         {zones.map(zone => (
           <li key={zone.zone}>
@@ -297,6 +298,7 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
   const root = useRef<HTMLDivElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [comparison, setComparison] = useState<Comparison>();
   const [filter, setFilter] = useState<PortfolioFilter>('all');
   const [plate, setPlate] = useState(0);
   const featured = towers[plate];
@@ -504,23 +506,15 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
           </ul>
         </section>
 
-        <ZoneIndex lang={lang} onEnterMap={onEnterMap} onOpenQuiz={onOpenQuiz} mapReady={mapReady} />
+        <BuyerAlerts lang={lang} />
 
-        <section id="vender" className="landing-section landing-seller">
-          <div className="landing-split">
-            <div>
-              <h2>{copy.sellerTitle}</h2>
-              <p>{copy.negotiation}</p>
-            </div>
-            <img src={assetUrl(houses[1].photos[0])} alt={`${copy.houseIn} Olinalá`} loading="lazy" />
-          </div>
-          <div className="landing-privacy">
-            <div><h3>{copy.privacyTitle}</h3><p>{copy.privacy}</p></div>
-            <a className="landing-btn" href={whatsapp(copy.sellMessage)} target="_blank" rel="noreferrer">
-              <MessageCircle />{copy.sellCta}<ArrowUpRight />
-            </a>
-          </div>
-        </section>
+        <ZoneIndex lang={lang} onEnterMap={onEnterMap} onOpenQuiz={onOpenQuiz} mapReady={mapReady}>
+          <ZoneTools lang={lang} comparison={comparison} onCompare={setComparison}
+            onJumpToSchool={props.onJumpToSchool} onZone={zone => onEnterMap({ zone })} />
+        </ZoneIndex>
+
+        <SellerStrategy lang={lang} />
+        <CommonQuestions lang={lang} />
 
         <section className="landing-contact" id="contacto">
           <p className="landing-kicker">{copy.navContact} · Caty Erhard</p>
@@ -546,6 +540,7 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
         <a href="#landing-main" onClick={scrollTo('landing-main')}>{copy.backToTop}<ArrowUp /></a>
         <img src={assetUrl('assets/brand/ametria-logo-official.png')} alt="AMETRÍA" loading="lazy" />
       </footer>
+      {open && !menuOpen && <FloatingChat lang={lang} count={props.shortlist.length} comparison={comparison} />}
     </div>
   );
 };

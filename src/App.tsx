@@ -436,6 +436,14 @@ export const App: React.FC = () => {
     [handleFocus, handleSelectTower, handleSelectPreset]
   );
 
+  const onJumpToSchool = useCallback((school: Landmark) => {
+    setShouldMountScene(true);
+    setProperty(null);
+    setShowProperties(true);
+    handleLandmark(school);
+    setView('map');
+  }, [handleLandmark]);
+
   const handleReturnHome = useCallback(() => {
     setTourActive(false);
     setHoveredTower(null);
@@ -722,6 +730,7 @@ export const App: React.FC = () => {
           onToggleShortlist={handleToggleShortlist}
           onClearHighlightedHouse={() => setHighlightedHouseId(null)}
           onEnterMap={handleEnterMap}
+          onJumpToSchool={onJumpToSchool}
           onOpenQuiz={openQuiz}
           onOpenLightbox={(photos, index, title) =>
             setLightbox({ photos, index, title })
