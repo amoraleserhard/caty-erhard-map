@@ -1,0 +1,103 @@
+{
+  "masks": [
+    {
+      "name": "Club Campestre de Monterrey",
+      "minX": 129.35,
+      "maxX": 162.42,
+      "minZ": 85.53,
+      "maxZ": 112.68,
+      "groundY": 1.43
+    },
+    {
+      "name": "Punto Valle Town Center",
+      "minX": -40.27,
+      "maxX": 26.05,
+      "minZ": -238.27,
+      "maxZ": -201.67,
+      "groundY": -4.43
+    },
+    {
+      "name": "El Palacio de Hierro · Paseo San Pedro",
+      "minX": -134.32,
+      "maxX": -92.83,
+      "minZ": -71.21,
+      "maxZ": -19.35,
+      "groundY": -1.88
+    },
+    {
+      "name": "Vía Cordillera",
+      "minX": -1749.2,
+      "maxX": -1679.54,
+      "minZ": -207.91,
+      "maxZ": -165.63,
+      "groundY": 14.53
+    },
+    {
+      "name": "Vía Cordillera · Kerenda y Torre Agatta",
+      "minX": -1732.69,
+      "maxX": -1661.8,
+      "minZ": -246.34,
+      "maxZ": -205.47,
+      "groundY": 10.92
+    },
+    {
+      "name": "Centro Roberto Garza Sada · UDEM",
+      "minX": -1385.6,
+      "maxX": -1356.91,
+      "minZ": -294.44,
+      "maxZ": -273.56,
+      "groundY": 6.67
+    },
+    {
+      "name": "Oficinas Avanta Gardens",
+      "minX": -718.2,
+      "maxX": -696.61,
+      "minZ": -197.35,
+      "maxZ": -173.51,
+      "groundY": 0.65
+    },
+    {
+      "name": "Plaza Tribeca",
+      "minX": -516.35,
+      "maxX": -500.21,
+      "minZ": -105.99,
+      "maxZ": -83.1,
+      "groundY": -0.0
+    },
+    {
+      "name": "Torre Planetario",
+      "minX": -105.94,
+      "maxX": -83.9,
+      "minZ": 311.93,
+      "maxZ": 323.53,
+      "groundY": 8.67
+    },
+    {
+      "name": "Club Alpino Chipinque",
+      "minX": -198.72,
+      "maxX": -156.5,
+      "minZ": 445.53,
+      "maxZ": 474.32,
+      "groundY": 23.92
+    },
+    {
+      "name": "Parroquia de Nuestra Señora Reina de los Ángeles",
+      "minX": -306.01,
+      "maxX": -287.94,
+      "minZ": 276.81,
+      "maxZ": 293.89,
+      "groundY": 14.86
+    },
+    {
+      "name": "Puente de la Unidad · Atirantado",
+      "minX": -531.02,
+      "maxX": -521.63,
+      "minZ": -463.28,
+      "maxZ": -400.21,
+      "groundY": -5.93
+    }
+  ],
+  "supersededPerimeterNodes": [
+    "Club Campestre"
+  ]
+}

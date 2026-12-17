@@ -1,0 +1,306 @@
+import { Img, staticFile, spring } from 'remotion';
+import { cueFrames, fps, meta, zones, type Cue, type Zone } from './model';
+import { localPaths, pen, points } from './geometry';
+import { ink, paper, ramp } from './theme';
+
+const [w, h] = meta.aerialSizePx;
+export const easeCamera = (progress: number) =>
+  spring({
+    fps,
+    frame: progress * 75,
+    durationInFrames: 75,
+    config: { damping: 24, stiffness: 135, overshootClamping: true },
+  });
+const polygon = (z: Zone) => 'M' + points(z.polygonAerialPx) + 'Z';
+const plate = `M0 0H${w}V${h}H0Z`;
+const bounds = zones.map(polygon).join('');
+
+// Label centers in the landscape overview. Leaders terminate on the actual
+// zone centroid, so label widths never alter the geographic position.
+const anchors = [
+  [1658, 376],
+  [1695, 570],
+  [1310, 470],
+  [1260, 830],
+  [927, 527],
+  [1480, 217],
+  [1050, 211],
+  [816, 830],
+  [647, 719],
+  [570, 557],
+  [283, 753],
+  [718, 211],
+  [263, 345],
+  [270, 206],
+  [215, 583],
+];
+function Labels({
+  tall,
+  opacity,
+  episode,
+  highlight,
+}: {
+  tall: boolean;
+  opacity: number;
+  episode: number;
+  highlight: number;
+}) {
+  const s = tall ? 1080 / w : 0.5;
+  return (
+    <svg
+      width={tall ? 1080 : 1920}
+      height={tall ? 1920 : 1080}
+      style={{ position: 'absolute', opacity }}
+    >
+      {!tall &&
+        zones.map(({ zone, centerAerialPx: [x, y] }) => {
+          const [cx, cy] = anchors[zone - 1];
+          const [px, py] = zone === 14 ? [495, 278] : [x * s, y * s];
+          const d = `M${px} ${py} L${cx} ${cy}`;
+          return (
+            <g key={zone}>
+              <path d={d} stroke={ink} strokeWidth={6} />
+              <path d={d} stroke={paper} strokeWidth={2} />
+              <circle cx={px} cy={py} r={8} stroke={ink} strokeWidth={3} fill={paper} />
+            </g>
+          );
+        })}
+      {zones.map((z) => {
+        const [x, y] = z.centerAerialPx;
+        const [cx, cy] = anchors[z.zone - 1];
+        const active = z.episode === episode && highlight > 0;
+        const lines = (z.zone === 2 ? 'Campestre / Ant. Camino / San Agustín' : z.shortName).split(
+          ' / ',
+        );
+        const width =
+          [290, 274, 252, 354, 304, 360, 226, 320, 242, 229, 291, 284, 304, 393, 321][z.zone - 1] +
+          64;
+        const height = Math.max(72, lines.length * 40 + 18);
+        return (
+          <g
+            key={z.zone}
+            transform={tall ? `translate(${x * s} ${y * s + 242})` : `translate(${cx} ${cy})`}
+          >
+            {!tall && (
+              <>
+                <rect
+                  x={-width / 2}
+                  y={-height / 2}
+                  width={width}
+                  height={height}
+                  rx={14}
+                  fill={ink}
+                  fillOpacity=".95"
+                  stroke={paper}
+                  strokeWidth={active ? 3 : 1}
+                  strokeOpacity={active ? highlight : 0.26}
+                />
+                <text
+                  textAnchor="middle"
+                  fontSize={36}
+                  fontWeight={500}
+                  fill={paper}
+                  letterSpacing="-.025em"
+                >
+                  {lines.map((line, i) => (
+                    <tspan key={i} x={31} y={12 + 40 * (i - (lines.length - 1) / 2)}>
+                      {line}
+                    </tspan>
+                  ))}
+                </text>
+              </>
+            )}
+            <g transform={`translate(${tall ? 0 : 38 - width / 2} 0)`}>
+              <circle r={26} fill={paper} stroke={ink} strokeWidth={3} />
+              <text
+                textAnchor="middle"
+                y={12}
+                fontSize={36}
+                letterSpacing="-.045em"
+                fontWeight={700}
+                fill={ink}
+              >
+                {z.zone}
+              </text>
+            </g>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+function Trace({
+  zone,
+  cue,
+  frame,
+  scale,
+}: {
+  zone: Zone;
+  cue: Cue;
+  frame: number;
+  scale: number;
+}) {
+  // The north and south ends meet the title and credit bars. Limit
+  // overscan there. Keep only road branches that enter the zone crop.
+  const box = zone.bboxAerialPx;
+  const lateral = (zone.zone === 3 ? 112 : 76) / scale;
+  const top = (zone.zone === 3 ? 32 : 35) / scale;
+  const bottom = (zone.zone === 3 ? 106 : 37) / scale;
+  const local = cue.paths.filter((path, i) => i === 0 || localPaths([path], box, 15).length);
+  const runs = localPaths(
+    local,
+    {
+      ...box,
+      minX: box.minX - lateral,
+      maxX: box.maxX + lateral,
+      minY: box.minY - top,
+      maxY: box.maxY + bottom,
+    },
+    0,
+  );
+  if (!runs.length) throw new Error('Trazo fuera de la zona: ' + cue.name);
+  const progress = ramp(frame, 0, 57);
+  const [cx, cy] = pen(runs[0], progress);
+  const pulse = (frame % 29) / 29;
+  return (
+    <g
+      fill="none"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      opacity={ramp(frame, 0, 5) * (1 - ramp(frame, cueFrames - 5, cueFrames))}
+    >
+      {[
+        [27, 0.25, paper],
+        [16, 0.8, ink],
+        [9, 1, paper],
+      ].map(([width, opacity, color]) => (
+        <g key={width} stroke={String(color)} strokeWidth={Number(width) / scale} opacity={opacity}>
+          {runs.map(({ path, total }, i) => (
+            <polyline
+              key={i}
+              points={points(path)}
+              strokeDasharray={total}
+              strokeDashoffset={total * (1 - progress)}
+            />
+          ))}
+        </g>
+      ))}
+      <g transform={`translate(${cx} ${cy}) scale(${1 / scale})`}>
+        <circle r={15 + pulse * 25} stroke={paper} strokeWidth={4} opacity={1 - pulse} />
+        <circle r={14} stroke={ink} strokeWidth={5} fill={paper} />
+      </g>
+    </g>
+  );
+}
+
+export function Atlas({
+  width,
+  height,
+  zone,
+  frame,
+  focus,
+  episode,
+  cue,
+  cueFrame,
+}: {
+  width: number;
+  height: number;
+  zone?: Zone;
+  frame: number;
+  focus: number;
+  episode: number;
+  cue?: Cue;
+  cueFrame: number;
+}) {
+  const tall = height > width;
+  const box = zone?.bboxAerialPx;
+  const scale0 = width / w;
+  const scale1 = box
+    ? Math.min(
+        (tall ? 910 : 890) / box.width,
+        (zone?.zone === 3 ? (tall ? 438 : 550) : tall ? 514 : 623) / box.height,
+      )
+    : scale0;
+  const scale = scale0 + (scale1 - scale0) * focus;
+  const tx = box
+    ? Math.min(
+        0,
+        Math.max(width - w * scale1, (tall ? 540 : 1148) - ((box.minX + box.maxX) * scale1) / 2),
+      )
+    : 0;
+  const ty = box
+    ? (tall ? 516 : 498) - (zone?.zone === 3 ? 26 : 0) - ((box.minY + box.maxY) * scale1) / 2
+    : 0;
+  const highlight = zone ? focus : ramp(frame, 190, 242);
+  const chosen = zone ? [zone] : zones.filter((z) => z.episode === episode);
+  return (
+    <div style={{ position: 'absolute', inset: 0, background: ink, overflow: 'hidden' }}>
+      <div
+        style={{
+          position: 'absolute',
+          width: w,
+          height: h,
+          transformOrigin: '0 0',
+          willChange: 'transform',
+          transform: `translate(${tx * focus}px,${(tall ? 242 : 0) * (1 - focus) + ty * focus}px) scale(${scale})`,
+        }}
+      >
+        <Img
+          src={staticFile('san-pedro-aerial-4k.jpg')}
+          style={{
+            position: 'absolute',
+            width: w,
+            height: h,
+            filter: 'contrast(1.06) saturate(0.88) brightness(0.95)',
+          }}
+        />
+        <svg width={w} height={h} style={{ position: 'absolute' }}>
+          <path fillRule="evenodd" d={plate + bounds} fill={ink} opacity={0.46 * (1 - highlight)} />
+          {highlight > 0 && (
+            <path
+              fillRule="evenodd"
+              d={plate + chosen.map(polygon).join('')}
+              fill={ink}
+              opacity={0.62 * highlight}
+            />
+          )}
+          <g strokeLinejoin="round" fill="none">
+            <path
+              d={bounds}
+              stroke={ink}
+              strokeWidth={6 / scale}
+              opacity={0.66 * (1 - highlight)}
+            />
+            <path
+              d={bounds}
+              stroke={paper}
+              strokeWidth={2.5 / scale}
+              opacity={1 - 0.79 * highlight}
+            />
+            {highlight > 0 &&
+              chosen.map((z) => (
+                <g key={z.zone} opacity={highlight}>
+                  <path d={polygon(z)} stroke={paper} strokeWidth={14 / scale} opacity=".18" />
+                  <path d={polygon(z)} stroke={paper} strokeWidth={5 / scale} />
+                  <path d={polygon(z)} stroke="#A88B5C" strokeWidth={1.5 / scale} />
+                </g>
+              ))}
+          </g>
+          {zone && cue && <Trace zone={zone} cue={cue} frame={cueFrame} scale={scale} />}
+        </svg>
+      </div>
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          background: tall
+            ? 'linear-gradient(180deg,#1f2a44 10%,transparent 15%,transparent 38%, #1f2a44 45%),radial-gradient(ellipse at 50% 29%, transparent 16%, #111d32aa 60%)'
+            : 'radial-gradient(ellipse at center,transparent 38%,rgba(13,24,47,.55) 95%)',
+        }}
+      />
+      {focus < 0.25 && (
+        <Labels tall={tall} episode={episode} highlight={highlight} opacity={1 - focus * 4} />
+      )}
+    </div>
+  );
+}

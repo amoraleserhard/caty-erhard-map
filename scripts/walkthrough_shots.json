@@ -1,0 +1,49 @@
+{
+  "listingId": "torre-arbol-penthouse",
+  "ebId": "EB-XL0394",
+  "recommendedEngines": [
+    {
+      "name": "Google Flow (Veo 3.1 + 4K Upscale)",
+      "why": "Already included in Alejandro's Google AI Ultra subscription (25,000 monthly Flow credits, half-price Veo generations). Supports start+end frame interpolation for zero-hallucination room orbits."
+    },
+    {
+      "name": "Kling 4.5 Preview (480p Draft -> 1080p Render)",
+      "why": "Up to 45s continuous shots with $0.014/s 480p draft verification before $0.072/s 1080p final render."
+    },
+    {
+      "name": "Higgsfield HappyWan (Wan 4.0)",
+      "why": "Multi-image reference consistency using existing Higgsfield credits."
+    }
+  ],
+  "shots": [
+    {
+      "id": "01_arrival_elevator",
+      "durationSec": 5,
+      "startFrame": "public/assets/listings/torre-arbol-penthouse/06.jpg",
+      "endFrame": null,
+      "prompt": "Ultra-smooth architectural steadicam forward dolly down a luxury dark-stone private penthouse elevator foyer toward a bright floor-to-ceiling window overlooking San Pedro Garza García mountains. Strictly preserve exact stone wall panels, elevator doors, marble floor reflections, and natural daylight. Zero geometry warping, zero added furniture, shot on 24mm tilt-shift architectural cinema lens, 24fps, crisp photorealistic architectural digest film."
+    },
+    {
+      "id": "02_kitchen_to_sierra_panorama",
+      "durationSec": 8,
+      "startFrame": "public/assets/listings/torre-arbol-penthouse/01.png",
+      "endFrame": "public/assets/listings/torre-arbol-penthouse/03.png",
+      "prompt": "Silky architectural gimbal orbit moving slowly around the warm wood kitchen island and exposed concrete cylindrical column, transitioning smoothly from the kitchen side to reveal the sweeping corner floor-to-ceiling glass panorama of the Sierra Madre mountains and Monterrey skyline. Maintain rigid architectural geometry, exact dark Emperador marble floor reflections, exact recessed linear ceiling light, and authentic mountain view outside the windows. Zero morphing, zero invented rooms, 24mm architectural cinema lens."
+    },
+    {
+      "id": "03_pergola_terrace_glide",
+      "durationSec": 6,
+      "startFrame": "public/assets/listings/torre-arbol-penthouse/02.png",
+      "endFrame": null,
+      "prompt": "Slow, graceful architectural steadicam glide forward toward open sliding glass terrace doors leading onto a travertine penthouse terrace with white slatted architectural pergola and lush planters overlooking San Pedro Garza García towers. Subtle gentle breeze on the planter leaves, steady crisp reflections on the polished brown marble floor, strict straight vertical lines, photorealistic real estate cinema."
+    },
+    {
+      "id": "04_arboleda_clubhouse_lounge",
+      "durationSec": 6,
+      "startFrame": "public/assets/listings/torre-arbol-penthouse/11.jpg",
+      "endFrame": "public/assets/listings/torre-arbol-penthouse/12.jpg",
+      "prompt": "Smooth lateral architectural dolly gliding gently across the luxury resident bar and lounge with chevron oak hardwood floors, backlit fluted wood cabinetry, marble bar counter, and floor-to-ceiling windows looking out onto green Arboleda gardens. Keep furniture, bar stools, and ceiling cove lighting completely rigid and photorealistic, warm luxury hospitality film."
+    }
+  ],
+  "outputVideo": "public/assets/walkthroughs/torre-arbol-penthouse.mp4"
+}
