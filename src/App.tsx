@@ -22,6 +22,7 @@ import { loadContact, ZoneMatchModal } from './components/quiz/ZoneMatchModal';
 import { ControlDock, type MapPanel } from './components/hud/ControlDock';
 import { ShortlistBar } from './components/hud/ShortlistBar';
 import { CatyLandingPage, LandingMapTarget } from './components/landing/CatyLandingPage';
+import { VideoGalleryView } from './components/videos/VideoGalleryView';
 import { PrintableDossier, PrintableProperty } from './components/print/PrintableDossier';
 import {
   Currency,
@@ -138,8 +139,8 @@ export const App: React.FC = () => {
   const initialLink = useMemo(initialMapLink, []);
 
   const opensMap = Boolean(initialLink.towerId || initialLink.map);
-  const [view, setView] = useState<'landing' | 'map'>(() =>
-    opensMap ? 'map' : 'landing'
+  const [view, setView] = useState<'landing' | 'map' | 'videos'>(() =>
+    initialLink.videos ? 'videos' : opensMap ? 'map' : 'landing'
   );
   const [shouldMountScene, setShouldMountScene] = useState(opensMap);
   const [quizOpen, setQuizOpen] = useState(false);
@@ -241,8 +242,8 @@ export const App: React.FC = () => {
   // Keep shareable URL cleanly updated whenever the active property or language changes.
   useEffect(() => {
     const activePropId =
-      view === 'map' ? selectedUnitId : highlightedHouseId;
-    syncBrowserUrl(activePropId, lang, view === 'map', cityFocus?.zone.zone);
+      view === 'map' ? selectedUnitId : view === 'landing' ? highlightedHouseId : null;
+    syncBrowserUrl(activePropId, lang, view, cityFocus?.zone.zone);
   }, [view, selectedTower, selectedUnitId, highlightedHouseId, lang, cityFocus]);
 
   // Clear printable dossier after print dialog closes.
@@ -458,6 +459,21 @@ export const App: React.FC = () => {
     setView('landing');
   }, []);
 
+  const handleOpenVideos = useCallback(() => {
+    setTourActive(false);
+    setHoveredTower(null);
+    setLightbox(null);
+    setActiveHouseVideo(null);
+    setSelectedTower(null);
+    setSelectedUnitId(null);
+    setHighlightedHouseId(null);
+    setCityFocus(null);
+    setPreview(null);
+    setPanel(null);
+    setProperty(null);
+    setView('videos');
+  }, []);
+
   const handleSelectShortlistEntry = useCallback(
     (entry: { id: string; towerId?: TowerId; isHouse: boolean }) => {
       if (entry.isHouse) {
@@ -508,7 +524,12 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     document.documentElement.lang = lang === 'es' ? 'es-MX' : lang;
-    document.title = view === 'landing' ? landingT(lang).docTitle : t(lang).mapDocTitle;
+    document.title =
+      view === 'videos'
+        ? t(lang).videosDocTitle
+        : view === 'landing'
+          ? landingT(lang).docTitle
+          : t(lang).mapDocTitle;
   }, [lang, view]);
 
   useEffect(() => {
@@ -546,7 +567,7 @@ export const App: React.FC = () => {
         data-printing-dossier={Boolean(printableProperty)}
       >
         {/* 3D Interactive Skyline Viewport — lazy-loaded after hero paint */}
-        <div className="map-scene" inert={view === 'landing'}>
+        <div className="map-scene" inert={view !== 'map'}>
           <SceneErrorBoundary lang={lang} onError={() => setSceneFailed(true)}>
             {shouldMountScene && manifest && (
               <Suspense fallback={null}>
@@ -570,7 +591,7 @@ export const App: React.FC = () => {
                   tourActive={tourActive}
                   useGoogleTiles={useGoogleTiles}
                   googleMapsApiKey={GOOGLE_MAPS_API_KEY}
-                  paused={view === 'landing'}
+                  paused={view !== 'map'}
                   lang={lang}
                   onSelectTower={handleMapTower}
                   onHoverTower={setHoveredTower}
@@ -590,8 +611,8 @@ export const App: React.FC = () => {
           </div>
         )}
 
-        {/* Map chrome stays out of the tab order while the landing page is showing */}
-        <div className="map-chrome" inert={view === 'landing'} onKeyDown={event => {
+        {/* Map chrome stays out of the tab order while the landing or videos page is showing */}
+        <div className="map-chrome" inert={view !== 'map'} onKeyDown={event => {
           // Leave Space available for native button activation in the HUD.
           if (event.code === 'Space' && event.target instanceof HTMLButtonElement) event.stopPropagation();
         }}>
@@ -600,6 +621,7 @@ export const App: React.FC = () => {
             lang={lang}
             onToggleLang={setLang}
             onReturnHome={handleReturnHome}
+            onOpenVideos={handleOpenVideos}
             onOpenQuiz={openQuiz}
           />
 
@@ -730,6 +752,7 @@ export const App: React.FC = () => {
           onToggleShortlist={handleToggleShortlist}
           onClearHighlightedHouse={() => setHighlightedHouseId(null)}
           onEnterMap={handleEnterMap}
+          onOpenVideos={handleOpenVideos}
           onJumpToSchool={onJumpToSchool}
           onOpenQuiz={openQuiz}
           onOpenLightbox={(photos, index, title) =>
@@ -737,6 +760,13 @@ export const App: React.FC = () => {
           }
           onOpenHouseVideo={setActiveHouseVideo}
           onPrintDossier={handlePrintDossier}
+        />
+
+        {/* Dedicated Videos space — completely separate from the 3D map */}
+        <VideoGalleryView
+          open={view === 'videos'}
+          onReturnHome={handleReturnHome}
+          onEnterMap={() => handleEnterMap({ preset: 'municipio' })}
         />
 
         {quizOpen && (
@@ -752,7 +782,7 @@ export const App: React.FC = () => {
         )}
 
         {/* Floating shortlist dock (only appears when >= 1 property is saved) */}
-        {!lightbox && !activeHouseVideo && (
+        {!lightbox && !activeHouseVideo && view !== 'videos' && (
           <ShortlistBar
             ids={shortlist}
             lang={lang}

@@ -75,9 +75,9 @@ dialog:not(.lightbox) { border-radius: var(--ce-radius-lg); box-shadow: var(--ce
 }
 .map-scene [id^="class_"]:has(> style) img { filter: drop-shadow(0 0 2px #fff); }
 
-/* While the landing page covers the map, the scene keeps streaming underneath; on reveal it settles in. */
-.map-app[data-view="landing"] .map-scene { pointer-events: none; }
-.map-app[data-view="landing"] .map-scene > div { transform: scale(1.06); }
+/* While the landing or videos page covers the map, the scene stays paused underneath; on reveal it settles in. */
+.map-app:is([data-view="landing"], [data-view="videos"]) .map-scene { pointer-events: none; }
+.map-app:is([data-view="landing"], [data-view="videos"]) .map-scene > div { transform: scale(1.06); }
 
 
 /* Keep the projected tower stems and hit areas anchored as labels appear. */

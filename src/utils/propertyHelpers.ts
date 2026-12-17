@@ -83,6 +83,7 @@ export function downloadCatyVCard(): void {
 
 export interface InitialDeepLink {
   map?: boolean;
+  videos?: boolean;
   zone?: number;
   lang?: Language;
   towerId?: TowerId;
@@ -121,9 +122,14 @@ export function parseInitialDeepLink(): InitialDeepLink {
   if (torreParam && Object.hasOwn(HERO_TOWERS, torreParam)) {
     result.towerId = torreParam as TowerId;
   } else {
-    const zone = params.get('zone');
-    if (zone && /^(?:[1-9]|1[0-5])$/.test(zone)) result.zone = Number(zone);
-    result.map = params.get('view') === 'map' || !!result.zone;
+    const viewParam = params.get('view');
+    if (viewParam === 'videos') {
+      result.videos = true;
+    } else {
+      const zone = params.get('zone');
+      if (zone && /^(?:[1-9]|1[0-5])$/.test(zone)) result.zone = Number(zone);
+      result.map = viewParam === 'map' || !!result.zone;
+    }
   }
 
   return result;
@@ -139,7 +145,12 @@ export function buildPropertyShareUrl(propertyId: string, lang: Language): strin
   return url.toString();
 }
 
-export function syncBrowserUrl(propertyId: string | null, lang: Language, map: boolean, zone?: number): void {
+export function syncBrowserUrl(
+  propertyId: string | null,
+  lang: Language,
+  view: 'landing' | 'map' | 'videos',
+  zone?: number
+): void {
   if (typeof window === 'undefined') return;
   try {
     const url = new URL(window.location.href);
@@ -148,11 +159,13 @@ export function syncBrowserUrl(propertyId: string | null, lang: Language, map: b
     url.searchParams.delete('tower');
     url.searchParams.delete('zone');
     url.searchParams.delete('view');
-    if (map && !propertyId) {
+    if (view === 'videos') {
+      url.searchParams.set('view', 'videos');
+    } else if (view === 'map' && !propertyId) {
       url.searchParams.set('view', 'map');
       if (zone) url.searchParams.set('zone', String(zone));
     }
-    if (propertyId) {
+    if (propertyId && view !== 'videos') {
       url.searchParams.set('propiedad', propertyId);
     } else {
       url.searchParams.delete('propiedad');
