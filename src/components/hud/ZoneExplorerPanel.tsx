@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Link2, Map, X } from 'lucide-react';
-import { HERO_TOWERS, TowerId } from '../../data/listings';
+import { HERO_TOWERS, Language, TowerId } from '../../data/listings';
+import { landingT } from '../../data/i18n';
 import { cityCredit, CityFocus, Landmark, landmarks, Zone, zoneAvenues, zones } from '../../data/sanPedroZones';
 
 interface PanelProps {
@@ -9,13 +10,20 @@ interface PanelProps {
   onReset: () => void;
   onTower: (tower: TowerId) => void;
   onLandmark: (landmark: Landmark) => void;
-  mobile: boolean;
+  lang: Language;
   onOpenQuiz: () => void;
 }
 
-function ShareZone({ zone }: { zone: Zone }) {
+export function mapCredit(lang: Language) {
+  const copy = landingT(lang);
+  return lang === 'es' ? cityCredit : `Caty Erhard · ${copy.advisor} · ${copy.credit}`;
+}
+
+function ShareZone({ zone, lang }: { zone: Zone; lang: Language }) {
+  const es = lang === 'es';
   const [status, setStatus] = useState<'idle' | 'copied' | 'manual'>('idle');
-  const url = `${window.location.origin}/?view=map&zone=${zone.zone}`;
+  const url = new URL(`?view=map&zone=${zone.zone}`, window.location.href);
+  if (!es) url.searchParams.set('lang', lang);
   useEffect(() => {
     if (status !== 'copied') return;
     const timer = window.setTimeout(() => setStatus('idle'), 2500);
@@ -24,7 +32,7 @@ function ShareZone({ zone }: { zone: Zone }) {
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(url.href);
       setStatus('copied');
     } catch {
       setStatus('manual');
@@ -35,29 +43,63 @@ function ShareZone({ zone }: { zone: Zone }) {
     <>
       <button type="button" className="zone-share" onClick={copy}>
         {status === 'copied' ? <Check size={18} /> : <Link2 size={18} />}
-        <span aria-live="polite">{status === 'copied' ? 'Enlace copiado' : 'Copiar enlace de esta zona'}</span>
+        <span aria-live="polite">{status === 'copied' ? (es ? 'Enlace copiado' : 'Link copied') : (es ? 'Copiar enlace de esta zona' : 'Copy link to this zone')}</span>
       </button>
       {status === 'manual' && (
         <label className="zone-manual" role="status">
-          Copia el enlace manualmente
-          <input readOnly value={url} onFocus={event => event.target.select()} />
+          {es ? 'Copia el enlace manualmente' : 'Copy the link manually'}
+          <input readOnly value={url.href} onFocus={event => event.target.select()} />
         </label>
       )}
     </>
   );
 }
 
-export function ZoneFacts({ zone }: { zone: Zone }) {
-  // Later episodes have draft notes in the summary. Show only their confirmed highlights.
-  return (
-    <>
-      <p>{zone.summary.includes('pendiente') ? zone.highlights.join(' · ') : zone.summary}</p>
-      <p><strong>Avenidas principales</strong> · {zoneAvenues(zone).map(({ label }) => label).join(' · ')}</p>
-    </>
-  );
-}
+const englishSummaries: Record<number, string> = {
+  1: 'The eastern gateway to San Pedro has homes on compact lots, gated communities and apartments near hospitals, schools, offices, shopping centers and Parque Rufino Tamayo.',
+  2: 'This wooded area at the foot of the mountain surrounds Club Campestre de Monterrey. It includes San Patricio, Antiguo Camino San Agustín, Colorines, San Agustín Campestre, Jardines de San Agustín, Las Calzadas and El Renacimiento.',
+  3: 'A walkable area between Vasconcelos, Alfonso Reyes, Roberto Garza Sada, Ricardo Margáin and Gómez Morín. It includes Arboleda, Punto Central, Montebello and gated communities in Vereda Alta.',
+};
 
-export function ZoneExplorerPanel({ focus, onFocusCity, onReset, onTower, onLandmark, mobile, onOpenQuiz }: PanelProps) {
+// Proper names stay in Spanish. Later zones list streets only.
+const englishHighlights: Record<number, string[]> = {
+  1: ['Parque Rufino Tamayo', 'San Pedro’s only Costco, on the Monterrey border', 'Offices including Torre KOI and Torre Banorte', 'Quinta Real, Fiesta Americana and Safi hotels'],
+  2: ['Club Campestre de Monterrey', 'Tree-lined medians in San Patricio and Parque de los Hoyos', 'Offices along Av. Ricardo Margáin', 'Large lots and underground utilities in Las Calzadas'],
+  3: ['Arboleda and Parque de Arboleda', 'Punto Central and JW Marriott', 'Restaurants and groceries along Gómez Morín (HEB City Market)', 'Gated communities with large homes in Vereda Alta'],
+  5: ['Parque Los Olivos on Jerónimo Siller, next to Nuestra Señora Reina de los Ángeles', 'Parque El Caído on Av. Alfonso Reyes'],
+};
+
+const englishLandmarks: Record<string, string> = {
+  arboleda: 'A walkable development with Parque de Arboleda. Cássea, Dahlia, Magnolia, Uvah, El Árbol, La Nube and Aérea are in the private clubhouse section. Luna and Roble 700 are across the street. Dana is separate, above the shopping area.',
+  'punto-central': 'A mixed-use development next to Arboleda that includes Torre Ventum.',
+  'jw-marriott': 'A hotel on Av. Ricardo Margáin beside Arboleda.',
+  'club-campestre': 'A private golf club in the heart of Zone 2, opposite San Patricio.',
+  'parque-rufino-tamayo': 'A park surrounded by offices and towers in Valle Oriente.',
+  'fashion-drive': 'Shops and restaurants in central Valle Oriente.',
+  'torre-koi': 'A landmark office and apartment tower in Valle Oriente.',
+  'hospital-angeles-vo': 'A hospital in Valle Oriente.',
+  'egade-tec': 'The EGADE Business School campus in Valle Oriente.',
+  'limite-walmart-costco': 'The approximate San Pedro–Monterrey boundary between Costco and Walmart. The precise location is unconfirmed.',
+  'punto-valle': 'Shopping and dining along Río Missouri in Zone 6.',
+  'hospital-zambrano': 'A hospital on Av. Batallón de San Patricio in Valle Oriente.',
+  'club-alpino-chipinque': 'A sports and social club in the mountains of Chipinque and Valle de San Ángel.',
+  'parque-los-olivos': 'On Av. Jerónimo Siller next to Nuestra Señora Reina de los Ángeles church.',
+  'parque-el-caido': 'A neighborhood park on Av. Alfonso Reyes in Zone 5.',
+  'hotel-chipinque': 'A mountain hotel on the Chipinque plateau overlooking San Pedro.',
+  'tunel-loma-larga': 'A road tunnel connecting Valle Oriente with Monterrey.',
+  'palacio-de-hierro': 'A shopping center on Av. José Vasconcelos and Av. Gómez Morín.',
+  'parque-el-capitan': 'A linear park with a lake and family areas in Fuentes del Valle.',
+  'puente-atirantado': 'A cable-stayed bridge across the Río Santa Catarina by Humberto Lobo.',
+  'parque-bosques': 'A wooded park with courts, an amphitheater and walking paths in Bosques del Valle.',
+  'plaza-juarez-casco': 'The historic center of San Pedro Garza García.',
+  'parque-clouthier': 'A linear park for sports and recreation in San Pedro Poniente.',
+  'udem-campus': 'The university campus includes CRGS, Estoa, Rectoría and Biblioteca Central.',
+  'consulado-eeuu': 'Consular offices on Prolongación Alfonso Reyes in Valle Poniente.',
+};
+
+export function ZoneExplorerPanel({ focus, onFocusCity, onReset, onTower, onLandmark, lang, onOpenQuiz }: PanelProps) {
+  const es = lang === 'es';
+  const copy = landingT(lang);
   const [open, setOpen] = useState(!!focus);
   const [listing, setListing] = useState(!focus);
   // A quiz result can refocus the current zone while its details are collapsed.
@@ -69,37 +111,26 @@ export function ZoneExplorerPanel({ focus, onFocusCity, onReset, onTower, onLand
   }, [focus]);
   const zone = focus?.zone;
   const landmark = focus?.landmark;
+  const highlights = !zone ? [] : es ? zone.highlights :
+    englishHighlights[zone.zone] ?? zone.highlights.map(text => text.replace(' y ', ' and '));
   const localLandmarks = landmarks.filter(l => l.zone === zone?.zone);
   const showList = listing || !zone;
   const quizLink = (
     <button type="button" className="zone-quiz-link" aria-haspopup="dialog" onClick={onOpenQuiz}>
-      ¿Qué zona va contigo? <ChevronRight size={18} />
+      {copy.openQuiz} <ChevronRight size={18} />
     </button>
   );
 
-  if (mobile && zone) {
-    return (
-      <aside className="zone-mobile" lang="es-MX" aria-label="Detalle de la zona">
-        <h2>Zona {zone.zone} · {zone.shortName}</h2>
-        <ZoneFacts zone={zone} />
-        <p>Abre este enlace en una computadora para explorar la zona en el mapa 3D.</p>
-        <ShareZone zone={zone} />
-        {quizLink}
-        <footer>{cityCredit}</footer>
-      </aside>
-    );
-  }
-
   return (
-    <aside className="zone-panel" lang="es-MX" aria-label="Explorar San Pedro" data-open={open}>
+    <aside className="zone-panel" aria-label={es ? 'Explorar San Pedro' : 'Explore San Pedro'} data-open={open}>
       <button type="button" className="zone-panel-toggle" aria-expanded={open}
         aria-controls="zone-panel-content" onClick={() => setOpen(!open)}>
         <Map size={19} aria-hidden="true" />
-        {open || !zone ? 'Explorar 15 zonas' : `Zona ${zone.zone} · Ver detalles`}
+        {open || !zone ? (es ? 'Explorar 15 zonas' : 'Explore 15 zones') : `${copy.zone} ${zone.zone} · ${es ? 'Ver detalles' : 'Details'}`}
         {open ? <X size={18} /> : <ChevronRight size={18} />}
       </button>
       <div id="zone-panel-content" hidden={!open}>
-        <button type="button" className="zone-reset" onClick={() => { setOpen(false); onReset(); }}>Todo San Pedro (15 zonas)</button>
+        <button type="button" className="zone-reset" onClick={() => { setOpen(false); onReset(); }}>{es ? 'Todo San Pedro (15 zonas)' : 'All San Pedro (15 zones)'}</button>
         {showList ? (
           <ol>
             {zones.map(z => (
@@ -116,29 +147,29 @@ export function ZoneExplorerPanel({ focus, onFocusCity, onReset, onTower, onLand
         ) : (
           <div className="zone-detail">
             <button type="button" className="zone-back" onClick={() => setListing(true)}>
-              <ChevronLeft size={16} /> Todas las zonas
+              <ChevronLeft size={16} /> {es ? 'Todas las zonas' : 'All zones'}
             </button>
-            <h2><small>Zona {String(zone.zone).padStart(2, '0')}</small>{zone.name}</h2>
-            <ShareZone zone={zone} />
+            <h2><small>{copy.zone} {String(zone.zone).padStart(2, '0')}</small>{zone.name}</h2>
+            <ShareZone zone={zone} lang={lang} />
             {landmark && (
               <article>
                 <h3>{landmark.name}</h3>
-                <p>{landmark.note}</p>
-                <button type="button" onClick={() => onFocusCity({ zone })}>Volver a la zona</button>
+                <p>{es ? landmark.note : englishLandmarks[landmark.id]}</p>
+                <button type="button" onClick={() => onFocusCity({ zone })}>{es ? 'Volver a la zona' : 'Back to zone'}</button>
               </article>
             )}
             {zone.zone === 3 && (
               <section>
-                <h3>Propiedades en la zona</h3>
+                <h3>{es ? 'Propiedades en la zona' : 'Properties in this zone'}</h3>
                 {Object.values(HERO_TOWERS).map(({ id, name }) => (
                   <button type="button" key={id} onClick={() => onTower(id)}>{name}<ArrowUpRight size={17} /></button>
                 ))}
               </section>
             )}
-            <p>{zone.summary}</p>
-            <ul>{zone.highlights.map(item => <li key={item}>{item}</li>)}</ul>
+            {!zone.summary.includes('pendiente') && <p>{es ? zone.summary : englishSummaries[zone.zone]}</p>}
+            <ul>{highlights.map(item => <li key={item}>{item}</li>)}</ul>
             <section>
-              <h3>Avenidas principales</h3>
+              <h3>{es ? 'Avenidas principales' : 'Main avenues'}</h3>
               {zoneAvenues(zone).map(({ avenue, label }) => (
                 <button type="button" key={avenue.number} aria-pressed={focus?.avenue === avenue}
                   onClick={() => onFocusCity(focus?.avenue === avenue ? { zone } : { zone, avenue })}>
@@ -148,7 +179,7 @@ export function ZoneExplorerPanel({ focus, onFocusCity, onReset, onTower, onLand
             </section>
             {localLandmarks.length > 0 && (
               <section>
-                <h3>Hitos</h3>
+                <h3>{es ? 'Hitos' : 'Landmarks'}</h3>
                 {localLandmarks.map(l => (
                   <button type="button" key={l.id} aria-pressed={landmark === l} onClick={() => onLandmark(l)}>
                     {l.name}<ChevronRight size={16} />
@@ -158,7 +189,7 @@ export function ZoneExplorerPanel({ focus, onFocusCity, onReset, onTower, onLand
             )}
           </div>
         )}
-        <footer>{quizLink}{cityCredit}</footer>
+        <footer>{quizLink}{mapCredit(lang)}</footer>
       </div>
     </aside>
   );

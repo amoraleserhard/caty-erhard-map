@@ -5,7 +5,8 @@ import {
 } from 'lucide-react';
 import { Language, TimeOfDay, TowerId } from '../../data/listings';
 import { t } from '../../data/i18n';
-import { cityCredit, CityLayers } from '../../data/sanPedroZones';
+import { mapCredit } from './ZoneExplorerPanel';
+import { CityLayers } from '../../data/sanPedroZones';
 import { CameraPresetKey } from '../../types/scene';
 
 interface ControlDockProps {
@@ -73,7 +74,7 @@ export const ControlDock: React.FC<ControlDockProps> = ({
           {cityLayers.map(({ id, label, Icon }) => (
             <button type="button" key={id} aria-pressed={id === 'avenues' ? avenueState : layers[id]}
               aria-label={label} onClick={() => onToggleLayer(id)}
-              title={id === 'avenues' && layers.avenues !== 'all' ? (es ? 'Mostrar las 38 avenidas' : 'Show all 38 avenues') : label}>
+              title={id === 'avenues' && layers.avenues === 'zone' ? (es ? 'Mostrar las 38 avenidas' : 'Show all 38 avenues') : label}>
               <Icon aria-hidden="true" /><span>{label}</span>
             </button>
           ))}
@@ -134,13 +135,11 @@ export const ControlDock: React.FC<ControlDockProps> = ({
           </div>
         </div>
         {!selectedTower && !tourActive && (
-          <>
-            <p className="camera-hint">{es
-              ? 'Arrastra para mover · Clic derecho para girar · WASD / flechas + E/Q para volar · Rueda para acercar'
-              : 'Drag to pan · Right-drag to rotate · WASD / arrows + E/Q to fly · Scroll to zoom'}</p>
-            <p lang="es-MX" className="city-credit">{cityCredit}</p>
-          </>
+          <p className="camera-hint">{es
+            ? 'Arrastra para mover · Clic derecho para girar · WASD / flechas + E/Q para volar · Rueda para acercar'
+            : 'Drag to pan · Right-drag to rotate · WASD / arrows + E/Q to fly · Scroll to zoom'}</p>
         )}
+        <p className="city-credit">{mapCredit(lang)}</p>
         <p className="discretion">{copy.discretionNote}</p>
       </footer>
     </>

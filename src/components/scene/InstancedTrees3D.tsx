@@ -11,10 +11,15 @@ function isTree(row: unknown): row is Tree {
     && row[3] > 0 && (row[4] === 0 || row[4] === 1 || row[4] === 2);
 }
 
-const foliage = ['#456336', '#58793a', '#2e5140'].map(color => new THREE.Color(color));
+// Interpolate in linear light, independently of value and crown exposure.
+const foliage = [
+  ['#274635', '#606638'], // encino
+  ['#355344', '#657854'], // laurel
+  ['#193e36', '#376055'], // pine
+].map(pair => pair.map(color => new THREE.Color(color)));
 const tint: Record<TimeOfDay, THREE.Color> = {
   day: new THREE.Color(1, 1, 1),
-  golden: new THREE.Color(1.18, 1.03, 0.83),
+  golden: new THREE.Color(1.08, 1.00, 0.94),
   evening: new THREE.Color(0.48, 0.63, 0.88),
 };
 
@@ -49,17 +54,26 @@ function createCrown(species: Tree[4], distant = false) {
     for (let j = 0; j < positions.count; j++) {
       point.fromBufferAttribute(positions, j);
       const noise = Math.sin(j * 31.7 + i * 17.3);
-      const size = width * (1 + 0.14 * noise) * (pine ? 1 - 0.63 * point.y : 1);
+      const size = width * (1 + 0.11 * noise) * (pine ? 1 - 0.63 * point.y : 1);
       const top = point.y * height + y + 0.075 * noise;
       positions.setXYZ(j, Math.cos(angle) * spread + point.x * size, top,
         Math.sin(angle) * spread + point.z * size * 0.93);
       // Both the lower crown and the undersides of overlapping boughs lose light.
       const exposure = THREE.MathUtils.smoothstep(top, 0.55, pine ? 3 : 2.1);
-      const shade = (0.46 + 0.88 * exposure) * (1 + 0.21 * point.y + 0.1 * noise + 0.09 * Math.cos(i * 5));
-      colors.setXYZ(j, shade * (0.74 + 0.49 * exposure), shade, shade * (1.09 - 0.31 * exposure));
+      const shade = (0.46 + 0.74 * exposure) * (1 + 0.21 * point.y + 0.1 * noise + 0.09 * Math.cos(i * 5));
+      colors.setXYZ(j, shade * (0.83 + 0.31 * exposure), shade, shade * (1.06 - 0.16 * exposure));
     }
     lobe.setAttribute('color', colors);
     lobe.computeVertexNormals();
+    // Blend branch normals toward the entire crown to soften lobe boundaries.
+    const normals = lobe.getAttribute('normal');
+    const outward = new THREE.Vector3();
+    for (let j = 0; j < positions.count; j++) {
+      outward.fromBufferAttribute(positions, j);
+      outward.y = (outward.y - (pine ? 1.55 : 1.22)) * (pine ? 0.4 : 1);
+      point.fromBufferAttribute(normals, j).lerp(outward.normalize(), 0.32).normalize();
+      normals.setXYZ(j, point.x, point.y, point.z);
+    }
     return lobe;
   });
   seed.dispose();
@@ -122,7 +136,7 @@ function createForest(trees: Tree[]) {
         outgoingLight *= 0.34 + 0.66 * foliageLight;
         #if NUM_DIR_LIGHTS > 0
           float throughLeaves = saturate(-dot(eye, directionalLights[0].direction));
-          outgoingLight += vec3(0.24, 0.14, 0.03) * foliageLight * (uBacklight * rim * rim * throughLeaves);
+          outgoingLight += vec3(0.11, 0.085, 0.035) * foliageLight * (uBacklight * rim * rim * throughLeaves);
         #endif
         #include <opaque_fragment>
       `);
@@ -150,7 +164,8 @@ function createForest(trees: Tree[]) {
     pose.scale.set(scale, scale * (0.91 + 0.18 * random()), scale * (0.86 + 0.23 * random()));
     pose.updateMatrix();
     pose.matrix.toArray(matrices, i * 16);
-    color.copy(foliage[species]).multiplyScalar(0.73 + 0.52 * random()).toArray(colors, i * 3);
+    const [shade, sun] = foliage[species];
+    color.lerpColors(shade, sun, random()).multiplyScalar(0.76 + 0.45 * random()).toArray(colors, i * 3);
     const key = Math.floor(x / 64) + ',' + Math.floor(z / 64);
     let cell = cells.get(key);
     if (!cell) {
@@ -179,6 +194,7 @@ function createForest(trees: Tree[]) {
       const overview = camera.position.y > (distant ? 760 : 900);
       if (overview !== distant) {
         distant = overview;
+        trunks.visible = !distant; // Subpixel at municipal scale.
         canopies.forEach((mesh, i) => { mesh.geometry = (distant ? silhouettes : crowns)[i]; });
       }
       camera.updateMatrixWorld();

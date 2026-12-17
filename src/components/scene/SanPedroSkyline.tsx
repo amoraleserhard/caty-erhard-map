@@ -40,6 +40,7 @@ const DISTRICTS = [
   'models/district-centrito-del-valle-2026.glb',
   'models/district-casco-poniente-2026.glb',
   'models/hero-landmarks-wave2-2026.glb',
+  'models/hero-landmarks-wave3-2026.glb',
 ];
 const CITY_EXCLUSIONS = ['Club Campestre de Monterrey', 'Punto Valle Town Center'];
 const featuredHomes = getApprovedFeaturedHomes3D();
@@ -107,6 +108,7 @@ interface LightingConfig {
   cloud: THREE.Color;
   water: THREE.Color;
   halo: number;
+  texturedWindowEmissive: number;
   heroWindowEmissive: number;
   penthouseEmissive: number;
   contextWindowEmissive: number;
@@ -124,8 +126,8 @@ const COLOR_HIGHLIGHT = new THREE.Color('#c8a97e');
 const LIGHTING_PRESETS: Record<TimeOfDay, LightingConfig> = {
   day: {
     zenith: new THREE.Color('#356fae'),
-    horizon: new THREE.Color('#f1e3d1'),
-    fogColor: new THREE.Color('#b4c6d9'),
+    horizon: new THREE.Color('#e5e9e6'),
+    fogColor: new THREE.Color('#c1d3e2'),
     fogDensity: 0.00076,
     sunPosition: new THREE.Vector3(300, 445, 145),
     sunIntensity: 2.65,
@@ -138,8 +140,9 @@ const LIGHTING_PRESETS: Record<TimeOfDay, LightingConfig> = {
     urbanLightIntensity: 0,
     exposure: 1.0,
     cloud: new THREE.Color('#fffaf3'),
-    water: new THREE.Color('#254e55'),
+    water: new THREE.Color('#16899b'),
     halo: 0,
+    texturedWindowEmissive: 0.06,
     heroWindowEmissive: 0.035,
     penthouseEmissive: 0.06,
     contextWindowEmissive: 0.015,
@@ -147,8 +150,8 @@ const LIGHTING_PRESETS: Record<TimeOfDay, LightingConfig> = {
   },
   golden: {
     zenith: new THREE.Color('#48558f'),
-    horizon: new THREE.Color('#ffbf8d'),
-    fogColor: new THREE.Color('#d9b2a1'),
+    horizon: new THREE.Color('#f8cfad'),
+    fogColor: new THREE.Color('#dfbba5'),
     fogDensity: 0.00088,
     sunPosition: new THREE.Vector3(-460, 85, 94),
     sunIntensity: 3.15,
@@ -161,8 +164,9 @@ const LIGHTING_PRESETS: Record<TimeOfDay, LightingConfig> = {
     urbanLightIntensity: 10,
     exposure: 1.04,
     cloud: new THREE.Color('#f6d5ba'),
-    water: new THREE.Color('#293f49'),
+    water: new THREE.Color('#177d90'),
     halo: 0.32,
+    texturedWindowEmissive: 0.55,
     heroWindowEmissive: 0.45,
     penthouseEmissive: 0.72,
     contextWindowEmissive: 0.28,
@@ -170,8 +174,8 @@ const LIGHTING_PRESETS: Record<TimeOfDay, LightingConfig> = {
   },
   evening: {
     zenith: new THREE.Color('#111d45'),
-    horizon: new THREE.Color('#64749a'),
-    fogColor: new THREE.Color('#505e84'),
+    horizon: new THREE.Color('#465783'),
+    fogColor: new THREE.Color('#354369'),
     fogDensity: 0.00072,
     sunPosition: new THREE.Vector3(-340, 110, -185),
     sunIntensity: 0.88,
@@ -184,8 +188,9 @@ const LIGHTING_PRESETS: Record<TimeOfDay, LightingConfig> = {
     urbanLightIntensity: 26,
     exposure: 1.1,
     cloud: new THREE.Color('#8290af'),
-    water: new THREE.Color('#152c3b'),
+    water: new THREE.Color('#12506c'),
     halo: 0.76,
+    texturedWindowEmissive: 1.65,
     heroWindowEmissive: 0.88,
     penthouseEmissive: 1.15,
     contextWindowEmissive: 0.62,
@@ -198,6 +203,7 @@ const LIGHTING_PRESETS: Record<TimeOfDay, LightingConfig> = {
 function createAtmosphere(mode: TimeOfDay) {
   const cfg = LIGHTING_PRESETS[mode];
   return {
+    windowIntensity: { value: cfg.texturedWindowEmissive },
     uTime: { value: 0 },
     uHorizon: { value: cfg.horizon.clone() },
     uZenith: { value: cfg.zenith.clone() },
@@ -221,55 +227,43 @@ const skyRadiance = /* glsl */ `
     float alignment = max(dot(ray, uSun), 0.0);
     vec3 sky = mix(uHorizon, uZenith, 1.0 - exp(-3.4 * elevation));
     float glow = 0.17 * pow(alignment, 9.0) + 0.54 * pow(alignment, 95.0);
-    return sky + uSunColor * glow * (1.0 - uNight);
+    sky += uSunColor * glow * (1.0 - uNight);
+    // The distant terrain and dome must agree even below the geometric horizon.
+    return mix(sky, uHorizon * vec3(0.43, 0.47, 0.55), smoothstep(0.0, 0.42, -ray.y));
   }
 `;
 
 function createPoolMaterial(name: string, atmosphere: Atmosphere) {
-  return new THREE.ShaderMaterial({
-    name,
-    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...atmosphere },
-    fog: true,
-    vertexShader: /* glsl */ `
-      #include <fog_pars_vertex>
-      varying vec3 vWorld;
-      void main() {
-        vec4 world = modelMatrix * vec4(position, 1.0);
-        vWorld = world.xyz;
-        vec4 mvPosition = viewMatrix * world;
-        gl_Position = projectionMatrix * mvPosition;
-        #include <fog_vertex>
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      ${skyRadiance}
-      #include <fog_pars_fragment>
+  const pool = name === 'Pool_Water';
+  const mat = new THREE.MeshStandardMaterial({
+    name, roughness: pool ? 0.075 : 0.11, metalness: 0,
+    color: pool ? '#ffffff' : '#92b8d1',
+  });
+  // Use the same filtered environment, lighting and depth as the architecture.
+  // Perturb only the shading normal so water stays flush with its basin.
+  mat.onBeforeCompile = shader => {
+    shader.uniforms.uTime = atmosphere.uTime;
+    shader.uniforms.uWater = atmosphere.uWater;
+    shader.vertexShader = 'varying vec2 vWaterXZ;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>', `#include <begin_vertex>
+        vWaterXZ = (modelMatrix * vec4(position, 1.0)).xz;`);
+    shader.fragmentShader = /* glsl */ `
+      uniform float uTime;
       uniform vec3 uWater;
-      varying vec3 vWorld;
-
-      // Attenuate subpixel wave trains before they turn into distant sparkle noise.
+      varying vec2 vWaterXZ;
       vec2 ripple(vec2 direction, float rate) {
-        float phase = dot(vWorld.xz, direction) + rate * uTime;
+        float phase = dot(vWaterXZ, direction) + rate * uTime;
         return normalize(direction) * cos(phase) * (1.0 - smoothstep(1.0, 3.1, fwidth(phase)));
       }
-      void main() {
+    ` + shader.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb *= uWater;')
+      .replace('#include <normal_fragment_maps>', /* glsl */ `
         vec2 slope = ripple(vec2(3.8, 1.6), 1.1) * 0.032
                    + ripple(vec2(-2.0, 6.4), -1.6) * 0.023
                    + ripple(vec2(8.8, 5.7), 1.8) * 0.014;
-        vec3 N = normalize(vec3(slope.x, 1.0, slope.y));
-        vec3 V = normalize(cameraPosition - vWorld);
-        vec3 R = reflect(-V, N);
-        float fresnel = 0.028 + 0.94 * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 5.0);
-        float sun = max(dot(R, uSun), 0.0);
-        vec3 water = mix(uWater * (0.92 + slope.y), skyColor(R), fresnel);
-        water += uSunColor * (0.19 * pow(sun, 54.0) + 1.18 * pow(sun, 350.0)) * (1.0 - uNight);
-        gl_FragColor = vec4(water, 1.0);
-        #include <fog_fragment>
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }
-    `,
-  });
+        normal = normalize(mat3(viewMatrix) * vec3(slope.x, 1.0, slope.y));
+      `);
+  };
+  return mat;
 }
 
 const SKY_BOUNCE = {
@@ -368,13 +362,9 @@ function SkyEnvironment({ mode }: { mode: TimeOfDay }) {
 // a ridge keeps the same contrast as it moves across the camera's field of view.
 function addValleyHaze(mat: THREE.MeshStandardMaterial, atmosphere: Atmosphere) {
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uHorizon = atmosphere.uHorizon;
-    shader.uniforms.uSun = atmosphere.uSun;
-    shader.uniforms.uSunColor = atmosphere.uSunColor;
-    shader.uniforms.uNight = atmosphere.uNight;
+    Object.assign(shader.uniforms, atmosphere);
     shader.fragmentShader = `
-      uniform vec3 uHorizon, uSun, uSunColor;
-      uniform float uNight;
+      ${skyRadiance}
       ${shader.fragmentShader}
     `.replace('#include <fog_fragment>', /* glsl */ `
       #if defined(USE_FOG) && defined(FOG_EXP2)
@@ -382,12 +372,13 @@ function addValleyHaze(mat: THREE.MeshStandardMaterial, atmosphere: Atmosphere) 
         float distanceToEye = length(vViewPosition);
         // Keep the near slopes clear and soften the skyline toward the horizon.
         float lowAir = 1.0 - smoothstep(0.04, 0.32, abs(ray.y));
+        // Aerial views thin the near fog. Add extinction beyond the city
+        // so the extended basin still fades out before the 16,000-unit far plane.
         float opticalDepth = fogDensity * distanceToEye
-          * (1.0 + 0.12 * lowAir * smoothstep(260.0, 850.0, distanceToEye));
+          * (1.0 + 0.12 * lowAir * smoothstep(260.0, 850.0, distanceToEye))
+          + max(distanceToEye - 2750.0, 0.0) * 0.00032;
         float haze = 1.0 - exp(-opticalDepth * opticalDepth);
-        float forwardScatter = pow(max(dot(ray, uSun), 0.0), 8.0) * (1.0 - uNight);
-        vec3 air = mix(fogColor, uHorizon, 0.6 * smoothstep(0.65, 1.5, opticalDepth));
-        air += uSunColor * (0.18 * forwardScatter);
+        vec3 air = mix(fogColor, skyColor(ray), smoothstep(0.45, 2.0, opticalDepth));
         gl_FragColor.rgb = mix(gl_FragColor.rgb, air, haze);
       #else
         #include <fog_fragment>
@@ -401,6 +392,7 @@ function cloneAndBucketScene(source: THREE.Object3D, receiveOnly: boolean, atmos
   const materials = new Map<THREE.Material, THREE.Material>();
   const reflective: THREE.MeshStandardMaterial[] = [];
   const details: THREE.MeshStandardMaterial[] = [];
+  const textured: THREE.MeshStandardMaterial[] = [];
   const windows: THREE.MeshStandardMaterial[] = [];
   const soft: THREE.MeshStandardMaterial[] = [];
   const penthouse: THREE.MeshStandardMaterial[] = [];
@@ -412,13 +404,14 @@ function cloneAndBucketScene(source: THREE.Object3D, receiveOnly: boolean, atmos
     const previous = materials.get(original);
     if (previous) return previous;
     const { name } = original;
-    const mat = name.includes('Water_Pool')
+    const water = name.startsWith('Water_Pool') || name === 'Pool_Water';
+    const mat = water
       ? createPoolMaterial(name, atmosphere)
       : original.clone();
     materials.set(original, mat);
     if (!(mat instanceof THREE.MeshStandardMaterial)) return mat;
 
-    if (name.includes('Sierra_Esri')) addValleyHaze(mat, atmosphere);
+    if (/^(Sierra_|Chipinque$|Basin$)/.test(name)) addValleyHaze(mat, atmosphere);
     // At municipal scale roof equipment, railings and ornamental plantings
     // occupy fractions of a pixel, yet their separate draws dominate CPU time.
     if (mat.visible && /^(Fan|Louvers|Railing_Glass|Agave|Hedge|OakSpray|Bark)$/.test(name)) {
@@ -435,7 +428,7 @@ function cloneAndBucketScene(source: THREE.Object3D, receiveOnly: boolean, atmos
       mat.normalScale.set(balance(mat.normalScale.x), balance(mat.normalScale.y));
     }
     const glossy = mat.roughness < 0.35 || /glass|window|water|brass|steel|alumini?um|curtain|metal/i.test(name);
-    mat.envMapIntensity = glossy ? 1.65 : 0.65;
+    mat.envMapIntensity = water ? 1.85 : glossy ? 1.65 : 0.65;
     if (glossy) reflective.push(mat);
 
     const addGlow = (bucket: THREE.MeshStandardMaterial[], color: THREE.Color) => {
@@ -444,7 +437,11 @@ function cloneAndBucketScene(source: THREE.Object3D, receiveOnly: boolean, atmos
       if (bucket !== facades) mat.toneMapped = false;
       bucket.push(mat);
     };
-    if (name.includes('WindowGlow_Penthouse')) addGlow(penthouse, COLOR_PENTHOUSE);
+    // Retain the GLB's emissive factor and multicolored room texture.
+    if (mat.emissiveMap && name.includes('WindowGlow')) {
+      mat.emissiveIntensity = atmosphere.windowIntensity.value;
+      textured.push(mat);
+    } else if (name.includes('WindowGlow_Penthouse')) addGlow(penthouse, COLOR_PENTHOUSE);
     else if (name.includes('WindowGlow_Warm')) addGlow(windows, COLOR_WARM);
     else if (name.includes('WindowGlow_Soft')) addGlow(soft, COLOR_SOFT);
     else if (name.includes('ContextWindowGlow')) addGlow(context, COLOR_CONTEXT);
@@ -459,7 +456,7 @@ function cloneAndBucketScene(source: THREE.Object3D, receiveOnly: boolean, atmos
     obj.castShadow = !receiveOnly;
     obj.material = Array.isArray(obj.material) ? obj.material.map(register) : register(obj.material);
   });
-  return { scene, materials, reflective, windows, soft, penthouse, context, facades, lamps, details, overview: false };
+  return { scene, materials, reflective, textured, windows, soft, penthouse, context, facades, lamps, details, overview: false };
 }
 
 function fadeEmission(bucket: THREE.MeshStandardMaterial[], target: number, k: number) {
@@ -506,6 +503,7 @@ function useSceneModel({ url, timeOfDay, atmosphere }: ModelProps, receiveOnly: 
     }
     const cfg = LIGHTING_PRESETS[timeOfDay];
     const k = 1 - Math.exp(-3.8 * delta);
+    for (const mat of model.textured) mat.emissiveIntensity = atmosphere.windowIntensity.value;
     fadeEmission(model.context, cfg.contextWindowEmissive, k);
     fadeEmission(model.windows, cfg.heroWindowEmissive + boost * 0.09, k);
     fadeEmission(model.soft, cfg.heroWindowEmissive * 0.78 + boost * 0.07, k);
@@ -1045,8 +1043,6 @@ function AtmosphericClouds({ atmosphere }: { atmosphere: Atmosphere }) {
         float sun = max(dot(ray, uSun), 0.0);
         float disc = smoothstep(0.999981, 0.999995, sun);
         sky += disc * uSunColor * uDisc;
-        // Darker ground bounce below the horizon keeps the reflected sky off soffits.
-        sky = mix(sky, uHorizon * vec3(0.14, 0.13, 0.12), smoothstep(0.0, 0.32, -ray.y));
 
         if (ray.y > 0.0) {
           // Project onto a high cloud deck. An unbounded wind offset avoids UV seams.
@@ -1242,28 +1238,6 @@ function LampHalos({ manifest, timeOfDay }: Pick<SanPedroSkylineProps, 'manifest
   const material = useRef<THREE.PointsMaterial>(null);
   const positions = useMemo(() => {
     const points: number[] = [];
-    const pt = new THREE.Vector3();
-    const tan = new THREE.Vector3();
-    const sideVec = new THREE.Vector3();
-    const up = new THREE.Vector3(0, 1, 0);
-
-    // The two promenade routes already have grounded pools.
-    for (const { name, points: lane } of manifest.trafficPaths) {
-      if (lane.length < 2 || name.startsWith('Roble ') || name.startsWith('Ricardo Margáin ')) continue;
-      const curve = new THREE.CatmullRomCurve3(
-        lane.map((p) => new THREE.Vector3(p[0], p[1], p[2]))
-      );
-      const length = curve.getLength();
-      const count = Math.min(28, Math.max(4, Math.floor(length / 18)));
-      for (let i = 1; i < count; i++) {
-        const u = i / count;
-        curve.getPointAt(u, pt);
-        curve.getTangentAt(u, tan).normalize();
-        sideVec.crossVectors(tan, up).normalize();
-        points.push(pt.x + sideVec.x * 1.8, pt.y + 2.2, pt.z + sideVec.z * 1.8);
-      }
-    }
-
     // Subtle podium glow halos around each hero tower base
     (Object.keys(manifest.towers) as TowerId[]).forEach((id) => {
       const [cx, cy, cz] = manifest.towers[id].center;
@@ -1390,6 +1364,11 @@ function LightingRig({ timeOfDay, atmosphere }: { timeOfDay: TimeOfDay; atmosphe
     if (urban.intensity < 0.001 && !cfg.urbanLightIntensity) urban.intensity = 0;
     gl.toneMappingExposure = THREE.MathUtils.lerp(gl.toneMappingExposure, cfg.exposure, k);
 
+    // New shards join the current fade without flashing their GLB default.
+    const windows = atmosphere.windowIntensity;
+    windows.value = Math.abs(windows.value - cfg.texturedWindowEmissive) < 0.001
+      ? cfg.texturedWindowEmissive
+      : THREE.MathUtils.damp(windows.value, cfg.texturedWindowEmissive, 3.8, delta);
     atmosphere.uTime.value = clock.elapsedTime;
     atmosphere.uSun.value.copy(sunOffset).normalize();
     atmosphere.uDisc.value = THREE.MathUtils.lerp(atmosphere.uDisc.value, SKY_BOUNCE[timeOfDay].disc, k);
@@ -1450,35 +1429,53 @@ function LightingRig({ timeOfDay, atmosphere }: { timeOfDay: TimeOfDay; atmosphe
   );
 }
 
-const TOUR_SECONDS = 28;
+const TOUR_SECONDS = 44;
 const ORBIT_CEILING = Math.PI * 0.465;
 
 function createTour(manifest: SceneManifest) {
-  const { overview, arboleda, skylineLow } = manifest.cameraPresets;
-  const arbol = manifest.towers['torre-arbol'];
-  const dahlia = manifest.towers['torre-dahlia'];
-  const ventum = manifest.towers['punto-central'];
-
-  // Fully manifest-driven helicopter loop so the tour adapts seamlessly to real San Pedro GIS coordinates
-  const mid = (a: Vec3, b: Vec3, lift = 0): Vec3 => [
-    (a[0] + b[0]) * 0.5,
-    (a[1] + b[1]) * 0.5 + lift,
-    (a[2] + b[2]) * 0.5,
-  ];
-
+  const arbol = manifest.towers['torre-arbol'].center;
+  const dahlia = manifest.towers['torre-dahlia'].center;
+  // East / up / south in the same five-meter grid as the district exports.
+  // Two seconds per beat. Widen the view between districts, then slow down
+  // locally by spacing the low passes more closely together.
   const shots: [Vec3, Vec3][] = [
-    [overview.position, overview.target],
-    [arboleda.position, arboleda.target],
-    [arbol.cameraPosition, arbol.center],
-    [mid(arbol.cameraPosition, dahlia.cameraPosition, 8), dahlia.center],
-    [dahlia.cameraPosition, dahlia.center],
-    [skylineLow.position, skylineLow.target],
-    [ventum.cameraPosition, ventum.center],
-    [mid(ventum.cameraPosition, overview.position, 14), overview.target],
+    [[967, 168, -90], [764, 5, 210]],    // Galerías Valle Oriente
+    [[752, 76, 4], [636, 21, 148]],      // KOI
+    [[590, 55, -48], [511, 3, 83]],     // Rufino Tamayo
+    [[448, 51, -132], [405, 12, -25]],  // Metropolitan / Fashion Drive
+    [[295, 71, -90], [218, 9, 110]],    // Campestre with Chipinque behind
+    [[157, 28, 12], [119, 3, 85]],
+    [[62, 36, -4], arbol],
+    [[-31, 45, -38], dahlia],
+    [[-95, 89, -96], [-78, 12, 135]],   // Veredalta
+    [[-16, 81, -305], [-8, 0, -213]],   // Punto Valle
+    [[-132, 39, -246], [-185, 0, -163]], // Mississippi / Centrito
+    [[-255, 62, -321], [-293, 0, -174]], // Calzada del Valle
+    [[-257, 67, -490], [-204, -4, -386]], // El Capitán
+    [[-460, 64, -523], [-526, 7, -428]], // Atirantado
+    [[-737, 102, -497], [-830, 4, -314]],
+    [[-937, 49, -431], [-961, 2, -354]], // Plaza Juárez
+    [[-1152, 94, -489], [-1220, 9, -295]],
+    [[-1350, 64, -422], [-1364, 12, -303]], // UDEM
+    [[-1654, 99, -396], [-1708, 20, -207]], // Vía Cordillera
+    [[-1680, 515, -1010], [-1280, 52, -66]],
+    [municipio.position, municipio.target],
+    [[660, 773, -1120], [455, 40, 35]], // continuous return to the east
   ];
-  return {
-    position: new THREE.CatmullRomCurve3(shots.map(([p]) => new THREE.Vector3(...p)), true),
-    target: new THREE.CatmullRomCurve3(shots.map(([, t]) => new THREE.Vector3(...t)), true),
+  // Interpolate sight lines independently from focus distance. Otherwise
+  // the long panorama tangent can whip the camera around at Vía Cordillera.
+  const positions = shots.map(([p]) => new THREE.Vector3(...p));
+  const rays = shots.map(([, target], i) => new THREE.Vector3(...target).sub(positions[i]));
+  const distances = rays.map(ray => ray.length());
+  const position = new THREE.CatmullRomCurve3(positions, true);
+  const heading = new THREE.CatmullRomCurve3(rays.map(ray => ray.normalize()), true, 'catmullrom');
+  return (t: number, eye: THREE.Vector3, target: THREE.Vector3) => {
+    const index = t * shots.length;
+    const i = Math.floor(index);
+    const focus = THREE.MathUtils.lerp(distances[i], distances[(i + 1) % shots.length],
+      THREE.MathUtils.smoothstep(index - i, 0, 1));
+    position.getPoint(t, eye);
+    heading.getPoint(t, target).setLength(focus).add(eye);
   };
 }
 
@@ -1665,15 +1662,14 @@ function CameraRig({
       // Don't skip a shot when a background tab resumes.
       motion.elapsed += Math.min(delta, 0.1);
       const seconds = motion.elapsed % TOUR_SECONDS;
-      const mode = seconds < 8 ? 'day' : seconds < 18 ? 'golden' : 'evening';
+      const mode = seconds < 14 || seconds >= 42 ? 'day' : seconds < 30 ? 'golden' : 'evening';
       if (motion.mode !== mode) {
         motion.mode = mode;
         onTourTimeOfDay?.(mode);
       }
 
       const t = seconds / TOUR_SECONDS;
-      tour.position.getPoint(t, motion.position);
-      tour.target.getPoint(t, motion.target);
+      tour(t, motion.position, motion.target);
       const blend = THREE.MathUtils.smootherstep(motion.elapsed, 0, 2);
       camera.position.lerpVectors(motion.startPosition, motion.position, blend);
       controls.target.lerpVectors(motion.startTarget, motion.target, blend);
@@ -1839,12 +1835,12 @@ function CityStream({
   );
 }
 
-function useWaveTwoMasks() {
+function useWaveMasks(wave: 2 | 3) {
   const [extra, setExtra] = useState<FootprintMask[]>([]);
   useEffect(() => {
     const controller = new AbortController();
     async function load() {
-      const response = await fetch(assetUrl('models/hero-landmarks-wave2-masks.json'), { signal: controller.signal });
+      const response = await fetch(assetUrl(`models/hero-landmarks-wave${wave}-masks.json`), { signal: controller.signal });
       if (!response.ok) return;
       const manifest = await response.json();
       if (!controller.signal.aborted && Array.isArray(manifest?.masks)) {
@@ -1857,7 +1853,7 @@ function useWaveTwoMasks() {
     }
     void load().catch(() => {});
     return () => controller.abort();
-  }, []);
+  }, [wave]);
   return extra;
 }
 
@@ -1874,8 +1870,9 @@ const SatelliteLayer = React.lazy(async () => {
   };
   function Satellite({ onMasks, ...props }: Props) {
     const { masks, supersededPerimeterNodes } = useLandmarkMasks(true);
-    const extra = useWaveTwoMasks();
-    const combined = useMemo(() => [...masks, ...extra], [masks, extra]);
+    const wave2 = useWaveMasks(2);
+    const wave3 = useWaveMasks(3);
+    const combined = useMemo(() => [...masks, ...wave2, ...wave3], [masks, wave2, wave3]);
     useEffect(() => {
       onMasks({ masks: combined, supersededPerimeterNodes });
     }, [combined, supersededPerimeterNodes, onMasks]);
@@ -2012,7 +2009,7 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
               <ZonesOverlay3D terrain={googleTilesActive ? terrain : undefined} focus={focus} onFocusCity={onFocusCity} />
             )}
             {layers.avenues !== 'off' && (
-              <AvenuesOverlay3D all={layers.avenues === 'all'} focus={focus} onFocusCity={onFocusCity} />
+              <AvenuesOverlay3D showZones={layers.zones} all={layers.avenues === 'all'} focus={focus} onFocusCity={onFocusCity} />
             )}
             {layers.landmarks && <LandmarksLayer3D selected={focus?.landmark} onLandmark={onLandmark} />}
           </>

@@ -1,7 +1,7 @@
 import React from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { Language } from '../../data/listings';
-import { t } from '../../data/i18n';
+import { landingT, t } from '../../data/i18n';
 
 interface TopBrandBarProps {
   lang: Language;
@@ -22,15 +22,13 @@ export const TopBrandBar: React.FC<TopBrandBarProps> = ({
     <header className="masthead" aria-label="Caty Erhard · San Pedro Garza García">
       <h1>
         <button type="button" className="brand" onClick={onReturnHome} title={copy.homeAria}>
-          <span className="brand-line">
-            <span className="brand-name">Caty Erhard</span>
-          </span>
+          <img className="ce-logo" src={import.meta.env.BASE_URL + 'assets/brand/caty-logo-on-dark.png'} alt="Caty Erhard" />
           <span className="brand-city">San Pedro Garza García</span>
         </button>
       </h1>
       <div className="masthead-right">
-        <button type="button" className="quiz-trigger" lang="es-MX" aria-haspopup="dialog" onClick={onOpenQuiz}>
-          ¿Qué zona va contigo?
+        <button type="button" className="quiz-trigger" aria-haspopup="dialog" onClick={onOpenQuiz}>
+          {landingT(lang).openQuiz}
         </button>
         <button type="button" className="home-link" onClick={onReturnHome} aria-label={copy.homeAria}>
           <ArrowLeft aria-hidden="true" />

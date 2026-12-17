@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ChevronRight, Map, X } from 'lucide-react';
-import { LISTINGS } from '../../data/listings';
+import { Language, LISTINGS } from '../../data/listings';
 import { listings } from '../../data/ametriaSanPedroListings.json';
-import { cityCredit, Zone, zones } from '../../data/sanPedroZones';
+import { mapCredit } from '../hud/ZoneExplorerPanel';
+import { Zone, zones } from '../../data/sanPedroZones';
 
 const intents = ['Comprar casa', 'Comprar departamento', 'Rentar', 'Vender mi propiedad', 'Explorar zonas e inversión'] as const;
 type Intent = typeof intents[number];
@@ -45,16 +46,7 @@ function matchCount(zone: Zone, intent: Intent) {
 }
 
 const PROFILE_KEY = 'caty_lead_profile_v1';
-const UNLOCK_KEY = 'caty_quiz_unlocked_v1';
 const webhook = import.meta.env.VITE_LEAD_WEBHOOK_URL?.trim();
-
-export function isMapUnlocked() {
-  try {
-    return localStorage.getItem(UNLOCK_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
 
 export function loadContact() {
   const empty = { name: '', email: '', phone: '' };
@@ -71,15 +63,33 @@ export function loadContact() {
 }
 
 interface QuizProps {
-  gateMode?: boolean;
-  mapReady?: boolean;
+  lang: Language;
   onClose: () => void;
   onViewZone: (zone: Zone, name: string) => void;
 }
 
-const field = 'mt-1 block w-full rounded-lg border border-[#E6D9C6] bg-[#F7F3EC] px-3 py-2.5 font-normal text-base outline-[#1F2A44]';
+// Keep the saved profile and webhook values in Spanish in either language.
+const englishOptions: Record<string, string> = {
+  [intents[0]]: 'Buy a house',
+  [intents[1]]: 'Buy an apartment',
+  [intents[2]]: 'Rent',
+  [intents[3]]: 'Sell my property',
+  [intents[4]]: 'Explore neighborhoods and investments',
+  [lifestyles[0].label]: 'Modern and walkable',
+  [lifestyles[1].label]: 'Quiet mountain surroundings',
+  [lifestyles[2].label]: 'Family-friendly, near schools',
+  [lifestyles[3].label]: 'Easy access and long-term value',
+  [timelines[0]]: 'Within the next 3 months',
+  [timelines[1]]: 'Later this year',
+  [timelines[2]]: 'Just exploring San Pedro',
+  [situations[0]]: 'I own the house or apartment',
+  [situations[1]]: 'Inheritance or shared ownership',
+  [situations[2]]: 'I’m just considering my options',
+};
 
-export function ZoneMatchModal({ gateMode = false, mapReady = false, onClose, onViewZone }: QuizProps) {
+export function ZoneMatchModal({ lang, onClose, onViewZone }: QuizProps) {
+  const es = lang === 'es';
+  const labelFor = (value: string) => es ? value : englishOptions[value];
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const [step, setStep] = useState(1);
@@ -93,12 +103,17 @@ export function ZoneMatchModal({ gateMode = false, mapReady = false, onClose, on
   const seller = intent === 'Vender mi propiedad';
   const [primary, alternative] = recommend(intent, lifestyle, sellerZone ?? zones[0]);
   const count = matchCount(primary, intent);
-  const heading = [
+  const heading = (es ? [
     '¿Qué te trae hoy a San Pedro?',
     seller ? 'Cuéntame de tu propiedad' : '¿Qué ambiente va mejor contigo?',
     '¿En qué momento estás?',
-    'Tu recomendación + acceso al Mapa 3D',
-  ][step - 1];
+    'Tu zona recomendada',
+  ] : [
+    'What brings you to San Pedro?',
+    seller ? 'Tell me about your property' : 'What surroundings suit you best?',
+    'When are you planning to move?',
+    'Your recommended zone',
+  ])[step - 1];
 
   useLayoutEffect(() => {
     const element = dialog.current!;
@@ -123,9 +138,8 @@ export function ZoneMatchModal({ gateMode = false, mapReady = false, onClose, on
     });
     try {
       localStorage.setItem(PROFILE_KEY, body);
-      localStorage.setItem(UNLOCK_KEY, '1');
     } catch {
-      // Private browsing may only allow an in-memory unlock.
+      // The recommendation still works when storage is disabled.
     }
     if (webhook) {
       void fetch(webhook, {
@@ -139,9 +153,9 @@ export function ZoneMatchModal({ gateMode = false, mapReady = false, onClose, on
     return (
       <div className="quiz-choices">
         {options.map(option => (
-          <button type="button" key={label(option)} style={{ borderRadius: 32 }}
+          <button type="button" key={label(option)}
             onClick={() => { choose(option); setStep(step + 1); }}>
-            {label(option)} <ChevronRight size={20} aria-hidden="true" />
+            {labelFor(label(option))} <ChevronRight size={20} aria-hidden="true" />
           </button>
         ))}
       </div>
@@ -149,76 +163,71 @@ export function ZoneMatchModal({ gateMode = false, mapReady = false, onClose, on
   }
 
   return (
-    <dialog ref={dialog} className="zone-quiz" lang="es-MX" aria-labelledby="quiz-heading" onCancel={onClose}>
+    <dialog ref={dialog} className="zone-quiz" aria-labelledby="quiz-heading" onCancel={onClose}>
       <header className="z-10">
-        {step > 1 && <button type="button" onClick={() => setStep(step - 1)} aria-label="Volver al paso anterior"><ArrowLeft /></button>}
-        <span>Paso {step} de 4</span>
-        {gateMode && (
-          <span role="status" className="hidden items-center gap-2 text-xs font-medium md:flex">
-            <i className={`size-2 rounded-full ${mapReady ? 'bg-teal-700' : 'bg-[#E6D9C6]'}`} />
-            {mapReady ? 'Mapa 3D listo' : 'Preparando tu Mapa 3D en segundo plano…'}
-          </span>
-        )}
-        <button type="button" onClick={onClose} aria-label="Cerrar"><X /></button>
+        {step > 1 && <button type="button" onClick={() => setStep(step - 1)} aria-label={es ? 'Volver al paso anterior' : 'Previous step'}><ArrowLeft /></button>}
+        <img className="ce-logo" src={import.meta.env.BASE_URL + 'assets/brand/caty-logo-on-light.png'} alt="Caty Erhard" />
+        <span>{es ? `Paso ${step} de 4` : `Step ${step} of 4`}</span>
+        <button type="button" onClick={onClose} aria-label={es ? 'Cerrar' : 'Close'}><X /></button>
       </header>
-      {gateMode && <p className="mt-5 text-sm font-semibold text-[#1F2A44]">Personaliza tu Mapa 3D de San Pedro</p>}
       <h2 id="quiz-heading" ref={title} tabIndex={-1}>{heading}</h2>
       {step === 1 && choices(intents, value => value, setIntent)}
       {step === 2 && !seller && choices(lifestyles, value => value.label, setLifestyle)}
       {step === 2 && seller && (
         <form onSubmit={event => { event.preventDefault(); setStep(3); }}>
-          <label>¿En qué zona está la propiedad?
+          <label>{es ? '¿En qué zona está la propiedad?' : 'Where is the property?'}
             <select required value={sellerZone?.zone ?? ''} onChange={e => setSellerZone(zones.find(z => z.zone === Number(e.target.value)))}>
-              <option value="">Elige tu zona</option>
+              <option value="">{es ? 'Elige tu zona' : 'Choose a zone'}</option>
               {zones.map(z => <option key={z.zone} value={z.zone}>{z.zone} · {z.shortName}</option>)}
             </select>
           </label>
-          <label>¿Cuál es tu situación?
+          <label>{es ? '¿Cuál es tu situación?' : 'What is your situation?'}
             <select required value={situation} onChange={e => setSituation(e.target.value)}>
-              <option value="">Elige una opción</option>
-              {situations.map(value => <option key={value}>{value}</option>)}
+              <option value="">{es ? 'Elige una opción' : 'Choose an option'}</option>
+              {situations.map(value => <option key={value} value={value}>{labelFor(value)}</option>)}
             </select>
           </label>
           <label>
             <span className="flex items-start gap-3">
-              <input type="checkbox" className="mt-1 size-5 shrink-0 accent-[#1F2A44]"
+              <input type="checkbox" className="mt-1 size-5 shrink-0"
                 checked={interested} onChange={e => setInterested(e.target.checked)} />
-              Me interesa mostrar mi casa en 3D (opcional)
+              {es ? 'Me interesa mostrar mi casa en 3D (opcional)' : 'I’m interested in showing my home in 3D (optional)'}
             </span>
           </label>
-          <p className="mt-2 text-sm">Solo se mostrará a compradores calificados si firmas una autorización de privacidad. Marcar esta casilla no autoriza la publicación.</p>
-          <div className="quiz-actions"><button type="submit">Continuar <ChevronRight size={18} /></button></div>
+          <p className="mt-2 text-sm">{es ? 'Solo se mostrará a compradores calificados si firmas una autorización de privacidad. Marcar esta casilla no autoriza la publicación.' : 'Only qualified buyers will see it after you sign a privacy release. Checking this box does not authorize publication.'}</p>
+          <div className="quiz-actions"><button type="submit">{es ? 'Continuar' : 'Continue'} <ChevronRight size={18} /></button></div>
         </form>
       )}
       {step === 3 && choices(timelines, value => value, setTimeline)}
       {step === 4 && (
         <form onSubmit={submit}>
-          <section className="rounded-xl bg-[#E6D9C6]/55 p-4 text-[#1F2A44]">
-            <strong>Zona {primary.zone} · {primary.shortName}</strong>
-            <p className="my-1 text-sm">{count === 1 ? '1 propiedad' : `${count} propiedades`} de AMETRÍA en esta zona para tu búsqueda</p>
-            <p className="text-sm">También puedes explorar la zona {alternative.zone} · {alternative.shortName}</p>
+          <section className="quiz-result">
+            <strong>{es ? 'Zona' : 'Zone'} {primary.zone} · {primary.shortName}</strong>
+            <p className="my-1 text-sm">{es
+              ? `${count} ${count === 1 ? 'propiedad' : 'propiedades'} de AMETRÍA en esta zona para tu búsqueda`
+              : `${count} matching AMETRÍA ${count === 1 ? 'property' : 'properties'} in this zone`}</p>
+            <p className="text-sm">{es ? 'También puedes explorar la zona' : 'You can also explore zone'} {alternative.zone} · {alternative.shortName}</p>
           </section>
           <div className="grid gap-x-4 sm:grid-cols-2">
-            <label>Nombre
-              <input className={field} name="name" autoComplete="name" type="text" required pattern=".*\S.*"
+            <label>{es ? 'Nombre' : 'Name'}
+              <input name="name" autoComplete="name" type="text" required pattern=".*\S.*"
                 value={contact.name} onChange={e => setContact({ ...contact, name: e.target.value })} />
             </label>
-            <label>Correo electrónico
-              <input className={field} name="email" autoComplete="email" type="email" required pattern=".+@.+\..+"
-                title="Escribe un correo completo, por ejemplo, nombre@correo.mx"
+            <label>{es ? 'Correo electrónico' : 'Email'}
+              <input name="email" autoComplete="email" type="email" required pattern=".+@.+\..+"
+                title={es ? 'Escribe un correo completo, por ejemplo, nombre@correo.mx' : 'Enter a full email address, such as name@example.com'}
                 value={contact.email} onChange={e => setContact({ ...contact, email: e.target.value })} />
             </label>
           </div>
-          <p className="mt-2 text-sm">Recibirás la guía de las 15 zonas y oportunidades relevantes de Caty Erhard. Cero spam.</p>
-          <label>WhatsApp (opcional)
-            <input className={field} name="phone" autoComplete="tel" type="tel"
+          <p className="mt-2 text-sm">{es ? 'Recibirás la guía de las 15 zonas y oportunidades relevantes de Caty Erhard. Cero spam.' : 'Caty Erhard will send you the guide to all 15 zones and relevant opportunities. No spam.'}</p>
+          <label>{es ? 'WhatsApp (opcional)' : 'WhatsApp (optional)'}
+            <input name="phone" autoComplete="tel" type="tel"
               value={contact.phone} onChange={e => setContact({ ...contact, phone: e.target.value })} />
           </label>
-          <div className="quiz-actions"><button type="submit"><Map size={20} /> Entrar a mi zona en el Mapa 3D</button></div>
-          <p className="quiz-mobile-note">En tu celular verás la ficha de la zona. El mapa 3D se abre en computadora.</p>
+          <div className="quiz-actions"><button type="submit"><Map size={20} /> {es ? 'Entrar a mi zona en el Mapa 3D' : 'View my zone on the 3D map'}</button></div>
         </form>
       )}
-      {((seller && step === 2) || step === 4) && <footer>{cityCredit}</footer>}
+      {((seller && step === 2) || step === 4) && <footer>{mapCredit(lang)}</footer>}
     </dialog>
   );
 }

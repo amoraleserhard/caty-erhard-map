@@ -1,8 +1,10 @@
-import { Fragment, useMemo, useRef, useState } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
 import { Html, Line } from '@react-three/drei';
 import { Vector3 } from 'three';
-import { Avenue, avenuePoint, CityFocus, streets, zones } from '../../data/sanPedroZones';
+import { Avenue, avenuePoint, CityFocus, ROAD_LIFT, streets, zones } from '../../data/sanPedroZones';
+import type { Vec3 } from '../../types/scene';
+import { terrainHeight } from './LivingCity3D';
 
 interface AvenueProps {
   focus: CityFocus | null;
@@ -13,25 +15,42 @@ function labelFor(avenue: Avenue, focus: CityFocus | null) {
   const local = focus?.zone.streetNumbers.includes(avenue.number);
   const zone = local && focus ? focus.zone : zones.find(z => z.streetNumbers.includes(avenue.number))!;
   const [x, y, z] = avenuePoint(avenue, local ? zone : undefined);
-  return { avenue, zone, local, anchor: new Vector3(x, y + 2, z), button: null as HTMLButtonElement | null };
+  return { avenue, zone, local, anchor: new Vector3(x, y + 1, z), button: null as HTMLButtonElement | null };
 }
 
-function AvenuePath({ label, focus, onFocusCity }: AvenueProps & { label: ReturnType<typeof labelFor> }) {
+type Ground = ReturnType<typeof terrainHeight>;
+
+function drape(path: Vec3[], ground: Ground) {
+  if (!ground) return path;
+  const points: Vec3[] = [];
+  for (let i = 0; i < path.length; i++) {
+    const [x, y, z] = path[i];
+    const next = path[i + 1] ?? path[i];
+    const dx = next[0] - x, dz = next[2] - z;
+    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 2));
+    for (let j = 0; j < steps; j++) {
+      const px = x + dx * j / steps, pz = z + dz * j / steps;
+      points.push([px, (ground(px, pz) ?? y - ROAD_LIFT) + 0.18, pz]);
+    }
+  }
+  return points;
+}
+
+function AvenuePath({ label, focus, onFocusCity, ground }: AvenueProps & {
+  label: ReturnType<typeof labelFor>;
+  ground: Ground;
+}) {
   const [hovered, setHovered] = useState(false);
   const { avenue, zone, anchor } = label;
+  const paths = useMemo(() => avenue.pathsWorld3D.map(path => drape(path, ground)), [avenue, ground]);
   const selected = focus?.avenue === avenue;
   const active = selected || hovered;
   return (
     <group>
-      {avenue.pathsWorld3D.map((points, i) => (
-        <Fragment key={i}>
-          <Line points={points} lineWidth={active ? 6 : 2} color="#F7F3EC" opacity={active ? 1 : 0.78}
-            transparent depthWrite={false} depthTest fog={false} renderOrder={active ? 7 : 5} />
-          {active && (
-            <Line points={points} lineWidth={2} color="#1F2A44" transparent depthTest
-              depthWrite={false} fog={false} renderOrder={8} />
-          )}
-        </Fragment>
+      {paths.map((points, i) => (
+        <Line key={i} points={points} lineWidth={active ? 2 : 1.5}
+          color={active ? '#A88B5C' : '#F7F3EC'} opacity={active ? 0.95 : 0.64}
+          transparent depthWrite={false} depthTest fog={false} renderOrder={active ? 7 : 5} />
       ))}
       <Html center position={anchor} zIndexRange={active ? [19, 18] : [6, 5]}>
         <button type="button" ref={el => { label.button = el; }}
@@ -45,37 +64,54 @@ function AvenuePath({ label, focus, onFocusCity }: AvenueProps & { label: Return
   );
 }
 
-export function AvenuesOverlay3D({ all, ...props }: AvenueProps & { all: boolean }) {
+export function AvenuesOverlay3D({ all, showZones, ...props }: AvenueProps & { all: boolean; showZones: boolean }) {
   const { focus } = props;
+  const scene = useThree(state => state.scene);
+  const [ground, setGround] = useState<Ground>();
+  useLayoutEffect(() => {
+    const sample = terrainHeight(scene);
+    setGround(() => sample);
+  }, [scene]);
   const labels = useMemo(() => streets
     .filter(s => all || focus?.zone.streetNumbers.includes(s.number))
-    .map(s => labelFor(s, focus)), [all, focus]);
+    .map(s => labelFor(s, focus))
+    .sort((a, b) => Number(b.avenue === focus?.avenue) - Number(a.avenue === focus?.avenue)
+      || Number(!!b.local) - Number(!!a.local)), [all, focus]);
   const point = useMemo(() => new Vector3(), []);
   const lastCheck = useRef(-1);
 
-  // Reserve space for the zone badge and the chosen route. Collapse overlapping
-  // callouts to dots without reading DOM layout or causing React frame updates.
+  // Reserve screen space for every visible medallion before placing labels.
+  // Project into CSS pixels to keep the same spacing at any device pixel ratio.
   useFrame(({ camera, size, clock }) => {
-    if (!focus || clock.elapsedTime - lastCheck.current < 0.1) return;
+    if (clock.elapsedTime - lastCheck.current < 0.08) return;
     lastCheck.current = clock.elapsedTime;
-    const occupied = [new Vector3(...focus.zone.centerWorld3D).project(camera)];
-    const selected = labels.find(l => l.avenue === focus.avenue);
-    if (selected) occupied.push(selected.anchor.clone().project(camera));
+    const occupied: { x: number; y: number; w: number; h: number }[] = [];
+    if (showZones) for (const zone of zones) {
+      point.fromArray(zone.centerWorld3D).project(camera);
+      if (Math.abs(point.z) > 1) continue;
+      const x = point.x * size.width / 2, y = -point.y * size.height / 2;
+      occupied.push({ x, y, w: 23, h: 23 });
+      if (zone === focus?.zone) occupied.push({ x, y: y - 46, w: 126, h: 26 });
+    }
     for (const label of labels) {
-      if (!label.button) continue;
-      if (!label.local) {
-        if (label.button.dataset.expanded) delete label.button.dataset.expanded;
-        continue;
-      }
+      const button = label.button;
+      if (!button) continue;
       point.copy(label.anchor).project(camera);
-      const clear = label === selected || !occupied.some(other =>
-        Math.abs(other.x - point.x) * size.width < 396 &&
-        Math.abs(other.y - point.y) * size.height < 108
-      );
-      if (clear && label !== selected) occupied.push(point.clone());
-      if (label.button.dataset.expanded !== String(clear)) label.button.dataset.expanded = String(clear);
+      const x = point.x * size.width / 2, y = -point.y * size.height / 2;
+      const fits = (w: number, h: number, dy = 0) => !occupied.some(other =>
+        Math.abs(other.x - x) < w + other.w && Math.abs(other.y - y - dy) < h + other.h);
+      const selected = label.avenue === focus?.avenue;
+      const dy = selected ? [0, 62, -62, 124, -124].find(offset => fits(100, 34, offset)) ?? 0 : 0;
+      const expanded = selected || fits(100, 34);
+      const visible = Math.abs(point.z) <= 1 && (expanded || fits(10, 10));
+      if (visible) occupied.push({ x, y: y + dy, w: expanded ? 100 : 10, h: expanded ? 34 : 10 });
+      const visibility = visible ? 'visible' : 'hidden';
+      if (button.style.visibility !== visibility) button.style.visibility = visibility;
+      const offset = dy ? `translateY(${dy}px)` : '';
+      if (button.style.transform !== offset) button.style.transform = offset;
+      if (button.dataset.expanded !== String(expanded)) button.dataset.expanded = String(expanded);
     }
   });
 
-  return labels.map(label => <AvenuePath key={`${focus?.zone.zone ?? 0}-${label.avenue.number}`} label={label} {...props} />);
+  return labels.map(label => <AvenuePath key={label.avenue.number} label={label} ground={ground} {...props} />);
 }

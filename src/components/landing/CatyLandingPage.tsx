@@ -39,13 +39,14 @@ import {
   formatCurrencyPrice,
   formatPricePerM2,
 } from '../../utils/propertyHelpers';
-import { zones } from '../../data/sanPedroZones';
+import { type Zone, zones } from '../../data/sanPedroZones';
 import catalog from '../../data/ametriaSanPedroListings.json';
 import { WalkthroughPlayer } from '../drawer/WalkthroughPlayer';
 import './landing.css';
 
 export type LandingMapTarget =
   | { tower: TowerId; unitId?: string }
+  | { zone: Zone }
   | { preset: CameraPresetKey };
 
 type PortfolioFilter = 'all' | 'sale' | 'rent' | 'houses';
@@ -90,7 +91,6 @@ const houses = SAN_PEDRO_HOUSES.map(house => {
       es: 'Casa rodeada de árboles, con 80 metros de frente, sala de doble altura, biblioteca, cuarto de juegos independiente, paneles solares y cochera para 8 autos.',
       en: 'Surrounded by trees, this home has 80 meters of frontage, a double-height living room, a library, a separate game room, solar panels and parking for 8 cars.',
     } : house.summary,
-    photos: house.photos.map(assetUrl),
   };
 });
 
@@ -101,13 +101,9 @@ const highlights = catalog.listings.filter(item => [
   'ametria-del-valle-los-rios-casa', 'ametria-callejones-casa-venta',
 ].includes(item.id));
 
-const Brand = ({ advisor }: { advisor: string }) => (
-  <span className="landing-brand">
-    <svg viewBox="0 0 56 48" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5">
-      <path d="M39 10a20 20 0 1 0 0 28M52 7H29v34h23M29 24h20" />
-    </svg>
-    <span>Caty Erhard<small>{advisor}</small></span>
-  </span>
+const Brand = ({ dark = false }: { dark?: boolean }) => (
+  <img className="ce-logo" src={assetUrl(dark ? 'assets/brand/caty-logo-on-dark.png' : 'assets/brand/caty-logo-on-light.png')}
+    alt="Caty Erhard" width="87" height="38" />
 );
 
 function ZoneIndex({ lang, onEnterMap, onOpenQuiz, mapReady }: Pick<CatyLandingPageProps,
@@ -131,7 +127,6 @@ function ZoneIndex({ lang, onEnterMap, onOpenQuiz, mapReady }: Pick<CatyLandingP
           </div>
           <div className="landing-status" data-ready={mapReady} role="status">
             <span>{mapReady ? copy.mapReady : copy.mapPreparing}</span>
-            <span>{copy.mapDesktop}</span>
           </div>
         </div>
         <figure>
@@ -141,7 +136,7 @@ function ZoneIndex({ lang, onEnterMap, onOpenQuiz, mapReady }: Pick<CatyLandingP
               <g key={zone.zone} data-active={active === zone.zone}
                 data-first={zone.episode === 1}
                 onMouseEnter={() => setActive(zone.zone)} onMouseLeave={() => setActive(null)}
-                onClick={() => onEnterMap()}>
+                onClick={() => onEnterMap({ zone })}>
                 <polygon points={zone.polygonPx.map(point => point.join(',')).join(' ')} />
                 <text x={zone.centerPx[0]} y={zone.centerPx[1]}>{zone.zone}</text>
               </g>
@@ -161,7 +156,7 @@ function ZoneIndex({ lang, onEnterMap, onOpenQuiz, mapReady }: Pick<CatyLandingP
             <button type="button" data-active={active === zone.zone}
               onFocus={() => setActive(zone.zone)} onBlur={() => setActive(null)}
               onMouseEnter={() => setActive(zone.zone)} onMouseLeave={() => setActive(null)}
-              onClick={() => onEnterMap()}>
+              onClick={() => onEnterMap({ zone })}>
               <span>{padNumber(zone.zone)}</span>
               <span>{zone.shortName}
                 {zone.episode === 1 && <small>{copy.episode} · {zone.highlights[0]}</small>}
@@ -205,7 +200,7 @@ function PropertyCard(props: CardProps) {
   const operation = unit?.operation ?? 'sale';
   const area = 'constructionM2' in item ? item.constructionM2 : item.totalAreaM2;
   const saved = shortlist.includes(item.id);
-  const photos = house?.photos ?? item.photos.map(assetUrl);
+  const photos = item.photos;
   const photoIndex = unit?.id === 'torre-arbol-penthouse' ? 1 : unit?.id === 'punto-central-ventum' ? 3 : 0;
   const gallery = () => onOpenLightbox?.(photos, photoIndex, title);
   const label = operation === 'sale' ? copy.filterSale : copy.filterRent;
@@ -224,7 +219,7 @@ function PropertyCard(props: CardProps) {
     <li className="landing-card" id={house && `house-${house.id}`} data-highlighted={props.highlightedHouseId === item.id}>
       <div className="landing-cover">
         <button type="button" onClick={gallery} aria-label={`${copy.viewGallery} · ${title}`}>
-          <img src={photos[photoIndex]} alt={title} loading="lazy" decoding="async" />
+          <img src={assetUrl(photos[photoIndex])} alt={title} loading="lazy" decoding="async" />
           <span><Images /> {photos.length}</span>
         </button>
         <button type="button" className="landing-bookmark" aria-pressed={saved}
@@ -373,11 +368,11 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
       }}>
       <a className="landing-skip" href="#landing-main" onClick={scrollTo('landing-main')}>{copy.skipToContent}</a>
       <header className="landing-nav">
-        <a href="#landing-main" onClick={scrollTo('landing-main')}><Brand advisor={copy.advisor} /></a>
+        <a href="#landing-main" onClick={scrollTo('landing-main')}><Brand /></a>
         <nav className="landing-links" id="landing-links" aria-label={copy.navAria} data-visible={menuOpen}>
           <a href="#caty" onClick={scrollTo('caty')}>{copy.navStory}</a>
           <a href="#propiedades" onClick={scrollTo('propiedades')}>{copy.navResidences}</a>
-          <a href="#zonas" onClick={scrollTo('zonas')}>{copy.mapLabel}</a>
+          <button type="button" onClick={enter}>{copy.mapLabel}</button>
           <a href="#vender" onClick={scrollTo('vender')}>{copy.sellLabel}</a>
           <a href="#contacto" onClick={scrollTo('contacto')}>{copy.navContact}</a>
           <div className="landing-settings">
@@ -411,7 +406,7 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
           </div>
           <figure className="landing-feature">
             <button type="button" className="landing-feature-image" aria-label={`${copy.viewGallery} · ${featured.name}`}
-              onClick={() => onOpenLightbox?.(featured.units[0].photos.map(assetUrl), 0, featured.name)}>
+              onClick={() => onOpenLightbox?.(featured.units[0].photos, 0, featured.name)}>
               <img key={featured.id} src={assetUrl(featured.units[0].photos[0])} alt={featured.name}
                 fetchPriority="high" decoding="async" />
             </button>
@@ -433,6 +428,9 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
             </a>
             <button className="landing-text-link" type="button" onClick={enter}>
               <MapIcon />{copy.heroSecondary}<ArrowUpRight />
+            </button>
+            <button className="landing-text-link landing-quiz" type="button" aria-haspopup="dialog" onClick={onOpenQuiz}>
+              {copy.openQuiz}<ArrowRight />
             </button>
           </div>
         </section>
@@ -514,7 +512,7 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
               <h2>{copy.sellerTitle}</h2>
               <p>{copy.negotiation}</p>
             </div>
-            <img src={houses[1].photos[0]} alt={`${copy.houseIn} Olinalá`} loading="lazy" />
+            <img src={assetUrl(houses[1].photos[0])} alt={`${copy.houseIn} Olinalá`} loading="lazy" />
           </div>
           <div className="landing-privacy">
             <div><h3>{copy.privacyTitle}</h3><p>{copy.privacy}</p></div>
@@ -543,10 +541,10 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
         </section>
       </main>
       <footer className="landing-footer" inert={menuOpen}>
-        <a href="#landing-main" onClick={scrollTo('landing-main')}><Brand advisor={copy.advisor} /></a>
+        <a href="#landing-main" onClick={scrollTo('landing-main')}><Brand dark /></a>
         <small>© {new Date().getFullYear()} Caty Erhard</small>
         <a href="#landing-main" onClick={scrollTo('landing-main')}>{copy.backToTop}<ArrowUp /></a>
-        <img src={assetUrl('assets/brand/ametria-wordmark-color.png')} alt="AMETRÍA" loading="lazy" />
+        <img src={assetUrl('assets/brand/ametria-logo-official.png')} alt="AMETRÍA" loading="lazy" />
       </footer>
     </div>
   );
