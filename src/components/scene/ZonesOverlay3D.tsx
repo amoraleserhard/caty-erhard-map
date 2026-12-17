@@ -72,19 +72,18 @@ function ZoneFootprint({ zone, border, selected, onFocusCity }: ZoneProps) {
           <bufferAttribute attach="index" args={[indices, 1]} />
         </bufferGeometry>
         <meshBasicMaterial
-          color="#F7F3EC" visible={selected || hovered}
+          colorWrite={false}
+          depthWrite={false}
           side={DoubleSide}
           transparent
-          opacity={0.14} forceSinglePass
-          depthTest depthWrite={false} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-1}
-          fog={false}
+          opacity={0}
         />
       </mesh>
       <Line
         points={perimeter}
-        color={selected || hovered ? '#A88B5C' : '#F7F3EC'}
-        opacity={selected || hovered ? 1 : 0.72}
-        lineWidth={selected || hovered ? 2 : 1.15}
+        color={selected || hovered ? '#D4B57A' : '#F7F3EC'}
+        opacity={selected || hovered ? 0.95 : 0.62}
+        lineWidth={selected || hovered ? 2.4 : 1.1}
         transparent depthWrite={false} depthTest fog={false}
         renderOrder={selected ? 4 : 2}
       />
