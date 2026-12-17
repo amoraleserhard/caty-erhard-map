@@ -80,11 +80,15 @@ function ZoneActions({ zone, message, seller = false, onViewZone }: {
   );
 }
 
+const modelInterest = 'Me interesa conocer el modelo 3D con autorización de privacidad';
+
 function SellerQuestions({ onViewZone }: Pick<QuizProps, 'onViewZone'>) {
   const [zone, setZone] = useState<Zone>();
   const [situation, setSituation] = useState('');
+  const [interested, setInterested] = useState(false);
   const message = zone && situation
     ? `Hola, Caty. Estoy pensando en vender una propiedad en la zona ${zone.zone} (${zone.shortName}). ${situation} ¿Podríamos platicar sin compromiso? Muchas gracias.`
+      + (interested ? `\n${modelInterest}.` : '')
     : undefined;
   return (
     <>
@@ -101,6 +105,17 @@ function SellerQuestions({ onViewZone }: Pick<QuizProps, 'onViewZone'>) {
           {situations.map(s => <option key={s.label} value={s.detail}>{s.label}</option>)}
         </select>
       </label>
+      <article className="mt-5 rounded-lg border border-[#E6D9C6] bg-[#F7F3EC] p-4 text-[#2E2A27]">
+        <h3 style={{ fontSize: '1.125rem' }}>Modelo 3D de tu propiedad (opcional y con autorización)</h3>
+        <p>En el mapa mostramos la arquitectura general de cada zona para cuidar tu privacidad. Si vendes tu casa con Caty y firmas tu autorización de privacidad, podemos integrar un modelo 3D a medida de tu propiedad para compradores calificados.</p>
+        <label className="cursor-pointer text-[#1F2A44]">
+          <span className="flex items-start gap-3">
+            <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-[#1F2A44]"
+              checked={interested} onChange={event => setInterested(event.target.checked)} />
+            {modelInterest}
+          </span>
+        </label>
+      </article>
       <ZoneActions seller zone={zone} message={message} onViewZone={onViewZone} />
     </>
   );

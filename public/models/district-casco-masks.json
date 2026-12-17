@@ -1,0 +1,84 @@
+{
+  "masks": [
+    {
+      "name": "Plaza Juárez · Casco Urbano",
+      "minX": -978.17,
+      "maxX": -949.74,
+      "minZ": -366.35,
+      "maxZ": -342.98,
+      "groundY": 1.256
+    },
+    {
+      "name": "Parroquia de Guadalupe",
+      "minX": -971.75,
+      "maxX": -964.45,
+      "minZ": -342.87,
+      "maxZ": -333.66,
+      "groundY": 2.116
+    },
+    {
+      "name": "Estoa · UDEM",
+      "minX": -1369.6,
+      "maxX": -1347.4,
+      "minZ": -347.6,
+      "maxZ": -313.4,
+      "groundY": 4.763
+    },
+    {
+      "name": "Anfiteatro · Bosques",
+      "minX": -451.64,
+      "maxX": -436.6,
+      "minZ": 66.99,
+      "maxZ": 82.03,
+      "groundY": 4.375
+    },
+    {
+      "name": "Deportivo · Bosques",
+      "minX": -433.59,
+      "maxX": -427.21,
+      "minZ": 82.21,
+      "maxZ": 88.59,
+      "groundY": 5.05
+    },
+    {
+      "name": "Canchas poniente · Clouthier",
+      "minX": -1259.13,
+      "maxX": -1228.09,
+      "minZ": -700.09,
+      "maxZ": -685.3,
+      "groundY": 1.731
+    },
+    {
+      "name": "Diamantes · Clouthier",
+      "minX": -1192.16,
+      "maxX": -1168.18,
+      "minZ": -684.52,
+      "maxZ": -669.21,
+      "groundY": 0.184
+    },
+    {
+      "name": "Deportivo central · Clouthier",
+      "minX": -1121.56,
+      "maxX": -1099.42,
+      "minZ": -670.33,
+      "maxZ": -662.32,
+      "groundY": -0.75
+    },
+    {
+      "name": "Baloncesto · Clouthier",
+      "minX": -1073.75,
+      "maxX": -1064.14,
+      "minZ": -656.13,
+      "maxZ": -647.42,
+      "groundY": -0.747
+    },
+    {
+      "name": "Fútbol oriente · Clouthier",
+      "minX": -1040.51,
+      "maxX": -1000.36,
+      "minZ": -648.36,
+      "maxZ": -632.08,
+      "groundY": -0.384
+    }
+  ]
+}

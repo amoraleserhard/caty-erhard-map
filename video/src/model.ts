@@ -41,10 +41,12 @@ export function cues(zone: Zone) {
       }));
   return order.map(({ streetNumber, displayName, note }) => {
     const street = streets.find((s) => s.number === streetNumber);
-    if (!street?.pathPx.length) throw new Error('Falta el trazo de la calle ' + streetNumber);
+    if (!street?.pathsAerialPx.length)
+      throw new Error('Falta el trazo de la calle ' + streetNumber);
     return {
       name: displayName || street.name,
-      path: street.pathPx,
+      paths: street.pathsAerialPx,
+      approximate: !street.osmMatched,
       note,
     };
   });

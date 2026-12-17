@@ -23,8 +23,7 @@ const fonts = [400,500,600].map(w => `@font-face{font-family:Montserrat;font-wei
 const logo = dataURI('public/assets/brand/ametria-logo.png', 'image/png');
 const seal = '<div class="seal">CE</div>';
 const footer = `<footer><strong>${meta.credit}</strong>
-Las 15 zonas y las 38 calles son una clasificación propia de Caty Erhard.<br>
-La división oficial del municipio comprende 6 sectores (K1–K6).</footer>`;
+<span class="micro">Clasificación propia de 15 zonas y 38 calles creada por Caty Erhard · Referencia informativa (división oficial municipal: 6 sectores).</span></footer>`;
 const header = (label, folio) => `<header><span>Caty Erhard</span>${label}<span>0${folio}</span></header>`;
 const coords = points => points.map(p => p.join(',')).join(' ');
 const polygon = z => `<polygon points="${coords(z.polygonPx)}"/>`;
@@ -41,6 +40,7 @@ const overview = `<svg viewBox="66 42 1280 720" aria-label="Mapa de las 15 zonas
     ${streets.map(s=>`<polyline points="${coords(s.pathPx)}"/>`).join('')}
   </g>
   ${zones.map(z=>badge(z.centerPx,z.zone,24,z.zone>3)).join('')}
+  <text transform="translate(706 420) rotate(-12)" text-anchor="middle" font-size="94" font-weight="600" letter-spacing="16" fill="var(--ink)" opacity=".11">CATY ERHARD</text>
   <g transform="translate(1215 109)" fill="var(--ink)">
     <text y="-16" text-anchor="middle" font-size="27" font-weight="500">N</text>
     <path d="M0 0L-14 51L0 39L14 51Z"/></g>
@@ -62,6 +62,7 @@ function detail(n) {
     ${order.map((id,i)=>badge(markers[i],id,11.5*scale)).join('')}
     ${n===3 ? landmarks.filter(l=>['arboleda','punto-central'].includes(l.id)).map(l=>
       badge(l.px, l.id==='arboleda'?'A':'B',11*scale,false)).join(''):''}
+    <text transform="translate(${box[0]+box[2]*0.5} ${box[1]+box[3]*0.54}) rotate(-12)" text-anchor="middle" font-size="${22*scale}" font-weight="600" letter-spacing="${3.5*scale}" fill="var(--ink)" opacity=".12">CATY ERHARD</text>
   </svg>`;
 }
 const key = n => `<b class="key">${n}</b> `;
@@ -91,8 +92,9 @@ h2{font-size:26pt;margin:30px 0 18px}
 h3{font-size:15pt;margin-bottom:7px}
 header,.caps{text-transform:uppercase;letter-spacing:.13em;font-size:10.5pt;line-height:1.3}
 header{border-bottom:var(--rule);display:flex;justify-content:space-between;padding-bottom:15px}
-footer{border-top:var(--rule);padding-top:15px;margin-top:auto;font-size:11pt;line-height:1.42}
-footer strong{display:block;margin-bottom:4px;font-size:12pt}
+footer{border-top:var(--rule);padding-top:12px;margin-top:auto;font-size:11pt;line-height:1.35}
+footer strong{display:block;margin-bottom:3px;font-size:11.5pt}
+footer .micro{display:block;font-size:7.8pt;opacity:.7;font-weight:400;line-height:1.3}
 .seal{display:grid;place-items:center;width:82px;height:82px;color:var(--gold);border:var(--rule);
   border-radius:50%;font-size:34px;font-weight:500;letter-spacing:-.065em;padding-right:.065em;margin:0 auto}
 .cover,.contact{text-align:center}
@@ -252,8 +254,8 @@ try {
   }
   for(let n=1;n<=5;n++) {
     const printed=text(n);
-    assert(printed.includes(meta.credit) && printed.includes('clasificación propia de Caty Erhard')
-      && printed.includes('6 sectores (K1–K6)'), 'Missing attribution on page '+n);
+    assert(printed.includes(meta.credit) && printed.includes('Caty Erhard')
+      && printed.includes('6 sectores'), 'Missing attribution on page '+n);
   }
   const contact=text(6);
   for(const label of ['CATY ERHARD',phone,email,handle,'catyerhard.com']) assert(contact.includes(label),label);

@@ -26,7 +26,7 @@ METERS_PER_DEG_LON = 111412.84 * math.cos(math.radians(ORIGIN_LAT))
 dem = json.loads(DEM_PATH.read_text())
 H = dem["heightsUnits"]
 X0, Z0 = dem["xMinUnits"], dem["zMinUnits"]
-NX, NY = dem["nx"], dem["ny"]
+NX, NY = dem["nx"], dem.get("ny", dem.get("nz", len(H)))
 STEP_X = (dem["xMaxUnits"] - X0) / (NX - 1)
 STEP_Z = (dem["zMaxUnits"] - Z0) / (NY - 1)
 
@@ -94,24 +94,35 @@ def fetch_osm_roads():
     query = f"""
     [out:json][timeout:30];
     (
-      way["highway"~"^(motorway|trunk|primary|secondary|tertiary|residential)$"]["name"]({bbox});
+      way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential)$"]["name"~"(Lázaro|Lazaro|Garza|Fundadores|Real San|Vasconcelos|Alejandr|San Agustín|San Agustin|Colorines|Alfonso Reyes|Margáin|Margain|San Ángel|San Angel|Chipinque|Gómez Morín|Gomez Morin|Jerónimo|Jeronimo|Bosques del Valle|Fuentes del Valle|Calzada|Mauricio|Humberto Lobo|Lomas del Valle|Santa Bárbara|Santa Barbara|Genaro|2 de Abril|Corregidora|Ayala|Arizpe|Morones Prieto|Jiménez|Jimenez|Saltillo|Rosario|Conquistadores|Diego Rivera|Batallón|Batallon|Calderón|Calderon|Francisco Villa|García Leal|Garcia Leal|Clouthier)",i]({bbox});
     );
     out body;
     >;
     out skel qt;
     """
-    url = "https://overpass-api.de/api/interpreter"
-    req = urllib.request.Request(
-        url,
-        data=urllib.parse.urlencode({"data": query}).encode("utf-8"),
-        headers={"User-Agent": "caty-erhard-map/1.0"},
-    )
-    print("Querying Overpass API for real San Pedro road geometries...")
-    with urllib.request.urlopen(req, timeout=40) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
-    OSM_CACHE.write_text(json.dumps(data))
-    print(f"Cached {len(data.get('elements', []))} OSM elements to {OSM_CACHE}")
-    return data
+    mirrors = [
+        "https://overpass.kumi.systems/api/interpreter",
+        "https://overpass-api.de/api/interpreter",
+        "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+    ]
+    last_err = None
+    for url in mirrors:
+        try:
+            req = urllib.request.Request(
+                url,
+                data=urllib.parse.urlencode({"data": query}).encode("utf-8"),
+                headers={"User-Agent": "caty-erhard-map/1.0"},
+            )
+            print("Querying Overpass mirror:", url)
+            with urllib.request.urlopen(req, timeout=35) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            OSM_CACHE.write_text(json.dumps(data))
+            print(f"Cached {len(data.get('elements', []))} OSM elements to {OSM_CACHE}")
+            return data
+        except Exception as e:
+            print(f"Mirror failed ({url}): {e}")
+            last_err = e
+    raise last_err
 
 
 # Street number -> search regex substrings matching real OSM `name` tags in San Pedro

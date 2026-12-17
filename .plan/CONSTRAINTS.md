@@ -28,3 +28,7 @@
    - Zone 4: do not name a single street as the mountain boundary; club is `Club Alpino Chipinque`.
    - Zone 5: Parque Los Olivos on Jerónimo Siller next to Nuestra Señora Reina de los Ángeles; Parque El Caído on Alfonso Reyes.
    - Zone 14: named `San Pedro Poniente` and appears with that name.
+9. **3D Architectural Real-Photo Standard (Owner Rule — 2026-12-16)**:
+   - OpenStreetMap establishes **footprint & pinpoint location ONLY** — NEVER appearance.
+   - EVERY hero landmark across ALL districts MUST be checked against real reference photos for actual silhouette, massing, color, facade materials, roofline, podium, and recognizable details.
+   - NEVER report an estimated or guessed architectural model as verified.

@@ -30,6 +30,12 @@ Sin `--format` se generan las dos proporciones. El mapa general solo se genera e
 ## Fuentes
 
 - Geometría, referencias, secuencia, crédito y contacto de `../data/san-pedro-map-data.json`. Orden de las tres primeras zonas cotejado con `../source/scripts/episodio-01-zonas-1-2-3.md`.
-- Arte vectorial propio. El río, las curvas de nivel y las tramas de las áreas verdes son ilustraciones orientativas. Los centros de las dos áreas verdes provienen de los puntos de referencia del mapa.
+- Imagen satelital de Google, preparada en `public/san-pedro-aerial-4k.jpg` por `../scripts/build_4k_aerial_plate.py`. El encuadre, los polígonos y los trazos usan las mismas coordenadas de 3840 × 2160 px. La exportación de video es Full HD a 30 cuadros por segundo.
+- Trazos viales de OpenStreetMap (© colaboradores de OpenStreetMap, https://www.openstreetmap.org/copyright) según `osmMatched`. Las calles 7, 29, 34 y 37 tienen trazos aproximados del mapa de referencia. La calle 7 aparece en la tercera indicación de Campestre. El mapa maestro distingue estos cuatro trazos con líneas discontinuas y asteriscos.
+- La división en zonas corresponde a la clasificación de Caty. Los contornos no representan límites oficiales. La resolución de la imagen no permite garantizar precisión submétrica.
 - Logo original de `../public/assets/brand/ametria-logo.png`, solo en los cierres. Monograma tipográfico trazado según la guía de marca.
-- Montserrat local de `@fontsource/montserrat`, pesos 400, 500, 600 y 700, licencia SIL Open Font License 1.1. No se usan tomas ni audio de terceros.
+- Montserrat local de `@fontsource/montserrat`, pesos 400, 500, 600 y 700, licencia SIL Open Font License 1.1. Los clips no incluyen música ni voz.
+
+## Mapa maestro
+
+Desde la raíz, ejecuta `node scripts/build_master_map.mjs` con Brave instalado en macOS. El proceso carga Montserrat y la imagen desde el disco, revisa los 15 rótulos y los 38 números de calle, y genera un PNG de 3840 × 2160 px y un PDF horizontal de 16 × 9 pulgadas en `deliverables/para-caty/`. Las coordenadas de los rótulos están ajustadas para esta imagen. Si cambian los encuadres o los nombres, revisa la separación entre rótulos, trazos y líneas de referencia antes de distribuir el mapa.

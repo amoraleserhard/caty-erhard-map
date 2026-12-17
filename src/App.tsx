@@ -117,7 +117,7 @@ export const App: React.FC = () => {
   const [currency, setCurrency] = useState<Currency>('MXN');
   const [shortlist, setShortlist] = useState<string[]>(() => loadShortlist());
   const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>('golden');
-  const [useGoogleTiles, setUseGoogleTiles] = useState(Boolean(GOOGLE_MAPS_API_KEY));
+  const [useGoogleTiles, setUseGoogleTiles] = useState(false);
   const [selectedTower, setSelectedTower] = useState<TowerId | null>(
     () => initialLink.towerId ?? null
   );
@@ -152,7 +152,7 @@ export const App: React.FC = () => {
     return activePreset === 'municipio' ? municipio : scene.cameraPresets[activePreset ?? 'overview'];
   }, [manifest, selectedTower, cityFocus, activePreset]);
   const [cameraTrigger, setCameraTrigger] = useState(0);
-  const [showTraffic, setShowTraffic] = useState(true);
+  const [showTraffic, setShowTraffic] = useState(false);
   const [tourActive, setTourActive] = useState(false);
   const [lightbox, setLightbox] = useState<{
     photos: string[];
@@ -187,7 +187,7 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('afterprint', onAfterPrint);
   }, []);
 
-  // Defer heavy WebGL + 3D Tiles warm-up until AFTER the landing hero paints and the
+  // Defer the WebGL city warm-up until AFTER the landing hero paints and the
   // browser goes idle, so the editorial landing loads instantaneously with zero contention.
   useEffect(() => {
     if (!isDesktop || shouldMountScene) return;

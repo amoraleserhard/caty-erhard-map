@@ -7,12 +7,24 @@ function vector([x, y, z]: number[]): Vec3 {
 
 export const zones = map.zones.map(zone => ({
   ...zone,
+  polygonWorld3D: zone.polygonWorld3D.map(vector),
+  centerWorld3D: vector(zone.centerWorld3D),
   cameraPreset: {
     position: vector(zone.cameraPreset.position),
     target: vector(zone.cameraPreset.target),
   },
 }));
-export const { streets, landmarks } = map;
+// The data exporter already adds 0.55 to borders, 4.5 to badges and 0.85
+// to roads. Normalize the road clearance once, including the non-OSM paths.
+export const BORDER_LIFT = 0.55;
+export const BADGE_LIFT = 4.5;
+export const ROAD_LIFT = 0.7;
+export const streets = map.streets.map(street => ({
+  ...street,
+  pathsWorld3D: (street.pathsWorld3D.length ? street.pathsWorld3D : [street.pathWorld3D])
+    .map(chain => chain.map(([x, y, z]): Vec3 => [x, y - 0.85 + ROAD_LIFT, z])),
+}));
+export const { landmarks } = map;
 export type Zone = typeof zones[number];
 export type Avenue = typeof streets[number];
 export type Landmark = typeof landmarks[number];
@@ -28,7 +40,7 @@ export interface CityLayers {
 }
 
 export const cityCredit = map.meta.credit +
-  ' · Clasificación propia de 15 zonas y 38 calles (no corresponde a los 6 sectores oficiales K1–K6).';
+  ' · Clasificación propia de 15 zonas y 38 calles (división oficial municipal: 6 sectores).';
 
 // The western edge reaches x = -2006. Center the whole footprint, facing south.
 export const municipio: CameraPreset = {
@@ -48,21 +60,22 @@ export function zoneAvenues(zone: Zone) {
 
 // Long routes cross several zones. Frame the segment nearest this zone's center.
 export function avenuePoint(avenue: Avenue, zone?: Zone) {
-  const path = avenue.pathWorld;
-  if (!zone) return path[Math.floor(path.length / 2)];
-  const [cx, cz] = zone.centerWorld;
-  let best = path[0];
+  const paths = avenue.pathsWorld3D;
+  if (!zone) return paths[0][Math.floor(paths[0].length / 2)];
+  const [cx, , cz] = zone.centerWorld3D;
+  let best = paths[0][0];
   let distance = Infinity;
-  for (let i = 1; i < path.length; i++) {
-    const [x, z] = path[i - 1];
-    const dx = path[i][0] - x;
-    const dz = path[i][1] - z;
-    const t = Math.max(0, Math.min(1, ((cx - x) * dx + (cz - z) * dz) / (dx * dx + dz * dz || 1)));
-    const point = [x + t * dx, z + t * dz];
-    const d = Math.hypot(cx - point[0], cz - point[1]);
-    if (d < distance) {
-      distance = d;
-      best = point;
+  for (const path of paths) {
+    for (let i = 1; i < path.length; i++) {
+      const [x, y, z] = path[i - 1];
+      const dx = path[i][0] - x;
+      const dz = path[i][2] - z;
+      const t = Math.max(0, Math.min(1, ((cx - x) * dx + (cz - z) * dz) / (dx * dx + dz * dz || 1)));
+      const d = Math.hypot(cx - x - t * dx, cz - z - t * dz);
+      if (d < distance) {
+        distance = d;
+        best = [x + t * dx, y + t * (path[i][1] - y), z + t * dz];
+      }
     }
   }
   return best;
@@ -74,8 +87,8 @@ export function focusCamera({ zone, landmark, avenue }: CityFocus): CameraPreset
     return { position: [x + 46, y + 77, z - 112], target: [x, y, z] };
   }
   if (avenue) {
-    const [x, z] = avenuePoint(avenue, zone);
-    return { position: [x, 150, z - 120], target: [x, 5, z] };
+    const [x, y, z] = avenuePoint(avenue, zone);
+    return { position: [x, y + 145, z - 120], target: [x, y, z] };
   }
   return zone.cameraPreset;
 }

@@ -15,9 +15,10 @@ import path from 'node:path';
 const OUT_DIR = process.argv[2] || '/Users/atina/.t3/userdata/providers/antigravity/ac0a3dfd6dddb20962cecff6ee5fe65e19d3923be20e52c5ab52ff877f7e4c32/antigravity-acp/brain/105b27d1-2b43-4c6e-9c93-99509145a201/scratch/browser-qa';
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
-const PORT = 4177;
-const CDP_PORT = 9233;
+const PORT = 5179;
+const CDP_PORT = 9237;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
+const REUSE_SERVER = true;
 
 const CHROME_CANDIDATES = [
   '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser',
@@ -75,10 +76,16 @@ class CDPClient {
 }
 
 async function run() {
-  // Start vite preview server
-  const server = spawn('pnpm', ['exec', 'vite', 'preview', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'], {
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  // Reuse already-running preview server on 5179 if live, otherwise start one
+  let server = null;
+  try {
+    const r = await fetch(BASE_URL);
+    if (!r.ok) throw new Error('not ok');
+  } catch {
+    server = spawn('pnpm', ['exec', 'vite', 'preview', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+  }
   let browser;
   const userDataDir = `/tmp/caty-cdp-${Date.now()}`;
   try {
@@ -207,10 +214,13 @@ async function run() {
     if (errors.length > 0) {
       process.exitCode = 1;
     }
+  } catch (err) {
+    console.error('QA_ERROR:', err);
+    process.exitCode = 1;
   } finally {
     if (browser) browser.kill('SIGKILL');
-    server.kill('SIGKILL');
-    fs.rmSync(userDataDir, { recursive: true, force: true });
+    if (server) server.kill('SIGKILL');
+    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch {}
     process.exit(process.exitCode ?? 0);
   }
 }

@@ -1,8 +1,11 @@
-"""Build the seven city-map landmarks in Blender 5.2, then render the decoded asset.
+"""Build Valle Oriente, tile masks, two aerials and two close-ups in Blender 5.
 blender --background --python scripts/build_city_landmarks_2026.py [-- --no-previews]
 
 Coordinates are east/up/south throughout. Surface, texture and canopy routines
 adapted from build_perimeter_2026, which builds another GLB at import time.
+The OSM survey controls the base polygons. Named towers use the project photos
+linked below. Context facades are procedural. Three unsurveyed Armida towers
+are identified separately in the glTF node extras.
 """
 import logging
 from collections import defaultdict
@@ -24,11 +27,11 @@ from io_scene_gltf2.io.exp.binary_data import BinaryData
 from io_scene_gltf2.io.exp.draco import encode_scene_primitives
 
 OUT = HERE.parent / "public/models/city-landmarks-2026.glb"
-survey = json.loads((HERE.parent / "data/san-pedro-map-data.json").read_text())
-landmarks = {p["id"]:p for p in survey["landmarks"]}
+MASKS = OUT.with_name("city-landmarks-masks.json")
+osm = json.loads((HERE / "san_pedro_2026_inside_sp.json").read_text())
 dem = json.loads((HERE / "sierra_dem_grid.json").read_text())
-assert survey["meta"]["scaleMetersPerUnit"] == dem["metersPerUnit"] == 5
-assert survey["meta"]["originWgs84"] == [dem["originLon"],dem["originLat"]]
+assert osm["origin"] == [dem["originLat"], dem["originLon"]]
+assert osm["scaleMetersPerUnit"] == 5
 H = np.array(dem["heightsUnits"])
 X0,Z0 = dem["xMinUnits"],dem["zMinUnits"]
 STEP = (dem["xMaxUnits"]-X0)/(dem["nx"]-1)
@@ -47,12 +50,14 @@ GLOW = "ContextWindowGlow"
 DARK, TEAL, SILVER = ("FacadeGlass_" + n for n in ("Dark", "Teal", "Silver"))
 WATER = "Water_Pool_Park"
 SOFT, PENT = "WindowGlow_Soft", "WindowGlow_Penthouse"
-BRONZE, STONE, RAIL = "Facade_Bronze", "Facade_Travertine", "Railing_Glass"
+BRONZE, STONE, RAIL = "Facade_Bronze_Satin", "Facade_Travertine", "Railing_Glass"
 WARM = "WindowGlow_Warm"
 # Base colors in sRGB. Reflection, texture and opacity are encoded in the GLB
 # so untreated glTF viewers have the same finishes as the scene.
 palette = {
     SOFT: ("b7b6a4",.26,.16,"lit"), PENT: ("f2d8a5",.28,.17,"lit"), WARM: ("b29b77",.23,.21,"lit"),
+    "FacadeGlass_Cobalt": ("699cca",.49,.105,"wall"),
+    "FacadeGlass_Ice": ("a9c5d6",.47,.105,"wall"),
     "Copper": ("654d3f",.58,.31), "Clay": ("a35d42",.03,.72,"wood"),
     DARK: ("547182", .49, .085, "wall"), TEAL: ("77a4ad", .5, .08, "wall"),
     SILVER: ("8dabb2", .53, .09, "wall"), "TerraceGlass": ("68818a", .34, .1, "wall"),
@@ -63,7 +68,7 @@ palette = {
     "Putty": ("c2b8ab", .03, .62), "Facade_Travertine": ("c6b69d", .01, .76, "tile"),
     "Walk": ("e3d6bf", .01, .73, "tile"), "Gravel": ("a8a196", .09, .74, "tile"),
     "Silver": ("bcc4c4", .64, .29), "Pewter": ("728086", .62, .3),
-    "Graphite": ("35414b", .55, .3), "Facade_Bronze": ("967255", .52, .33),
+    "Graphite": ("35414b", .55, .3), "Facade_Bronze_Satin": ("967255", .52, .33),
     "Louvers": ("6d7476", .31, .49, "vent"), "Cedar": ("a2734c", .16, .57, "wood"),
     "Bark": ("56402f", .0, .93), "Oak": ("ffffff", .0, .89, "leaf"),
     "OakSpray": ("ffffff", .0, .9, "spray"), "Fan": ("adb2af", .56, .38, "fan"),
@@ -204,7 +209,7 @@ def face(mat,v,uv=None,normals=None,colors=None):
     ids = []
     for i,pt in enumerate(v):
         key = tuple(pt)+normals[i]
-        if uv is not None:
+        if len(palette[mat])>3:
             key += tuple(uv[i])
         if colors is not None:
             key += tuple(colors[i])
@@ -216,7 +221,7 @@ def face(mat,v,uv=None,normals=None,colors=None):
 def wall(a,b,y,h,m,uv=None):
     if h < 1e-5 or length(a,b)<1e-5:
         return
-    if m in (GLOW,WARM):
+    if m in (GLOW,WARM,SOFT,PENT):
         uv = (0,0,1,1)
     if len(palette[m])>3 and uv is None:
         uv = (0,0,max(.35,length(a,b)/1.65),h/.86)
@@ -276,7 +281,7 @@ def pane(a,b,y,h,m,count=None,rows=1,lights=.1,phase=None):
     count = count or max(1,round(length(a,b)/.365))
     col,row = phase or (rng.randrange(16),rng.randrange(8))
     wall(a,b,y,h,m,(col/16,row/8,count/16,rows/8))
-    out = mul(right(a,b),.009)
+    out = mul(right(a,b),.022)
     for j in range(rows):
         if rng.random()>.83:
             continue
@@ -359,7 +364,7 @@ def condenser(p,r,y):
     solid(outline,y,.035,"Pewter","Shadow")
     for a,b in edges(outline):
         uv = [(.5+(q[0]-p[0])/(2*r),.5+(q[1]-p[1])/(2*r)) for q in [p,b,a]]
-        face("Fan",[xyz(q,y+.038) for q in [p,b,a]],uv)
+        face("Fan",[xyz(q,y+.05) for q in [p,b,a]],uv)
 
 
 def plant_room(c,w,d,y):
@@ -369,16 +374,6 @@ def plant_room(c,w,d,y):
         p = add(c,(i*w*.245,0))
         block(p,w*.33,d*.66,y+.537,.079,"Pewter","Graphite")
         condenser(p,min(w*.125,d*.26),y+.616)
-
-
-def helipad(c,y):
-    solid(circle(c,1.19,32),y,.068,"Pewter","Graphite")
-    for (a,b),(d,e) in zip(edges(circle(c,1.07,32)),edges(circle(c,1.02,32))):
-        horizontal(a,b,e,d,y+.07,"Limestone")
-    for x in (-.31,.31):
-        block(add(c,(x,0)),.085,.99,y+.07,.009,"Limestone")
-    block(c,.62,.09,y+.07,.009,"Limestone")
-
 
 
 def prism(c,w,d,cut,angle):
@@ -413,17 +408,6 @@ def rim(p,y,h,w,m):
         bar(a,b,y,h,w,m)
 
 
-def terrace(p,y):
-    solid(offset(p,-.12),-2.5,y+2.37,STONE,base=True)
-    solid(p,y-.13,.13,"Limestone","Walk",True)
-
-
-def stairs(x,z,w,y,n=7):
-    for j in range(n):
-        top = y-(j+1)*.072
-        block((x,z+j*.18+.09),w,.182,-2.5,2.5+top,STONE,"Walk")
-
-
 def allee(a,b,n,y,h=1.8):
     for i in range(n):
         c = mix(a,b,i/(n-1))
@@ -436,386 +420,1088 @@ def mirror(p,y):
     cap(offset(p,-.115),y+.118,WATER)
 
 
-def shop(p,y,h,stone=STONE,glass="ShopGlass",pitch=1.55):
-    """Individual shop bays with inset glazing, pilasters and bronze transoms."""
+# Use OSM way IDs to keep block membership stable across survey reordering.
+# Merging by neighborhood avoids a single huge rectangle between remote sites.
+BLOCKS = {
+    "Torres 3, 4 y 5": (433854089, 433854087, 433854088,),
+    "San Agustín · residencias": (433854053, 433854056, 433854055, 433854084, 433854049, 555310280, 555310283, 555310282,),
+    "San Agustín · norte": (433854061, 155914642, 433854062, 433854066,),
+    "Kaláh": (433854068, 555310285, 433854069, 433854067, 555310286,),
+    "Banorte · Bancomer": (433854121, 433854136, 433854137, 1373266041, 1373266042,),
+    "GNP · ABA": (433396502, 433396505, 433396514, 682532307,),
+    "Telmex · Telcel": (412834195, 412834186, 433854070, 412834187, 412834200,),
+    "Plaza Fiesta San Agustín": (433334141, 129862196,),
+    "Fashion Drive · Deportivo": (495292000, 433334088, 433334139,),
+    "LoSoles · Farmacias del Ahorro": (780406227, 548212943, 138339590, 433334184, 433396519,),
+    "Metropolitan Center · Safi": (678110314, 548212949, 548212946, 548212944, 433352619, 433352617, 433352620, 433334083, 433334085,),
+    "Avalanz": (258998104, 258998108, 548212947,),
+    "Zambrano Hellion": (1543042792,),
+    "Axiss": (433334194, 803086672, 541389907,),
+    "Liceo de Monterrey": (433352640, 433352637, 433352661, 433352647,),
+    "HEB · Home Depot": (682532308, 682532309,),
+    "Humberto Junco · norte": (548212954, 433352682, 433352673, 433352675,),
+    "Magma Towers": (548212952, 548212953, 433352701, 548212955, 433352678, 433352689, 433352687, 541389922, 433352677,),
+    "Distrito Armida · Malva, Olma y Acacia": (833005098, 682532325,),
+    "Helicon · EGADE": (1543035410, 682532316, 682532311, 1543035419,),
+    "Rufino Tamayo · La Milarca": (1311097121,),
+    "KOI · Liu · Johnson Controls": (295939520, 263452652, 295939519, 263453364, 433506358, 682532329,),
+    "VAO · sur": (433506388, 433506386, 433506385, 141259659, 433506389,),
+    "Xignux": (141256767, 141256771, 141256769, 433506374,),
+    "Costco · Plaza Sienna": (141433481, 141433474, 683574098, 433506398, 433506395,),
+}
+
+SUPERSEDED = ["KOI", "Metropolitan III", "Metropolitan II", "Safi", "Helicon", "Magma",
+              "Malva", "Club Campestre"]
+BLUE, ICE = "FacadeGlass_Cobalt", "FacadeGlass_Ice"
+# Heights are measured from the original ground datum through the crown.
+# Magma's 2-level survey polygon is the common base, with two distinct
+# surveyed shafts sitting on it. Likewise Safi is Metropolitan III.
+TOWERS = {
+    678110314: ("Hotel Safi Metropolitan · Torre III", 233, 56, "safi"),
+    548212949: ("Metropolitan Center · Torre II", 181, 43, "metro"),
+    548212946: ("Metropolitan Center · Torre I", 126, 31, "metro"),
+    295939520: ("Torre KOI", 279.5, 64, "koi"),
+    263452652: ("Liu East", 172, 44, "liu"),
+    295939519: ("Liu West", 110, 30, "liu"),
+    682532316: ("Helicon Tower", 156, 36, "helicon"),
+    548212952: ("Magma Towers · poniente", 95, 27, "magma"),
+    548212953: ("Magma Towers · oriente", 95, 24, "magma"),
+    258998104: ("Torre Avalanz", 167, 39, "avalanz"),
+    833005098: ("Distrito Armida · Malva", 105, 31, "malva"),
+}
+METRO, MAGMA = 548212944, 433352689
+FASHION, PLAZA, COSTCO, HOSPITAL, EGADE = 495292000, 129862196, 141433474, 1543042792, 1543035410
+PODIUMS = (METRO, 433352619, MAGMA)
+RETAIL = (FASHION, PLAZA, COSTCO, 433334139, 682532308, 682532309, *PODIUMS)
+# The OSM extract has no building ways for these three slabs. Register the
+# estimates separately instead of assigning the towers to unrelated ways.
+# The projected bases follow the frontage between OSM ways 134426953 and
+# 142214808, using the district plan and ground contacts in Esri World Imagery.
+# https://distritoarmida.com/  https://www.openstreetmap.org/way/548212958
+ARMIDA = [
+    ("Olma", (636.25,50.42), 110, 31, 8.42, 4.01, .56),
+    ("Acacia I", (646.51,54.47), 90, 25, 8.43, 3.74, .55),
+    ("Acacia II", (658.10,60.83), 90, 25, 8.16, 3.75, .54),
+]
+# OSM way 121086892 in the same XZ frame. The actual park is northwest
+# of EGADE. Stay north of Arroyo San Agustín and east of the dog park.
+TAMAYO = [
+    (553.63,116.6),(554.99,114.56),(555.76,113.45),(564.26,101.06),(564.35,100.68),
+    (571.08,91.11),(571.29,88.88),(571.18,86.54),(569.27,85.4),(565.3,84.79),
+    (560.56,83.31),(555.12,81.07),(552.73,80.54),(545.48,81.53),(537.22,83.79),
+    (527.15,86.3),(512.07,84.07),(503.13,82.32),(496.6,81.39),(493.35,80.7),
+    (490.71,80.51),(487.92,80.41),(484.82,80.97),(482.09,81.8),(480.72,85.91),
+    (479.18,90.52),(477.98,93.08),(474.68,100.2),(473.32,104.72),(472.27,108.3),
+    (471.9,113.55),(470.96,118.04),(477.36,119.11),(479,117.93),(479.55,117.72),
+    (480.51,117.67),(482.51,117.83),(497.01,119.66),(497.5,119.07),(498.46,118.87),
+    (503.3,119.59),(510.43,120.65),(517.29,121.61),(521.03,125.46),(532.41,127.44),
+    (535.76,127.93),(537.22,127.89),(540.42,127.69),(542.02,127.48),(543.37,127.08),
+    (544.61,126.51),(547.33,124.69),(549.97,122.01),(551.17,120.2),
+]
+
+
+def inside(q,p):
+    x,z = q
+    return sum((a[1]>z)!=(b[1]>z) and x<a[0]+(z-a[1])*(b[0]-a[0])/(b[1]-a[1])
+               for a,b in edges(p))%2 == 1
+
+
+def clearance(q,p):
+    if not inside(q,p):
+        return 0
+    result = float("inf")
     for a,b in edges(p):
-        n = right(a,b)
-        count = max(1,round(length(a,b)/pitch))
-        for i in range(count):
-            c,d = mix(a,b,i/count),mix(a,b,(i+1)/count)
-            pane(c,d,y,h,glass,count=4,lights=.38)
-            bar(c,add(c,mul(n,.22)),y,h,.14,stone)
-            for u in (.25,.5,.75):
-                t = mix(c,d,u)
-                bar(t,add(t,mul(n,.047)),y,h,.024,BRONZE)
-            if rng.random()<.64:
-                wall(add(mix(c,d,.045),mul(n,.027)),add(mix(c,d,.225),mul(n,.027)),
-                     y+.11,h*.64,WARM)
-        bar(a,b,y+.78*h,.041,.135,BRONZE)
-    solid(offset(p,.32),y+h,.145,stone,"Walk",True)
-    ledge(offset(p,.3),y+h-.044,.044,.035,"Copper",underside=True)
+        dx,dz = sub(b,a)
+        f = ((q[0]-a[0])*dx+(q[1]-a[1])*dz)/max(dx*dx+dz*dz,1e-9)
+        result = min(result,length(q,mix(a,b,min(1,max(0,f)))))
+    return result
 
 
-def rail(p,y):
-    rim(p,y,.219,.025,RAIL)
-    rim(p,y+.219,.022,.031,"Silver")
+def bounds(p):
+    x,z = zip(*p)
+    return min(x),max(x),min(z),max(z)
 
 
-def koi():
-    terrace(rect(0,0,17,14,2),.41)
-    stairs(0,7,6,.41)
-    for side in (-1,1):
-        allee((7.52*side,-4.6),(7.52*side,4.6),6,.41,2.2)
-        planter((3.4*side,6.3),(6.1*side,6.3),.41,.6)
-    shop(rect(0,-.32,12.6,9.5,1.25),.41,1.45,"Limestone",DARK)
-    shop(rect(0,-.44,11.8,8.85,1.06),2.005,1.05,"Silver",TEAL)
-    solid(rect(0,4.75,6,1.95,.35),1.42,.105,BRONZE,"Silver",True)
-    for i in (-1,1):
-        beam((2.6*i,.41,5.39),(2.33*i,1.42,5.39),.067,"Silver")
-    # A continuous folded skin. At the upper setbacks the west face peels
-    # away faster, shifting the crest east over the deep chamfered corners.
-    def plate(t):
-        a = max(0,(t-.4)/.6)
-        return prism((1.24*a*a,-.19*t),9.35-.52*t-2.24*a*a,
-                     7.55-.52*t-1.28*a*a,1.14+.14*t,0)
-    floors = 62
-    pitch = (52.7-3.2)/floors
-    for j in range(floors):
-        lo,hi = 3.2+j*pitch,3.2+(j+1)*pitch
-        p,q = plate(j/floors),plate((j+1)/floors)
-        for k,((a,b),(c,d)) in enumerate(zip(edges(p),edges(q))):
-            n = right(a,b)
-            count = [19,5,14,5][k%4]
-            u,v = (k*7%16)/16,(j%8)/8
-            face([SILVER,DARK,TEAL,DARK][k%4],[xyz(a,lo),xyz(c,hi),xyz(d,hi),xyz(b,lo)],
-                 [(u,v+.125),(u,v),(u+count/16,v),(u+count/16,v+.125)])
-            for i in range(count):
-                if rng.random()<.092:
-                    def corner(f,t):
-                        return xyz(add(mix(mix(a,b,f),mix(c,d,f),t),mul(n,.014)),lo+t*pitch)
-                    l,r = (i+.08)/count,(i+.92)/count
-                    face(rng.choice((GLOW,WARM,SOFT)) if j<59 else PENT,
-                         [corner(l,.21),corner(l,.79),corner(r,.79),corner(r,.21)],
-                         [(0,1),(0,0),(1,0),(1,1)])
-            for i in range(0,count,3 if k%2==0 else 5):
-                f = i/count
-                beam(xyz(mix(a,b,f),lo),xyz(mix(c,d,f),hi),.058 if i==0 else .022,"Silver",4)
-            # Paired diagonal ribbons meet at each eighth mechanical belt.
-            if k%2==0:
-                f = abs(1-(j%16)/8)
-                g = abs(1-((j+1)%16)/8)
-                for start,end in ((f,g),(1-f,1-g)):
-                    beam(xyz(add(mix(a,b,start),mul(n,.084)),lo),
-                         xyz(add(mix(c,d,end),mul(n,.084)),hi),.066,"Silver")
-        belt = (j+1)%8==0
-        ledge(q,hi-(.12 if belt else .032),.12 if belt else .032,
-              .135 if belt else .05,"Silver" if belt else "Pewter",underside=belt)
-    p = plate(1)
-    solid(p,52.7,.1,"Graphite","Gravel")
-    plant_room((1.24,-.19),2.75,2.7,52.8)
-    # Sloping lantern parapet and three independently lit crown lines.
-    def crest(a):
-        return 54.95+.80*(a[0]-1.24)/3.295
+def roof_space(p):
+    # Survey centers are vertex averages. For concave plans (notably EGADE)
+    # that point can be in a courtyard or completely outside the building.
+    l,r,t,b = bounds(p)
+    candidates = [(l+(r-l)*(i+.5)/13,t+(b-t)*(j+.5)/13)
+                  for i in range(13) for j in range(13)]
+    return max((clearance(c,p),c) for c in candidates)
+
+
+def hvac(p,y):
+    radius,c = roof_space(p)
+    assert radius>.38, (group,radius)
+    plant_room(c,min(2.87,1.32*radius),min(1.81,.96*radius),y)
+
+
+def strip(a,b,y,h,d,m):
+    n = mul(right(a,b),d)
+    wall(add(a,n),add(b,n),y,h,m)
+
+
+def foundation(p,g,base):
+    # Adjacent masks can overlap at a road corner. Defer the skirts until
+    # we know all the final elevations, including any neighboring excavations.
+    foundations[group] = (p,g,base)
+
+
+def lobby(p,y,h,retail=False):
     for a,b in edges(p):
-        face(DARK,[xyz(a,52.8),xyz(a,crest(a)),xyz(b,crest(b)),xyz(b,52.8)],
-             [(0,.25),(0,0),(1,0),(1,.25)])
-        count = max(1,round(length(a,b)/.25))
+        span = length(a,b)
+        pane(a,b,y,h,"ShopGlass" if retail else DARK,lights=.29 if retail else .16)
+        strip(a,b,y+h*.78,.043,.027,BRONZE)
+        if span<.81:
+            continue
+        count = max(1,round(span/(1.86 if retail else 2.39)))
         for i in range(count):
-            t = mix(a,b,i/count)
-            beam(xyz(t,52.8),xyz(t,crest(t)),.026,"Silver",4)
-        for dz in (0,.22,.44):
-            beam(xyz(a,crest(a)-dz),xyz(b,crest(b)-dz),.05,PENT)
+            c = mix(a,b,(i+.08)/count)
+            bar(c,add(c,mul(right(a,b),.143)),y,h,.093,"Limestone" if retail else "Silver")
+    ledge(p,y+h-.097,.097,.161,STONE if retail else "Silver",underside=True)
 
 
-def fashion():
-    terrace(rect(0,0,26,17,1.65),.74)
-    stairs(0,8.5,9,.74,11)
-    for side in (-1,1):
-        x = side*7.45
-        shop(rect(x,-.4,8.25,12.15,1),.74,1.28)
-        shop(rect(x,-.82,7.8,11.52,.95),2.165,1.18,"Limestone",TEAL)
-        p = rect(x,-1.2,7.6,10.55,1.4)
-        solid(p,3.49,1.07,STONE,"Gravel")
-        rim(p,4.56,.16,.1,"Limestone")
-        plant_room((x,-3.7),3.5,1.42,4.56)
-        for i in range(22):
-            x0 = x+(i-10.5)*.22
-            bar((x0,4.05),(x0+.095,4.34),3.49,1.17,.063,BRONZE)
-        allee((side*4.33,7.37),(side*10.73,7.37),5,.74,1.63)
-        planter((side*5,6.49),(side*10.8,6.49),.74,.45)
-    # Double-curved glass galleria with a flared mouth and exposed arches.
-    def roof(i,j):
-        s,t = i/16,j/24
-        return ((s-.5)*(7.55+1.7*t**4),3.61+(1.3+1.32*t**3)*sin(pi*s)+.34*cos(t*tau),
-                -6.66+13*t+.79*sin(pi*s)*t**3)
-    for j in range(25):
-        for i in range(17):
-            a = roof(i,j)
-            if i<16:
-                beam(a,roof(i+1,j),.068 if j%4==0 else .024,"Porcelain")
-            if j<24:
-                beam(a,roof(i,j+1),.035,"Silver")
-            if i<16 and j<24:
-                face(TEAL,[a,roof(i,j+1),roof(i+1,j+1),roof(i+1,j)],
-                     [(0,0),(0,.125),(.0625,.125),(.0625,0)])
-            if j in (0,24) and i<16:
-                b = roof(i+1,j)
-                if j==24:
-                    a,b = b,a
-                u,v = (a[0],a[2]),(b[0],b[2])
-                face(SILVER,[xyz(u,.74),a,b,xyz(v,.74)],[(i/16,.75),(i/16,.75-(a[1]-.74)/8),
-                           ((i+1)/16,.75-(b[1]-.74)/8),((i+1)/16,.75)])
-                beam(xyz(u,.74),a,.034,"Silver")
-    solid(oval(0,7.03,7,1.62),1.96,.127,BRONZE,"Limestone",True)
-    for x in (-2.5,2.5):
-        solid(circle((x,7.32),.085,12),.74,1.22,"Silver")
+def balconies(a,b,y,pitch,rows,d,material):
+    n = right(a,b)
+    e,f = (add(q,mul(n,d)) for q in (a,b))
+    for j in range(rows):
+        h = y+pitch*j
+        horizontal(a,b,f,e,h+.037,"Walk")
+        wall(e,f,h-.045,.082,material)
+        wall(e,f,h+.037,.19,RAIL)
+        wall(e,f,h+.227,.022,material)
+        for u,v in ((a,e),(f,b)):
+            wall(u,v,h-.045,.082,material)
+            wall(u,v,h+.037,.19,RAIL)
 
 
-def park():
-    terrace(oval(0,0,24.5,16.6,72),.59)
-    mirror(oval(1.82,1.3,14,8,72),.59)
-    # Curved amphitheater steps wrap the water to the south.
-    for i in range(4):
-        r = 4.47+i*.38
-        path = [(1.82+1.63*r*cos(j*pi/60),1.3+r*sin(j*pi/60)) for j in range(13,49)]
+def canopy(a,b,y,w,d,curved=False):
+    # The outward normal of every building edge points towards the street.
+    u,n = unit(sub(b,a)),right(a,b)
+    c = mix(a,b,.5)
+    p = add(c,mul(n,d*.43))
+    if curved:
+        shape = [add(p,add(mul(u,w*.56*cos(i*tau/36)),mul(n,d*.69*sin(i*tau/36))))
+                 for i in range(36)]
+    else:
+        shape = [add(p,add(mul(u,s*w*.5),mul(n,t*d*.56))) for s,t in [(-1,-1),(1,-1),(1,1),(-1,1)]]
+    solid(shape,y+.86,.12,"Limestone","Silver",True)
+    ledge(ccw(shape),y+.88,.036,.024,SOFT)
+    for s in (-1,1):
+        foot = add(c,add(mul(n,d*.74),mul(u,s*w*.34)))
+        beam(xyz(foot,min(grade(foot),y)-.33),xyz(add(foot,mul(u,-s*.21)),y+.86),.072,"Silver")
+
+
+def context(o,p,g,height,levels):
+    key = o["osmId"]
+    mall = key in RETAIL or o["type"] in ("commercial","retail")
+    academic = o["type"]=="college"
+    residential = o["type"] in ("apartments","hotel","house")
+    glass = TEAL if academic else (DARK,TEAL,SILVER,ICE,BLUE)[key%5]
+    stone = "Porcelain" if academic else ("Limestone",STONE,"Silver")[key%3]
+    if key in (METRO,433352619):
+        glass,stone = "FacadeGlass_Obsidian",SNOW
+    if key==138339590:
+        glass,stone = "FacadeGlass_Obsidian",STONE
+    y = max(g+.14, -1.72) if key in (METRO,433352619,433334085,433352617,433334083) else g+.14
+    top = g+height
+    foundation(p,g,y)
+    lobby_h = min(1.16 if mall else 1.01,(top-y-.21)*.54)
+    if key==COSTCO:
+        for a,b in edges(p):
+            wall(a,b,y,lobby_h,"Limestone")
+            strip(a,b,y+.21,.132,.044,"Retail_Red")
+    else:
+        lobby(p,y,lobby_h,mall)
+    base = y+lobby_h
+    rows = max(1,levels-1)
+    roof = top-(.16 if mall or academic else .21)
+    pitch = (roof-base)/rows
+    for k,(a,b) in enumerate(edges(p)):
+        span = length(a,b)
+        if mall and key!=FASHION and key not in PODIUMS and span>3:
+            # Opaque service/sales volumes with clerestories, no glass warehouses.
+            wall(a,b,base,roof-base,STONE if key!=COSTCO else "Limestone")
+            strip(a,b,roof-.36,.21,.022,DARK)
+            for j in range(round(span/1.49)):
+                q = mix(a,b,(j+.5)/round(span/1.49))
+                bar(q,add(q,mul(right(a,b),.072)),base,roof-base,.065,stone)
+        else:
+            pane(a,b,base,roof-base,glass,rows=rows,lights=.16 if residential else .093)
+            if span>2.6:
+                count = max(1,round(span/(.83 if academic else 1.89)))
+                for j in range(count):
+                    c = mix(a,b,j/count)
+                    bar(c,add(c,mul(right(a,b),.116)),base,roof-base,.055 if j else .147,stone)
+                if residential and span>4.3:
+                    balconies(mix(a,b,.09),mix(a,b,.51),base,pitch,rows,.283,"Limestone")
+                if key==FASHION:
+                    for j in range(round(span/.34)):
+                        c = mix(a,b,(j+.5)/round(span/.34))
+                        bar(c,add(c,mul(right(a,b),.134)),base,roof-base,.041,BRONZE)
+        if not (academic or mall):
+            for j in range(1,rows):
+                strip(a,b,base+j*pitch-.049,.049,.019,"Graphite")
+    if mall or academic:
+        for j in range(1,rows+1):
+            h = min(.14,pitch*.28)
+            ledge(p,base+j*pitch-h,h,.115 if academic else .165,stone,underside=True)
+    elif rows>=6:
+        for j in range(4,rows,4):
+            ledge(p,base+j*pitch-.078,.078,.098,stone,underside=True)
+    cap(p,roof,"Walk" if key in PODIUMS else "Gravel")
+    # Inward and outward returns on each parapet, with a narrow metal coping.
+    rim(p,roof,min(top-roof,.21),.115,stone)
+    if key not in (*PODIUMS,PLAZA,FASHION,COSTCO,433334088):
+        hvac(p,roof)
+    if key in (PLAZA,FASHION,COSTCO,*PODIUMS):
+        special_roof(key,p,roof,y)
+    elif key==433334088:
+        # The orange hotel slab and green pad are on the shared podium, behind
+        # the faceted Fashion Drive facade in the aerial.
+        slab = prism((381.75,-27.92),3.53,8.82,.13,.273)
+        masonry(slab,roof,10.54,14,OCHRE,.588,"slit")
+        solid(prism((382.19,-29.11),3.01,3.13,.087,.273),roof+10.54,.134,"Pewter","Helideck")
+        rim(circle((382.19,-29.11),.976,22),roof+10.69,.041,.074,SNOW)
+    elif key==138339590:
+        for a,b in edges(p):
+            if length(a,b)>4.6:
+                bar(a,add(a,mul(right(a,b),.67)),y,top-y+.42,.744,STONE)
+                strip(a,b,roof-.24,.235,.149,"Graphite")
+    elif key==433334139:
+        # Sports club training pool, aligned to the wing beside the mall.
+        mirror(prism((360.6,-45.28),5.21,4.89,.17,.273),g+.065)
+        for i in range(5):
+            z = -46.68+i*.707
+            bar((358.66,z-.59),(362.48,z+.44),g+.188,.024,.046,SNOW)
+    elif max(length(a,b) for a,b in edges(p))>9:
+        a,b = max(edges(p),key=lambda e:length(*e))
+        canopy(a,b,y,3.1,1.17)
+
+
+def skylight(a,b,width,y,rise,flared=False):
+    """Ribbed barrel vault following a wing's long axis."""
+    v = right(a,b)
+    sections = max(6,round(length(a,b)/.79))
+    ribs = 14 if flared else 8
+    def sample(i,j):
+        s,t = i/ribs,j/sections
+        curve = sin(s*pi)
+        flare = t**3 if flared else 0
+        x = width*(s-.5)*(1+.24*flare)
+        c = mix(a,b,t)
+        return xyz(add(c,mul(v,x)),y+.11+rise*curve*(1+.48*flare))
+    for j in range(sections+1):
+        for i in range(ribs+1):
+            q = sample(i,j)
+            if i<ribs:
+                beam(q,sample(i+1,j),.063 if j%4==0 else .026,"Porcelain",4)
+            if j<sections:
+                beam(q,sample(i,j+1),.034 if flared else .022,"Silver",4)
+            if i<ribs and j<sections:
+                face(TEAL if i%3 else BLUE,[q,sample(i,j+1),sample(i+1,j+1),sample(i+1,j)],
+                     [(0,.125),(0,0),(.0625,0),(.0625,.125)])
+            if i<ribs and j in (0,sections):
+                l,r = q,sample(i+1,j)
+                if j==sections:
+                    l,r = r,l
+                face(ICE,[(l[0],y,l[2]),l,r,(r[0],y,r[2])],[(0,.125),(0,0),(.0625,0),(.0625,.125)])
+    for i in (0,ribs):
+        u,vv = sample(i,0),sample(i,sections)
+        bar((u[0],u[2]),(vv[0],vv[2]),y,.11,.11,BRONZE)
+
+
+def plaza(p,y):
+    bottom = min(min(grade(q) for q in p)-.65,y-3)
+    solid(p,bottom,y-bottom-.12,STONE)
+    solid(p,y-.12,.12,"Limestone","Walk")
+
+
+def metropolitan_deck():
+    # Continuous public ground under the hotel, gallery, satellite retail
+    # wing and the porte-cochère. Cross the driveway on a glazed skybridge.
+    deck = [(401,-32.3),(414.6,-35.1),(429,-31.2),(426.5,-22.7),(445,-17.9),
+            (447,-18.1),(455.1,-15.5),(446.8,1.1),(395,-7.17)]
+    plaza(deck,-1.77)
+    for a,b in [((402,-30.5),(397,-10.4)),((429,-21.53),(442.45,-18.1)),
+                ((424.6,-4.04),(443.98,-1.04))]:
+        allee(a,b,max(3,int(length(a,b)/2.28)),-1.77,1.65)
+    mirror(oval(409.77,-29.96,5.52,3.24,32),-1.77)
+    for x in (431.24,439.84):
+        block((x,-4.77),.33,.36,-1.77,2.13,"Silver")
+    a,b = (421.05,-7.36),(445.74,-3.69)
+    bar(a,b,.36,.12,1.83,BRONZE,True)
+    for s in (-1,1):
+        u = mul(right(a,b),s*.79)
+        c,d = add(a,u),add(b,u)
+        if s<0:
+            c,d = d,c
+        pane(c,d,.48,.65,TEAL,lights=.22)
+    bar(a,b,1.13,.109,1.83,"Porcelain")
+
+
+def special_roof(key,p,y,g):
+    if key==FASHION:
+        # https://www.grupocaminoreal.com/camino-real-fashion-drive-monterrey/galeria
+        # https://grupogim.com.mx/portafolio/fashiondrive
+        # The oblique glazed galleria and its alternating folded roof panels
+        # are immediately south of the dark hotel volume and rooftop pool.
+        skylight((374.97,-41.96),(383.29,-50.27),3.91,y,.99,True)
+        hotel = prism((377.95,-54.1),6.57,3.46,.11,.255)
+        for a,b in edges(hotel):
+            pane(a,b,y,11.43,"FacadeGlass_Obsidian",rows=15,lights=.132)
+            for j in range(1,15):
+                strip(a,b,y+j*.762,.058,.032,"Pewter")
+            fascia(a,b,lambda q:y+10.89+.11*(q[0]-378),.085,.067,"Silver")
+        cap(hotel,y+11.43,"Graphite")
+        rim(hotel,y+11.43,.23,.094,PETROL)
+        mirror(prism((376.67,-50.97),2.02,1.13,.147,.255),y)
+        for a,b in edges(p):
+            if length(a,b)<3.41:
+                continue
+            n = mul(right(a,b),.295)
+            for f in (0,.81):
+                u,v = add(mix(a,b,f),n),add(mix(a,b,f+.19),n)
+                w = add(mix(u,v,.48),mul(n,1.38))
+                face("Silver",[xyz(u,g),xyz(u,y+.36),xyz(w,y-.77),xyz(v,g)])
+                face("Limestone",[xyz(u,y+.36),xyz(v,y+.36),xyz(w,y-.77)])
+                face(STONE,[xyz(w,y-.77),xyz(v,y+.36),xyz(v,g)])
+            bar(add(a,n),add(b,n),y-.16,.37,.31,"Silver")
+            strip(a,b,g+.94,.178,.41,"Graphite")
+        for c in [(373.82,-42.72),(375.42,-48.26),(387.82,-40.91)]:
+            plant_room(c,2.41,1.54,y)
+        a,b = max(((a,b) for a,b in edges(p) if right(a,b)[0]>.8),key=lambda e:length(*e))
+        plaza([(389.7,-43.74),(394.68,-42.67),(397.74,-34.6),(391,-32.56)],g-.045)
+        canopy(a,b,g,5.5,3.21,True)
+        allee((395.02,-40.6),(396.19,-35.14),4,g-.045,1.39)
+        # Light ribbon over the entry, limestone loggia, and a planted terrace.
+        for a,b in edges(p):
+            if length(a,b)>3.7:
+                strip(a,b,y-.31,.09,.176,WARM)
+                planter(mix(a,b,.13),mix(a,b,.87),y+.16,.29)
+    elif key==PLAZA:
+        # The long northwest arm is very narrow. Daylight each wing separately.
+        for a,b,w in [((329,-83),(313,-30),3.68),((311,-23),(307,-12),3.32),
+                      ((322,-5.1),(369,7.08),3.79),((372,-32),(366.4,-9.9),3.21)]:
+            skylight(a,b,w,y,.68)
+        for c in [(327,-73),(324,-62),(319,-48),(315,-37),(317,-22),(300,-18),
+                  (337,9),(344,10.2),(368,13.22),(377.95,-10.1),(381.13,-13.64)]:
+            if clearance(c,p)>1.7:
+                plant_room(c,2.94,1.68,y)
+        for a,b in edges(p):
+            if length(a,b)>16:
+                canopy(a,b,g,min(8,length(a,b)*.34),2.01)
+                c,d = [add(mix(a,b,f),mul(right(a,b),.27)) for f in (.336,.664)]
+                bar(c,d,g+.997,1.169,.36,"Graphite")
+                strip(c,d,g+1.53,.092,.202,SOFT)
+                if length(a,b)>25:
+                    for j in range(1,10):
+                        c = add(mix(a,b,j/10),mul(right(a,b),-1.69))
+                        if clearance(c,p)>1.06:
+                            block(c,1.39,.84,y,.11,"Silver",ICE)
+    elif key==COSTCO:
+        # Three parallel rows of roof units and the narrow shelter on the
+        # parking side, following the loading-bay cutouts in Esri imagery.
+        along,across = (.82,.573),(-.573,.82)
+        for i in (-1,0,1):
+            for j in range(-2,3):
+                c = add((730.41,211.92),add(mul(along,5.85*i),mul(across,3.39*j)))
+                if clearance(c,p)>1.02:
+                    plant_room(c,1.19,.832,y)
+        a,b = (720.47,203.08),(724.15,198.05)
+        for j in range(5):
+            q = mix(a,b,j/4)
+            h = min(grade(q),g)-.77
+            block(q,.119,.119,h,g+1.09-h,"Silver")
+        bar(a,b,g+1.09,.139,1.95,"Retail_Red",True,"Limestone")
+        for a,b in edges(p):
+            strip(a,b,y-.465,.159,.113,"Retail_Red")
+            strip(a,b,y-.604,.094,.113,"Retail_Blue")
+        canopy((728.04,196.36),(730.95,195.87),g,3.29,1.41)
+    elif key==METRO:
+        metropolitan_deck()
+        retail_court(g)
+        for a,b in [((403.84,-27.21),(402.65,-21.82)),((415.34,-23.49),(419.04,-19.34)),
+                    ((412.36,-10),(413.76,-15.71))]:
+            allee(a,b,4,y,1.22)
+        mirror(prism((416.43,-17.49),5.84,2.17,.38,.26),y)
+        for j in range(11):
+            x = 414.45+j*.34
+            bar((x,-28.24),(x-.5,-25.48),y+.78,.067,.118,"Cedar")
+        for x in (414.45,417.85):
+            for c in [(x,-28.24),(x-.5,-25.48)]:
+                block(c,.109,.109,y,.78,BRONZE)
+    elif key==MAGMA:
+        mirror(prism((587.22,20.17),4.96,2.17,.21,.52),y)
+        allee((580.13,18.06),(594.44,26.52),9,y,1.18)
+    else:
+        hvac(p,y)
+        canopy(*max(edges(p),key=lambda e:length(*e)),g,4.17,1.6)
+
+
+
+# Photographic references (geometry authored here, no photos in the asset):
+# https://safihotel.com/galeria-safi-monterrey-metropolitan/
+# https://metropolitancenter.mx/galeria-oficinas/
+# https://metropolitancenter.mx/wp-content/uploads/blog-cc-con-safi.jpg
+PETROL, NAVY, AQUA = "FacadeGlass_Petrol", "FacadeGlass_Ink", "FacadeGlass_Aqua"
+OCHRE, CLAY, CREAM, SNOW = "Zambrano_Ocre", "EGADE_Terracotta", "Cantera", "Porcelain"
+palette.update({
+    PETROL:("17506b",.46,.153), NAVY:("142639",.44,.14),
+    AQUA:("397589",.48,.125,"wall"), "FacadeGlass_VAO":("6297c4",.49,.11,"wall"),
+    "FacadeGlass_Obsidian":("233448",.47,.16,"wall"),
+    OCHRE:("ca8050",.025,.75,"tile"), CLAY:("af4f35",.015,.72,"tile"),
+    CREAM:("efd8b7",.03,.65), "Magma_Stone":("423f41",.07,.65,"tile"),
+    "Helideck":("538477",.02,.72), "Carmine":("9b203d",.06,.49),
+    "Terrace_Roof":("ac5b49",.04,.62), "EGADE_Indigo":("554b88",.03,.72),
+    "Retail_Red":("ac2729",.13,.43), "Retail_Blue":("154b8b",.22,.37),
+})
+
+
+def fascia(a,b,l,h,d,mat):
+    """Splayed edge from l(a) to l(b), with its own projecting top surface."""
+    n = mul(right(a,b),d)
+    v,w = add(a,n),add(b,n)
+    face(mat,[xyz(v,l(a)),xyz(v,l(a)+h),xyz(w,l(b)+h),xyz(w,l(b))])
+    face(mat,[xyz(v,l(a)+h),xyz(a,l(a)+h),xyz(b,l(b)+h),xyz(w,l(b)+h)])
+
+
+def safi(c,g,base,top):
+    # The glass drum and mast share the north shoulder. Two opposing oblique
+    # silver ribbons wrap the facade, with the hotel wordmark below the first.
+    def at(t):
+        x,z = 2.97*cos(t),4.165*sin(t)
+        return add(c,(.963*x-.269*z,.269*x+.963*z))
+    def crest(q):
+        return top-6.46-.385*(q[1]-c[1])
+    def lower(q):
+        return g+17.81-.306*(q[1]-c[1])
+    def upper(q):
+        return g+31.87+.362*(q[1]-c[1])
+    p = [at(i*tau/40) for i in range(40)]
+    for i,(a,b) in enumerate(edges(p)):
+        lo,hi = crest(a),crest(b)
+        face(PETROL,[xyz(a,base),xyz(a,lo),xyz(b,hi),xyz(b,base)])
+        # Flush metal mullions. Avoid a horizontal band on every floor.
+        beam(xyz(a,base),xyz(a,lo),.019,"Pewter",4)
+        for j in range(46):
+            y = base+(top-base-5)*j/46
+            if y+.46<min(lo,hi) and rng.random()<.157:
+                strip(mix(a,b,.06),mix(a,b,.57),y,.385,.034,rng.choice((GLOW,SOFT,WARM)))
+        for f in (lower,upper,crest):
+            fascia(a,b,f,.254,.113,"Silver")
+            fascia(a,b,lambda q:f(q)+.104,.061,.124,PENT)
+        face("Pewter",[xyz(c,crest(c)),xyz(b,hi),xyz(a,lo)])
+    mast = at(4.42)
+    solid(circle(mast,.554,24),base,top-base-2.47,"Silver","Pewter")
+    solid(circle(mast,.568,24),top-2.47,.144,PENT)
+    solid(circle(mast,.086,10),top-2.326,2.326,"Silver",PENT)
+    # Stroke lettering on the curved glass. Each glyph is tangent to the drum.
+    strokes = [[(1,1),(0,1),(0,.5),(1,.5),(1,0),(0,0)],
+               [(0,0),(.5,1),(1,0),(.8,.41),(.2,.41)],
+               [(0,0),(0,1),(1,1),(0,1),(0,.5),(.8,.5)],
+               [(.5,1),(.5,0)]]
+    for i,path in enumerate(strokes):
+        def letter(pt):
+            x,z = pt
+            q = at(3.315-(i+x*.78)*.172)
+            return xyz(mix(c,q,1.023),g+15.76+z*.843)
         for a,b in zip(path,path[1:]):
-            bar(a,b,.59,.12*(i+1),.39,"Limestone",roof="Walk")
-    for i in range(23):
-        t = pi*(.89+i/30)
-        c = (10.6*cos(t),6.74*sin(t))
-        oak(c,.59,rng.uniform(1.72,2.72))
-    # Shade the northern promenade without obstructing the pavilion sightline.
-    for i in range(3):
-        x = 3.1+i*2.18
-        bed = oval(x,-4.9+.55*i,1.74,1.36,22)
-        solid(bed,.59,.14,"Limestone","Hedge")
-        oak((x,-4.9+.55*i),.73,1.82+.31*i)
-        block((x,-4.07+.55*i),1.26,.26,.59,.155,"Putty","Cedar")
-    for i in range(8):
-        t = pi*(i*.048-.12)
-        oak((10.49*cos(t),6.53*sin(t)),.59,rng.uniform(1.46,2.14))
-    solid(rect(-4.2,-1.9,10.2,5.18,.65),.59,.29,STONE,"Walk")
-    p = rect(-5.46,-2.35,4.66,2.89,.4)
-    for a,b in edges(p):
-        pane(a,b,.88,1.49,TEAL,lights=.3)
-    for x in (-8.07,-2.6,-.5):
-        for z in (-3.94,.05):
-            beam((x,.88,z),(x+.29,2.37,z),.065,BRONZE)
-    eaves = rect(-4.37,-1.91,10.47,5.7,.85)
-    solid(eaves,2.37,.12,"Cedar",base=True)
-    solid(offset(eaves,.07),2.49,.105,"Porcelain","Walk")
-    for i in range(15):
-        x = -7.72+i*.47
-        bar((x,-4.15),(x,.33),2.595,.126,.085,"Cedar")
-    for i in range(4):
-        block((-6.35,.81+.27*i),4.5,.28,.59,.26-.06*i,"Walk")
-    for i in range(8):
-        t = (i+.5)*pi/8
-        p = (10.94*cos(t),7.68*sin(t))
-        solid(circle(p,.07,8),.59,.37,"Graphite",WARM)
+            beam(letter(a),letter(b),.054,PENT,5)
 
 
-def club():
-    terrace(rect(0,0,25,16,1.9),.87)
-    stairs(0,8,5.6,.87,12)
-    mirror(rect(0,4.69,9.86,3.45,.68),.87)
-    for s in (-1,1):
-        allee((s*11.38,-5.28),(s*11.38,5.37),6,.87,3.54)
-        allee((s*6.42,6.29),(s*9.82,6.29),2,.87,2.55)
-        for z in (3.51,4.72,5.93):
-            planter((5.52*s,z),(8.9*s,z),.87,.47)
-        for x in (5.75,8.79):
-            solid(circle((x*s,2.61),.42,12),.87,.31,STONE,"Hedge")
-            crown((x*s,2.61),1.44,.4,.46)
-    for x,z,w,d,h in [(0,-1.86,7.15,6.12,3.21),(-6.92,-1.37,5.06,5.18,1.97),
-                      (6.92,-1.37,5.06,5.18,1.97)]:
-        base = .87
-        p = rect(x,z,w,d)
-        if x==0:
-            shop(p,base,1.43)
-            base += 1.575
-            h -= 1.575
-        shop(p,base,h,"Limestone",pitch=1.25)
-        e = offset(p,.674)
-        top = base+h+.145
-        for a,b in edges(offset(p,.538)):
-            count = round(length(a,b)/1.24)
-            for i in range(count):
-                col = mix(a,b,i/count)
-                solid(circle(col,.094,12),.87,top-.87,"Limestone")
-                for y in (.87,top-.145):
-                    block(col,.285,.285,y,.145,STONE)
-        solid(e,top,.157,"Limestone","Cedar",True)
-        rim(e,top+.02,.051,.065,"Copper")
-        ridge = [(x+i*w*.247,top+1.25+(x==0)*.32,z) for i in (-1,1)]
-        beam(*ridge,.075,"Clay")
-        for k,(a,b) in enumerate(edges(e)):
-            idx = [[0,1],[1],[1,0],[0]][k]
-            face("Clay",[xyz(b,top+.157),xyz(a,top+.157)]+[ridge[i] for i in idx])
-            beam(xyz(a,top+.157),ridge[idx[0]],.061,"Clay")
-    for s in (-1,1):
-        block((s*2.42,-2.71),.54,.69,4.56,1.17,STONE)
-        block((s*2.42,-2.71),.65,.8,5.73,.139,"Copper")
-
-
-def marriott():
-    terrace(rect(0,0,15,11.7,1.26),.47)
-    stairs(0,5.85,6,.47)
-    shop(rect(0,-.47,12.3,7.43,.88),.47,1.26,STONE,DARK)
-    shop(rect(0,-.66,11.69,6.87,.86),1.875,.93,"Limestone",TEAL)
-    for s in (-1,1):
-        allee((s*4.13,4.48),(s*6.48,4.48),3,.47,1.53)
-        planter((s*6.91,-4),(s*6.91,3),.47,.48)
-        for z in (3.48,5.14):
-            block((s*2.9,z),.18,.18,.47,1.09,BRONZE)
-    solid(rect(0,4.12,7.6,3.2,.57),1.56,.103,"Cedar",BRONZE,True)
-    rim(rect(0,4.12,7.6,3.2,.57),1.62,.028,.038,PENT)
-    # Two public levels, then sixteen guest floors. The end suites have
-    # cantilevered loggias recessed between full-height bronze privacy fins.
-    base,pitch = 2.95,.764
-    p = rect(0,-.67,10.2,4.92,.54)
+def metropolitan(c,p,g,base,top,key,floors):
+    # Broad bowed glass faces framed in white. The two roof slopes reverse.
+    sign = 1 if key==548212946 else -1
+    def crest(q):
+        return top-1.28+sign*.29*(q[1]-c[1])
+    roof = []
     for k,(a,b) in enumerate(edges(p)):
         n = right(a,b)
-        count = 12 if k%4==0 else 5 if k%2==0 else 1
-        pane(a,b,base,16*pitch,DARK if k%2 else SILVER,count=count*2,rows=16,lights=.19)
-        for i in range(count):
-            c,d = mix(a,b,i/count),mix(a,b,(i+1)/count)
-            balcony = count==12 and (i<3 or i>=9)
-            projection = .52 if balcony or count==12 and i==3 else .169
-            bar(c,add(c,mul(n,projection)),base,16*pitch,.075,BRONZE)
-            if balcony:
-                e,f = add(c,mul(n,.47)),add(d,mul(n,.47))
-                for j in range(16):
-                    y = base+j*pitch
-                    bar(e,f,y,.243,.026,RAIL)
-                    bar(e,f,y+.243,.024,.033,BRONZE)
-            if count==5 and i==2:
-                bar(c,d,base,16*pitch,.55,STONE)
-    for j in range(1,17):
-        y = base+j*pitch
-        ledge(p,y-.073,.073,.195,"Limestone" if j%4==0 else BRONZE,underside=True)
-        for x in (-3.42,3.42):
-            for s in (-1,1):
-                solid(rect(x,-.67+s*2.78,2.31,.463),y-.083,.075,"Limestone",base=True)
-    cap(p,y,"Walk")
-    rail(offset(p,-.092),y)
-    plant_room((-2.6,-1.32),2.83,1.43,y)
-    mirror(rect(2.49,-.67,3.26,2.79,.33),y)
-    for x in (-4.15,-.21):
-        for z in (.04,1.29):
-            block((x,z),.09,.09,y,.61,BRONZE)
-    for z in (.04,1.29):
-        bar((-4.33,z),(-.07,z),y+.56,.05,.084,BRONZE)
-    for i in range(19):
-        x = -4.29+.23*i
-        bar((x,-.21),(x,1.4),y+.61,.059,.105,"Cedar")
-    planter((-4.15,1.44),(-.25,1.44),y,.4)
+        def edge(t):
+            return add(mix(a,b,t),mul(n,.369*sin(t*pi) if abs(n[0])>.65 else -.187*sin(t*pi)))
+        for j in range(12):
+            l,r = edge(j/12),edge((j+1)/12)
+            roof.append(l)
+            face(PETROL,[xyz(l,base),xyz(l,crest(l)),xyz(r,crest(r)),xyz(r,base)])
+            if j in (1,2,3,8,9,10):
+                rows = floors-8
+                pitch = (top-1.98-base)/rows
+                pane(add(l,mul(n,.026)),add(r,mul(n,.026)),base,rows*pitch,NAVY,
+                     count=1,rows=rows,lights=.125)
+                if j in (1,8):
+                    balconies(l,edge((j+3)/12),base,pitch,rows,.128,"Pewter")
+            if j in (0,4,7):
+                beam(xyz(l,base),xyz(l,crest(l)),.064,"Pewter",4)
+            fascia(l,r,lambda q:crest(q)-.285,.285,.107,SNOW)
+            # A small number of bright horizontal frames at the service floors.
+            for f in range(5,floors-10,6):
+                y = base+(top-1.28-base)*f/(floors-7)
+                strip(l,r,y,.219,.179,SNOW)
+            cut = top-(5.19 if sign==1 else 7.16)
+            fascia(l,r,lambda q:cut-sign*.227*(q[1]-c[1]),.229,.186,SNOW)
+        bar(a,add(a,mul(n,.24)),base,crest(a)-base,.32,SNOW)
+    for a,b in edges(roof):
+        face("Graphite",[xyz(c,crest(c)-.08),xyz(b,crest(b)-.08),xyz(a,crest(a)-.08)])
+    # Keep the bright corner tip precisely at the survey height.
+    q = max(roof,key=crest)
+    block(q,.28,.28,crest(q)-.29,top-crest(q)+.29,SNOW)
 
 
-def punto():
-    terrace(rect(0,0,28,21,2.2),.58)
-    stairs(0,10.5,9,.58,9)
-    for x,z,w,d,levels in [(-8.62,.62,7.99,14.86,3),(8.88,1.68,7.46,14.29,2),
-                           (.47,-7.07,8.96,5.33,3),(8.77,-7.7,6.67,3.46,2)]:
-        for j in range(levels):
-            p = rect(x,z-.32*j,w-.81*j,d-.96*j,min(.87,d*.15))
-            y = .58+j*1.295
-            shop(p,y,1.15,STONE if j==0 else "Limestone",TEAL if j else "ShopGlass")
-            top = y+1.295
-            if j+1<levels:
-                rail(offset(p,.24),top)
-                for a,b in edges(p):
-                    if length(a,b)>4:
-                        planter(mix(a,b,.18),mix(a,b,.82),top,.27)
-        rim(p,top,.21,.11,STONE)
-        plant_room((x,z-1.11),2.54,1.31,top)
-        for i in range(12):
-            a = (x+(i-5.5)*.284,z-.32*j+d/2-.48*j)
-            bar(a,add(a,(.11,.43)),y,1.44,.095,BRONZE)
-    for side in (-1,1):
-        allee((side*3.18,-2.46),(side*3.18,7.42),6,.58,2.08)
-        allee((side*5.67,9.59),(side*10.85,9.59),4,.58,1.44)
-        for i in range(5):
-            z = -1.36+i*1.94
-            block((2.6*side,z),.319,1,.58,.14,STONE,"Cedar")
-    mirror(oval(0,3,3.67,6.86),.58)
-    # Light pedestrian bridge, suspended soffit and cable-thin balustrades.
-    solid(rect(0,-1.35,10.32,1.32),1.74,.135,BRONZE,"Walk",True)
-    rail(rect(0,-1.35,10.32,1.32),1.875)
+def retail_court(y):
+    # Scalloped retail terraces face the roundabout. Keep the curved mouth
+    # of the actual OSM podium clear at street level.
+    c = (409.92,-31.07)
+    for i in range(3):
+        r = 4.18-.41*i
+        h = y+1.05*i
+        arc = [polar(c,r,.016*pi+t*pi*.895/28) for t in range(29)]
+        for j,(a,b) in enumerate(zip(arc,arc[1:])):
+            pane(b,a,h,.85,NAVY,lights=.37)
+            bar(a,b,h+.85,.174,.76 if i!=1 else 1.22,BRONZE,True,roof="Walk")
+            strip(b,a,h+.88,.054,.399 if i!=1 else .62,WARM)
+            if j%4==0:
+                solid(circle(a,.057,8),h,.86,"Silver")
+    solid(circle((410.02,-27.59),1.18,20),y+2.09,1.46,PETROL,"Graphite")
+    for i in range(8):
+        a = .37+i*.348
+        oak(polar(c,4.72,a),y+3.86,1.33)
 
 
-def hospital():
-    terrace(rect(0,0,22,15,1.26),.38)
-    stairs(0,7.5,7,.38,6)
-    shop(rect(0,-.45,19.18,9.17,1.07),.38,1.34,"Porcelain",SILVER)
-    for side in (-1,1):
-        allee((side*5.43,5.78),(side*9.34,5.78),4,.38,1.84)
-        planter((side*5,6.88),(side*9.43,6.88),.38,.4)
-    for x,z,w,d,floors in [(-2.75,-1,12.72,7.46,8),(6.8,-.8,5.22,7.53,5)]:
-        p = rect(x,z,w,d,.97)
-        for j in range(floors):
-            y = 1.865+j*.787
-            for a,b in edges(p):
-                pane(a,b,y,.52,SILVER,lights=.074)
-                count = max(1,round(length(a,b)/.87))
-                for i in range(count):
-                    c = mix(a,b,i/count)
-                    bar(c,add(c,mul(right(a,b),.11)),y,.52,.039,"Silver")
-            solid(offset(p,.158),y+.52,.267,"Limestone","Gravel",True)
-            ledge(p,y+.468,.052,.173,"Porcelain",underside=True)
-        top = y+.787
-        rim(p,top,.18,.1,"Porcelain")
-        plant_room((x+1,z-1.3),2.85,1.84,top)
-        if x<0:
-            center = (x-2.87,z)
-            solid(circle(center,2.28,48),top,.195,"Silver","Graphite")
-            helipad(center,top+.195)
-            for i in range(12):
-                solid(circle(polar(center,2.16,tau*i/12),.05,8),top+.195,.081,WARM)
-    # Vertical stair lantern and an elliptical cantilever over the ambulance drive.
-    p = rect(3.07,2.02,1.74,2.49,.25)
+# Legorreta's project galleries document both campuses. Only the plinth fills
+# the complete OSM outline at Zambrano. The hospital and clinic leave courts.
+# https://www.legorreta.mx/proyecto-centro-medico-zambrano-hellion
+# https://www.skyscrapercenter.com/building/hospital-zambrano-hellion/23750
+# https://www.legorreta.mx/proyecto-egade-escuela-de-graduados-en-administracion-y-direccion-de-empresas-itesm
+def masonry(p,y,h,rows,stone,spacing=.94,style="square"):
+    # Deep inset reveals, a dark reveal on the lintel, and a bright sill.
+    p = ccw(p)
+    pitch = h/rows
     for a,b in edges(p):
-        pane(a,b,1.865,6.67,TEAL,rows=8,lights=.22)
-    solid(offset(p,.135),8.535,.136,"Porcelain")
-    for x in (-3.31,3.31):
-        beam((x,.38,5.19),(x*.8,1.51,5.19),.094,"Silver")
-    e = oval(0,4.84,9.57,4.16)
-    solid(e,1.51,.127,"Porcelain","Silver",True)
-    rim(e,1.54,.038,.032,SOFT)
+        wall(a,b,y,h,stone)
+        n = right(a,b)
+        if length(a,b)<spacing*.63:
+            continue
+        cols = max(1,round(length(a,b)/spacing))
+        for j in range(rows):
+            for k in range(cols):
+                if style=="magma":
+                    if rng.random()<.22:
+                        continue
+                    w = rng.choice((.27,.44,.74))
+                    wh = pitch*rng.choice((.38,.67,.77))
+                else:
+                    w = {"square":.51,"slit":.313,"screen":.76,"clinic":.46}[style]
+                    wh = pitch*{"square":.52,"slit":.53,"screen":.79,"clinic":.59}[style]
+                start = y+pitch*j+(pitch-wh)*.53
+                l,r = [mix(a,b,(k+.5+s*w*.5)/cols) for s in (-1,1)]
+                u,v = add(l,mul(n,.034)),add(r,mul(n,.034))
+                depth = .136 if style!="magma" else rng.choice((.085,.186,.385))
+                m = rng.choice((WARM,SOFT,GLOW)) if rng.random()<.116 else NAVY
+                if style=="screen":
+                    wall(u,v,start,wh,OCHRE)
+                    strip(mix(l,r,.23),mix(l,r,.77),start+.09,wh*.61,.052,m)
+                else:
+                    wall(u,v,start,wh,m)
+                if style in ("square","magma","screen"):
+                    e,f = add(l,mul(n,depth)),add(r,mul(n,depth))
+                    wall(e,u,start,wh,stone)
+                    wall(v,f,start,wh,stone)
+                    horizontal(u,v,f,e,start,"Limestone" if style!="magma" else "Graphite")
+                    face("Shadow",[xyz(pt,start+wh) for pt in (u,v,f,e)])
+    cap(p,y+h,"Gravel")
 
 
-# A local site is authored around its survey origin. Rotate the entire site,
-# including normals, before Draco encoding so each node has an identity matrix.
-sites = {
-    "torre-koi": ("Torre KOI",koi,-22),
-    "fashion-drive": ("Fashion Drive",fashion,9),
-    "parque-rufino-tamayo": ("Parque Rufino Tamayo",park,-13),
-    "club-campestre": ("Club Campestre de Monterrey",club,-16),
-    "jw-marriott": ("JW Marriott Monterrey Valle",marriott,13),
-    "punto-valle": ("Punto Valle Town Center",punto,-13),
-    "hospital-zambrano": ("Hospital Zambrano Hellion",hospital,11),
-}
-origins = {}
+def zambrano(p,g):
+    y = g+.182
+    foundation(p,g,y)
+    # South inpatient wings. The courtyard opens east towards the driveway.
+    rear = [(392.1,43.85),(410.8,42.54),(415.87,47.25),(416.65,51.43),(412.32,51.85),
+            (411.91,48.58),(404.64,49.25),(405.55,56.66),(416.86,55.56),
+            (417.45,62.04),(393.97,64.04)]
+    masonry(rear,y,4.32,5,OCHRE,1.12)
+    rim(rear,y+4.32,.155,.114,CREAM)
+    for c,w,d in [((410.35,45.7),5.63,2.95),((411.53,59.36),8.41,2.98)]:
+        solid(prism(c,w,d,.12,-.092),y+4.32,.37,OCHRE,"Terrace_Roof")
+    for j in range(6):
+        block((402.61+j*.1,48.39+1.51*j),3.22,1.37,y+4.32,.51,"Limestone",CREAM)
+    # Green square roof pad and the white medical cross seen from above.
+    pad = (398.98,58.05)
+    solid(prism(pad,5.08,5.08,.12,-.096),y+4.32,.318,"Pewter","Helideck")
+    for (a,b),(c,d) in zip(edges(circle(pad,1.84,40)),edges(circle(pad,1.704,40))):
+        horizontal(a,b,d,c,y+4.671,SNOW)
+    block(pad,2.57,.81,y+4.667,.04,SNOW)
+    for sign in (-1,1):
+        block(add(pad,(0,.845*sign)),.81,.88,y+4.667,.04,SNOW)
+    for c in ((397.84,49.85),(398.15,52.55)):
+        plant_room(c,2.83,1.74,y+4.32)
+    # North L-shaped outpatient wing, projecting concrete cubicles and a
+    # glazed setback under a very thin roof. The corner faces the roundabout.
+    north = [(386.81,32.81),(390.04,28.75),(395.09,32.86),(399.14,27.96),
+             (403.05,31.31),(398.22,37.68),(393.28,38.75)]
+    masonry(north,y,4.57,5,CREAM,1.03,"screen")
+    for a,b in edges(offset(north,-.13)):
+        pane(a,b,y+4.57,.625,NAVY,lights=.11)
+    solid(offset(north,.32),y+5.195,.173,"Limestone",SNOW,True)
+    # The tower is 63.9 m and 16 stories. Narrow north-facing slots contrast
+    # with the punched windows on the two lateral walls.
+    shaft = [(392.07,38.24),(401.32,37.31),(401.96,44.23),(392.83,45.11)]
+    top = g+12.78
+    masonry(shaft,y,top-y-.83,16,CREAM,.847,"clinic")
+    for k,(a,b) in enumerate(edges(shaft)):
+        n = right(a,b)
+        if k in (0,2):
+            strip(a,b,y,top-y-.805,.071,CREAM)
+            for i in (1,2,3,4,5,11,12,13,14,15):
+                strip(mix(a,b,(i-.18)/16),mix(a,b,(i+.17)/16),y+.56,top-y-2.26,.097,NAVY)
+            strip(mix(a,b,.411),mix(a,b,.589),y,top-y-.39,.133,NAVY)
+            for f in (.396,.604):
+                q = mix(a,b,f)
+                bar(sub(q,mul(n,2.42)),add(q,mul(n,.693)),y,top-y,.215,OCHRE)
+        else:
+            strip(mix(a,b,.055),mix(a,b,.185),y,top-y-.785,.114,PETROL)
+    # Projecting red observation room, rooftop plant and the stone entry wall.
+    block((402.39,42.6),1.83,1.77,y+8.24,1.94,"Carmine")
+    block((403.29,42.6),.171,1.54,y+8.54,1.36,PETROL)
+    plant_room((395.38,40.59),2.54,1.86,top-.83)
+    block((403.57,39.58),4.38,2.09,y+1.034,.45,OCHRE,"Limestone")
+    block((405.34,39.58),.29,3.05,y,1.77,STONE)
+    for i in range(4):
+        planter((403.22+i*.33,41.28),(403.22+i*.33,42.6),y,.25)
+    for i in range(6):
+        q = (417.76+.79*i,51.6+1.82*i)
+        if clearance(q,p)>.49:
+            oak(q,y,1.43)
+    # Small crescent shelter at the secondary patient entrance.
+    canopy((412.33,49.05),(412.6,51.05),y,2.34,1.47,True)
+
+
+def egade(p,g):
+    y = g+.149
+    foundation(p,g,y)
+    masonry(p,y,2.47,3,CLAY,.569,"slit")
+    rim(p,y+2.47,.176,.091,CLAY)
+    # The entrance monolith has a square aperture below its upper corner.
+    x,z = 575.58,126.54
+    block((x,z),.61,3.22,y+2.47,2.94,CLAY)
+    for dz,w in ((-1.43,.36),(.56,2.1)):
+        block((x,z+dz),.61,w,y+5.41,.765,CLAY)
+    block((x,z),.61,3.22,y+6.175,.397,CLAY)
+    plinth = oval(566.52,129.67,6.35,6.32)
+    plaza(plinth,y-.032)
+    for j in range(6):
+        solid(circle((566.46,129.79),1.53-.193*j,28),y+.074*j,.077,STONE,"Walk")
+    for a,b in zip(p,p[1:]):
+        if 565<a[0]<573 and 133.46<a[1]<135.38:
+            strip(a,b,y,2.45,.114,"EGADE_Indigo")
+
+
+def milarca(p,g):
+    # https://museolamilarca.mx/acerca/ — white plaster, a polygonal turret
+    # and projecting brown tile roofs at the edge of Parque Rufino Tamayo.
+    y = g+.12
+    foundation(p,g,y)
+    masonry(p,y,1.96,2,"Limestone",1.23,"slit")
+    for c,r in [((533.12,109.54),1.31),((536.43,107.51),1.27)]:
+        tower = circle(c,r,8)
+        solid(tower,y,2.97,"Limestone")
+        for a,b in edges(tower):
+            strip(mix(a,b,.37),mix(a,b,.63),y+2.23,.387,.031,NAVY)
+        for a,b in edges(circle(c,r+.22,8)):
+            face("Clay",[xyz(b,y+2.92),xyz(a,y+2.92),xyz(c,y+4.09)])
+    for x,z,w,d in [(540.84,109.68,5.68,5.02),(536.33,112.32,6.93,2.64)]:
+        a,b = (x-w*.34,z),(x+w*.34,z)
+        for j,(l,r) in enumerate(edges(rect(x,z,w,d))):
+            ridge = ((a,b),(b,),(b,a),(a,))[j]
+            face("Clay",[xyz(r,y+1.96),xyz(l,y+1.96)]+[xyz(q,y+2.87) for q in ridge])
+
+
+# Photographic silhouette references:
+# https://commons.wikimedia.org/wiki/File:Ko_by_Victor_M._Torres.jpg
+# https://www.glrarquitectos.com/es/proyectos/magma-towers-es
+# https://www.ipproyectos.com/proy_ea/dataflux.html
+# https://commons.wikimedia.org/wiki/File:Helicon_Building_Monterrey.jpg
+# https://valleoriente.com/images/liu-residences.jpg
+# https://distritoarmida.com/residencial-olma/
+def avalanz(p,base,top):
+    # Three dark curtain-wall volumes with open truss floors. Broad paired
+    # concrete pylons and a narrow central slot on each short elevation.
+    for a,b in edges(p):
+        n = right(a,b)
+        if length(a,b)<6:
+            wall(a,b,base,top-base,NAVY)
+            for s,t in ((.036,.461),(.539,.964)):
+                bar(mix(a,b,s),mix(a,b,t),base,top-base,.392,STONE)
+            continue
+        for f in (.012,.988):
+            c = mix(a,b,f)
+            bar(c,add(c,mul(n,.324)),base,top-base,.67,CREAM)
+        for lo,hi,depth in [(0,.273,.114),(.316,.639,.395),(.682,.947,.145)]:
+            u,v = (add(mix(a,b,f),mul(n,depth)) for f in (.046,.954))
+            y,h = base+lo*(top-base),(hi-lo)*(top-base)
+            pane(u,v,y,h,"FacadeGlass_Obsidian",rows=round(38*(hi-lo)),lights=.089)
+            for j in range(1,round(38*(hi-lo))):
+                strip(u,v,y+j*h/round(38*(hi-lo)),.04,.019,NAVY)
+            bar(u,v,y+h-.094,.094,.144,"Graphite")
+            for q in (u,v):
+                bar(q,sub(q,mul(n,depth+.08)),y,h,.164,SNOW)
+        for lo,hi in ((.273,.316),(.639,.682),(.947,1)):
+            y,h = base+lo*(top-base),(hi-lo)*(top-base)
+            strip(a,b,y,h,-.112,NAVY)
+            for i in range(5):
+                u,v = (mix(a,b,.057+.886*f/5) for f in (i,i+1))
+                beam(xyz(u,y),xyz(v,y+h-.073),.071,"Silver")
+                beam(xyz(v,y),xyz(u,y+h-.073),.071,"Silver")
+            bar(a,b,y+h-.13,.13,.214,"Silver")
+    cap(p,top-.125,"Graphite")
+
+
+def glazed_tiers(o,p,style,base,top,floors):
+    c = tuple(o["centerXZ"])
+    n = floors-1
+    roof = top-(1.67 if style=="helicon" else .835)
+    pitch = (roof-base)/n
+    if style=="koi":
+        # The lower offices step back twice into a narrower residential shaft.
+        # The source contains a mid-edge survey point on two sides.
+        p = [q for i,q in enumerate(p) if
+             abs(cross(unit(sub(q,p[i-1])),unit(sub(p[(i+1)%len(p)],q))))>.1]
+        assert len(p)==4
+    tiers = {
+        "koi":[(21,1,1,0,0),(42,.82,.777,-.52,.62),(n,.665,.654,-1.08,.19)],
+        "helicon":[(21,1,1,0,0),(30,.935,.947,.156,.21),(n,.83,.88,.32,.17)],
+        "malva":[(7,1,1,0,0),(n,.938,.938,0,0)],
+        "liu":[(n-4,1,1,0,0),(n,.786,.81,.21,.12)],
+        "armida":[(n,1,1,0,0)],
+    }
+    prev = 0
+    for end,sx,sz,dx,dz in tiers[style]:
+        q = [(c[0]+(x-c[0])*sx+dx,c[1]+(z-c[1])*sz+dz) for x,z in p]
+        lo,hi = base+pitch*prev,base+pitch*end
+        count = end-prev
+        for k,(a,b) in enumerate(edges(q)):
+            span = length(a,b)
+            nrm = right(a,b)
+            glass = {"liu":BLUE,"koi":"FacadeGlass_VAO","armida":AQUA,
+                     "malva":ICE,"helicon":"FacadeGlass_Obsidian"}[style]
+            pane(a,b,lo,hi-lo,glass,rows=count,lights=.115)
+            if style=="koi":
+                for j in range(1,count):
+                    strip(a,b,lo+j*pitch-.043,.057 if prev else .03,.034,"Silver" if prev else "Pewter")
+                if end==n:
+                    for j in range(14):
+                        t = mix(a,b,j/14)
+                        bar(t,add(t,mul(nrm,.12)),hi-pitch*2.25,pitch*2.25,.059,"Silver")
+                for f in (.067,.934):
+                    t = mix(a,b,f)
+                    bar(t,add(t,mul(nrm,.126)),lo,hi-lo,.089,"Silver")
+            elif style=="liu":
+                for f in (.106,.362,.638,.894):
+                    t = mix(a,b,f)
+                    bar(t,add(t,mul(nrm,.144)),lo,hi-lo,.119,STONE)
+                if not prev:
+                    for l,r in ((.019,.174),(.826,.981)):
+                        balconies(mix(a,b,l),mix(a,b,r),lo,pitch,count,.301,"Graphite")
+                    if abs(nrm[0])>.65:
+                        for j in range(count):
+                            strip(a,b,lo+j*pitch,.152,.163,STONE)
+            elif style=="armida" and span>1:
+                if span>5:
+                    for j in range(1,count):
+                        strip(a,b,lo+j*pitch,.072,.079,"Silver" if o["name"].endswith("Olma") else CREAM)
+                    for i in range(11):
+                        t = mix(a,b,i/10)
+                        bar(t,add(t,mul(nrm,.096)),lo,hi-lo,.06 if i%3 else .092,"Silver")
+                else:
+                    strip(a,b,lo,hi-lo,.048,"Graphite")
+                    for k0 in (1,3,5):
+                        strip(mix(a,b,k0/7),mix(a,b,(k0+.157)/7),lo,hi-lo,.084,"Silver")
+            elif style=="malva" and not prev:
+                for j in range(count):
+                    strip(a,b,lo+j*pitch,.393,.099,SNOW)
+            elif style=="helicon" and span>3:
+                for i in range(7):
+                    u,v = mix(a,b,i/14),mix(a,b,(i+.86)/14)
+                    for j in range(0,count,2):
+                        if rng.random()<.57:
+                            strip(u,v,lo+j*pitch,.95*min(count-j,2)*pitch,.052,rng.choice(("Pewter","Graphite","Silver")))
+        cap(q,hi,"Gravel")
+        ledge(q,hi-.124,.124,.42 if style=="helicon" else .112,"Silver",underside=True)
+        if end!=n and style=="helicon":
+            ledge(q,hi-.72,.544,.14,ICE)
+        prev = end
+    hvac(q,roof)
+    if style=="helicon":
+        # Broad flying cap and the tall illuminated vertical blade.
+        solid(offset(q,.479),roof+.499,.188,"Graphite","Silver",True)
+        a,b = max(edges(q),key=lambda e:length(*e))
+        bar(mix(a,b,.45),mix(a,b,.74),roof,.995,1.07,ICE)
+        bar(mix(a,b,.45),mix(a,b,.74),roof+.995,top-roof-.995,1.07,SOFT)
+    else:
+        for a,b in edges(q):
+            pane(a,b,roof,top-roof-.103,glass,lights=.21)
+            for j in range(max(1,round(length(a,b)/.336))):
+                t = mix(a,b,j/max(1,round(length(a,b)/.336)))
+                bar(t,add(t,mul(right(a,b),.093)),roof,top-roof-.088,.056,"Silver")
+        ledge(q,top-.171,.062,.071,PENT)
+        solid(q,top-.103,.103,"Silver","Graphite")
+
+
+def tower(o,p,g,style,h,floors):
+    c = tuple(o["centerXZ"])
+    key = o["osmId"]
+    top = g+h
+    base = -1.72 if style in ("metro","safi") else g+.14
+    foundation(p,g,base)
+    if style in ("metro","safi","magma"):
+        start = -3.43+1.44 if style=="magma" else -3.07+5.04
+        # An inset avoids coplanar walls where a shaft shares a podium edge.
+        skin = offset(p,-.064)
+        lobby(skin,base,min(1.07,start-base))
+        if start>base+1.07:
+            for a,b in edges(skin):
+                pane(a,b,base+1.07,start-base-1.07,AQUA,rows=6,lights=.14)
+    else:
+        start = base+1.12
+        lobby(p,base,start-base)
+        if style in ("koi","helicon","avalanz","liu"):
+            canopy(*max(edges(p),key=lambda e:length(*e)),base,3.21,1.42,style=="liu")
+    cap(p,start,"Walk")
+    if style=="koi":
+        plaza([(638.23,151.93),(651.1,153.13),(650.35,162.84),
+               (647.07,166.61),(637.99,165.16)],base-.063)
+        allee((639.52,164.75),(646.71,165.52),5,base-.063,1.52)
+    elif style=="liu":
+        podium = offset(p,.91)
+        plaza(podium,base-.077)
+        a,b = max(edges(podium),key=lambda edge:right(*edge)[1])
+        for t in (.086,.91):
+            q = add(mix(a,b,t),mul(right(a,b),-.41))
+            oak(q,base-.077,1.63)
+    elif style=="armida":
+        plaza(offset(p,.84),base-.07)
+        a,b = max(edges(p),key=lambda edge:length(*edge)*right(*edge)[1])
+        normal = mul(right(a,b),.62)
+        allee(add(a,normal),add(b,normal),5,base-.07,1.23)
+    if style=="safi":
+        safi(c,g,start,top)
+    elif style=="metro":
+        metropolitan(c,p,g,start,top,key,floors)
+    elif style=="avalanz":
+        avalanz(p,start,top)
+    elif style=="magma":
+        masonry(p,start,top-start-.265,floors-2,"Magma_Stone",.681,"magma")
+        rim(p,top-.265,.265,.122,"Magma_Stone")
+    else:
+        glazed_tiers(o,p,style,start,top,floors)
+
+
+def rufino():
+    center = (506.66,102.14)
+    y = grade(center)+.27
+    outline = oval(*center,13.71,5.39,48)
+    assert all(inside(q,TAMAYO) for q in outline)
+    assert all(not inside(q,p) and not inside(p[0],outline)
+               for p in footprints for q in outline)
+    plaza(outline,y)
+    mirror(oval(508.39,102.39,8.24,3.59,48),y)
+    p = rect(502.89,101.73,2.27,2.04,.246)
+    for a,b in edges(p):
+        pane(a,b,y,1.03,TEAL,lights=.24)
+    for x in (501.32,504.41):
+        for z in (100.67,102.84):
+            beam((x,y,z),(x+.2,y+1.03,z),.051,BRONZE)
+    solid(rect(503.04,101.78,4.38,2.76,.26),y+1.03,.132,"Cedar","Limestone",True)
+    for i in range(12):
+        x = 501.25+i*.32
+        bar((x,100.53),(x,103.03),y+1.162,.093,.061,"Cedar")
+    for j in range(11):
+        a = .12+pi*j/11
+        c = add(center,(6.04*cos(a),2.18*sin(a)))
+        if j not in (4,5,6):
+            oak(c,y,1.12+rng.random()*.5)
+    for j in range(4):
+        block((502.87+j*.16,103.14+.23*j),2.49,.26,y,.249-.06*j,"Walk")
+
+
+
+sectors = {"west":"Valle Oriente · Metropolitan", "east":"Valle Oriente · VAO"}
+catalog = defaultdict(list)
+footprints = []
+foundations = {}
+mask_bounds = defaultdict(list)
+block_for = {way:label for label,ways in BLOCKS.items() for way in ways}
+
+
+def padded(label,points):
+    l,r,t,b = bounds(points)
+    return {"name":label,"minX":l-2.2,"maxX":r+2.2,"minZ":t-2.2,"maxZ":b+2.2,
+            "groundY":grade(((l+r)*.5,(t+b)*.5))}
+
+
+def existing_masks():
+    out = []
+    for name in ("tower-arbol","tower-dahlia","tower-punto-central","corridor-landmarks-2026",
+                 "modern-corridor-2026"):
+        for label,lo,hi,_,_ in inspect(OUT.with_name(name+".glb")):
+            l,t = map(float,lo[::2])
+            r,b = map(float,hi[::2])
+            if name=="modern-corridor-2026":
+                # One baked mesh (all twelve buildings and the streetscape).
+                # Split along the paseo so each half has its own local grade.
+                out.extend([padded("Arboleda · Dana, Luna y Roble",[(l,t),(r,16)]),
+                            padded("Arboleda · La Nube y Sofía",[(l,16),(r,b)])])
+            else:
+                out.append(padded(label,[(l,t),(r,b)]))
+    return out
+
+
+def gather_sites():
+    rows = [o for o in osm["buildings"] if o["zone"]==1 and min(x for x,z in o["footprintXZ"])>=170]
+    assert set(block_for)=={o["osmId"] for o in rows}, "Survey changed, review block membership"
+    unique = {}
+    for o in rows:
+        p = ccw(list(map(tuple,o["footprintXZ"])))
+        marker = tuple(sorted(p))
+        if marker in unique:
+            # Two DOMUS AUREA ways have opposite winding and identical vertices.
+            assert unique[marker]["groundY"]==o["groundY"]
+            unique[marker]["osmIds"].append(o["osmId"])
+            continue
+        key = o["osmId"]
+        levels = int(o["levels"] or max(2,round(o["heightM"]/4)))
+        height = o["heightM"]
+        if key==HOSPITAL:
+            height,levels = 63.9,16
+        if key==EGADE:
+            height,levels = 33.61,4
+        if key==FASHION:
+            height,levels = 21,4
+        name,height,levels,style = TOWERS.get(key,(o["name"] or f"Valle Oriente · {key}",height,levels,None))
+        unique[marker]=dict(o,name=name,osmIds=[key],levels=levels,heightM=height,style=style,footprintXZ=p)
+    entries = list(unique.values())
+    for name,c,h,levels,w,d,angle in ARMIDA:
+        key = "armida-"+name
+        block_for[key] = block_for[833005098]
+        entries.append(dict(name="Distrito Armida · "+name,osmId=key,osmIds=[],levels=levels,heightM=h,
+                            centerXZ=c,groundY=grade(c),style="armida",footprintXZ=prism(c,w,d,.21,angle)))
+    for o in entries:
+        p = o["footprintXZ"]
+        footprints.append(p)
+        mask_bounds[block_for[o["osmId"]]].extend(p)
+    return entries
 
 
 def assemble():
-    global group
-    for group,(label,build,degrees) in sites.items():
-        x,_,z = landmarks[group]["worldPosition"]
-        y = grade((x,z))
-        origins[group] = (x,y,z)
-        print(label,origins[group],flush=True)
-        build()
-        c,s = cos(radians(degrees)),sin(radians(degrees))
-        for (name,_),surface in parts.items():
-            if name!=group:
-                continue
-            v = np.array(surface.vertices,dtype=np.float64)
-            for i in (0,3):
-                v[:,[i,i+2]] = v[:,[i,i+2]] @ np.array([[c,s],[-s,c]])
-            v[:,:3] += (x,y,z)
-            surface.vertices = v.astype("<f4")
-            surface.ids.clear()
+    global group,parts
+    entries = gather_sites()
+    for o in entries:
+        group = o["osmId"]
+        p = o["footprintXZ"]
+        g,h,levels = o["groundY"],o["heightM"]/5,o["levels"]
+        if group==HOSPITAL:
+            zambrano(p,g)
+        elif group==EGADE:
+            egade(p,g)
+        elif group==1311097121:
+            milarca(p,g)
+        elif o["style"]:
+            tower(o,p,g,o["style"],h,levels)
+        else:
+            context(o,p,g,h,levels)
+    group = "Parque Rufino Tamayo"
+    block_for[group] = block_for[1311097121]
+    rufino()
+
+    # Bounds include awnings, landscaped decks and tree crowns. Skirts use
+    # the original footprint and cannot extend those horizontal bounds.
+    for (key,_),surface in parts.items():
+        v = np.asarray(surface.vertices,dtype="<f4")
+        low,high = v.min(axis=0)[:3],v.max(axis=0)[:3]
+        mask_bounds[block_for[key]].extend([tuple(map(float,q[::2])) for q in (low,high)])
+    assert len(BLOCKS)<=26
+    masks = [padded(k,mask_bounds[k]) for k in dict.fromkeys([*BLOCKS,*mask_bounds])]
+    masks.extend(existing_masks())
+    assert len(masks)<=36
+    for group,(p,g,base) in foundations.items():
+        l,r,t,b = bounds(p)
+        lowest = min(m["groundY"] for m in masks if m["minX"]<=r and m["maxX"]>=l and
+                     m["minZ"]<=b and m["maxZ"]>=t)
+        bottom = min(g-3, min(grade(q) for q in p)-.65, lowest-.84)
+        solid(p,bottom,base-bottom,STONE,"Walk",True)
+    # Batch by sector and finish only after measuring every site's geometry.
+    batches = defaultdict(Surface)
+    areas = {}
+    records = {o["osmId"]:o for o in entries}
+    for (key,mat),surface in parts.items():
+        v = np.asarray(surface.vertices,dtype="<f4")
+        assert np.isfinite(v).all()
+        lo,hi = v.min(axis=0)[:3],v.max(axis=0)[:3]
+        if key in areas:
+            l,r = areas[key]
+            areas[key] = np.minimum(l,lo),np.maximum(r,hi)
+        else:
+            areas[key] = lo,hi
+        east = (key in records and records[key]["centerXZ"][0]>=500) or key=="Parque Rufino Tamayo"
+        sector = "east" if east else "west"
+        batch = batches[sector,mat]
+        first = len(batch.vertices)
+        batch.indices.extend(i+first for i in surface.indices)
+        batch.vertices.extend(v)
+        surface.ids.clear()
+    parts = batches
+    for batch in parts.values():
+        batch.vertices = np.asarray(batch.vertices,dtype="<f4")
+    for key,o in records.items():
+        lo,hi = areas[key]
+        y = o["groundY"]
+        assert lo[1]<=y-2.999, (key,"foundation",lo,y)
+        if o["style"] or key in (HOSPITAL,EGADE):
+            assert abs(hi[1]-y-o["heightM"]/5)<.012,(key,"crown",hi[1],y+o["heightM"]/5)
+        record = {k:o[k] for k in ("name","osmIds","heightM","levels","centerXZ","groundY","footprintXZ")}
+        record["source"] = "OpenStreetMap" if o["osmIds"] else "estimated · Armida plan and imagery"
+        sector = "east" if o["centerXZ"][0]>=500 else "west"
+        catalog[sectors[sector]].append(record)
+    return {"supersededPerimeterNodes":SUPERSEDED,"masks":masks}
+
+
+def verify():
+    manifest = json.loads(MASKS.read_text())
+    masks = manifest["masks"]
+    assert len(masks)<=36 and manifest["supersededPerimeterNodes"]==SUPERSEDED
+    for box in masks:
+        l,r,t,b,y = [box[k] for k in ("minX","maxX","minZ","maxZ","groundY")]
+        assert l<r and t<b and abs(grade(((l+r)/2,(t+b)/2))-y)<1e-8
+    for label,pts in mask_bounds.items():
+        box = next(m for m in masks if m["name"]==label)
+        assert all(box["minX"]+2.19999<=x<=box["maxX"]-2.19999 and
+                   box["minZ"]+2.19999<=z<=box["maxZ"]-2.19999 for x,z in pts)
+    stats = list(inspect(OUT))
+    with OUT.open("rb") as f:
+        f.seek(12)
+        size,tag = struct.unpack("<I4s",f.read(8))
+        doc = json.loads(f.read(size))
+        blob = f.read()
+    assert tag==b"JSON" and len(blob)==doc["buffers"][0]["byteLength"]+8
+    prims = [p for m in doc["meshes"] for p in m["primitives"]]
+    for p in prims:
+        ext = p["extensions"][DRACO]
+        view = doc["bufferViews"][ext["bufferView"]]
+        start = 8+view["byteOffset"]
+        assert blob[start:start+5]==b"DRACO" and view["byteLength"]+start<=len(blob)
+    assert {GLOW,WARM,SOFT,PENT,BRONZE,STONE,WATER,RAIL,"Limestone"}<={m["name"] for m in doc["materials"]}
+    buildings = [b for n in doc["nodes"] for b in n["extras"]["buildings"]]
+    ids = {key:record for record in buildings for key in record["osmIds"]}
+    for row in osm["buildings"]:
+        if row["zone"]==1 and min(x for x,z in row["footprintXZ"])>=170:
+            record = ids[row["osmId"]]
+            assert sorted(record["footprintXZ"])==sorted(row["footprintXZ"])
+            assert record["groundY"]==row["groundY"]
+    print(f"{len(ids)} OSM ways, {len(buildings)-len(ARMIDA)} distinct footprints, "
+          f"{len(ARMIDA)} estimated residential towers, 1 park pavilion",flush=True)
+    print(f"glTF 2 / {OUT.stat().st_size:,} bytes, {len(prims)} Draco primitives, "
+          f"{sum(r[4] for r in stats):,} triangles, {len(BLOCKS)} district / {len(masks)} total masks",flush=True)
 
 
 
@@ -879,7 +1565,7 @@ def export():
         doc["materials"].append(mat)
 
     nodes = []
-    for key,(label,_,_) in sites.items():
+    for key,label in sectors.items():
         prims = []
         for (cluster,m),s in parts.items():
             if key!=cluster:
@@ -908,14 +1594,14 @@ def export():
             prims.append({"attributes":{k:store(a) for k,a in p.attributes.items()},
                           "material":p.material,"indices":store(p.indices),"extensions":{DRACO:ext}})
         doc["meshes"].append({"name":node.name,"primitives":prims})
-        doc["nodes"].append({"name":node.name,"mesh":i})
+        doc["nodes"].append({"name":node.name,"mesh":i,"extras":{"buildings":catalog[node.name]}})
         doc["scenes"][0]["nodes"].append(i)
     doc["buffers"] = [{"byteLength":len(data)}]
     meta = json.dumps(doc,separators=(",",":")).encode()
     meta += b" "*(-len(meta)%4)
     glb = (struct.pack("<4sIII4s",b"glTF",2,28+len(meta)+len(data),len(meta),b"JSON")
            + meta + struct.pack("<I4s",len(data),b"BIN\0")+data)
-    assert len(glb)<8_000_000
+    assert len(glb) <= 5_500_000, len(glb)
     OUT.write_bytes(glb)
 
 
@@ -933,22 +1619,198 @@ def inspect(path):
         yield mesh["name"],lo,hi,verts,tris
 
 
-def verify():
-    obstacles = []
-    for filename in ("modern-corridor-2026","corridor-landmarks-2026","skyline-2026-perimeter",
-                     "tower-arbol","tower-dahlia","tower-punto-central"):
-        obstacles.extend(inspect(OUT.with_name(filename+".glb")))
-    results = list(inspect(OUT))
-    assert len(results)==len(sites)
-    assert [r[0] for r in results]==[s[0] for s in sites.values()]
-    for key,(label,lo,hi,v,t) in zip(sites,results):
-        assert abs(lo[1]-origins[key][1]+2.5)<.0001
-        for name,a,b,_,_ in obstacles:
-            assert hi[0]<a[0] or lo[0]>b[0] or hi[2]<a[2] or lo[2]>b[2],(name,label)
-        print(label,v,t,lo,hi,flush=True)
-    print(OUT,OUT.stat().st_size,"bytes",sum(r[3] for r in results),"vertices",
-          sum(r[4] for r in results),"triangles",np.min([r[1] for r in results],axis=0),
-          np.max([r[2] for r in results],axis=0),flush=True)
+def proof_stage(scene):
+    """Architectural model base, only in the proof renders.
+
+    Interpolate the same DEM and depress it with the exported boxes, as the
+    viewer does for the Google vertices. No imagery, streets or staging foliage
+    are copied to the GLB.
+    """
+    boxes = json.loads(MASKS.read_text())["masks"]
+    def elevation(q):
+        h = grade(q)
+        x,z = q
+        for m in boxes:
+            if m["minX"]<x<m["maxX"] and m["minZ"]<z<m["maxZ"]:
+                h = min(h,m["groundY"]-.35)
+        return h
+
+    def material(name,color):
+        m = bpy.data.materials.new(name)
+        if not m.node_tree:
+            m.use_nodes = True
+        bsdf = m.node_tree.nodes.get("Principled BSDF")
+        bsdf.inputs["Base Color"].default_value = (*color,1)
+        bsdf.inputs["Roughness"].default_value = .86
+        return m
+
+    def batch(label,vertices,faces,colors,materials,smooth=False):
+        mesh = bpy.data.meshes.new(label)
+        mesh.from_pydata(vertices,[],faces)
+        scene.collection.objects.link(bpy.data.objects.new(label,mesh))
+        for m in materials:
+            mesh.materials.append(m)
+        mesh.polygons.foreach_set("material_index",np.asarray(colors,dtype="i4"))
+        if smooth:
+            mesh.polygons.foreach_set("use_smooth",np.ones(len(faces),dtype=bool))
+
+    # One light stone model base with darker contours for the arterial roads.
+    def pt(q,h=0):
+        return q[0],-q[1],elevation(q)+h
+    nx,nz = 311,237
+    verts = [pt((193+2*i,-172+2*j)) for j in range(nz) for i in range(nx)]
+    tris = []
+    for j in range(nz-1):
+        for i in range(nx-1):
+            a = j*nx+i
+            tris.extend([(a,a+nx+1,a+1),(a,a+nx,a+nx+1)])
+    ground = [material("Museum stone",(.462,.466,.423)),material("Park lawn",(.228,.315,.147))]
+    colors = []
+    for tri in tris:
+        x,negz,_ = verts[tri[0]]
+        lawn = 468<x<574 and -131<negz<-78 and inside((x+1,1-negz),TAMAYO)
+        colors.append(int(lawn or length((x+1,1-negz),(421.9,39.39))<5.7))
+    batch("Topography",verts,tris,colors,ground,True)
+    # Keep road ribbons and foliage on the exact triangulation just generated.
+    def project(q,h=0):
+        x,z = q
+        u,v = (x-193)/2,(z+172)/2
+        i,j = int(u),int(v)
+        a,b = u-i,v-j
+        k = j*nx+i
+        y = (verts[k][2]*(1-max(a,b))+verts[k+nx+1][2]*min(a,b)
+             +verts[k+1][2]*max(a-b,0)+verts[k+nx][2]*max(b-a,0))
+        return x,-z,y+h
+
+    roads = []
+    raw = HERE/"osm_san_pedro_roads_38.json"
+    if raw.exists():
+        elems = json.loads(raw.read_text())["elements"]
+        xy = {e["id"]:((e["lon"]-dem["originLon"])*111412.84*cos(radians(dem["originLat"]))/5,
+                       (dem["originLat"]-e["lat"])*111132.92/5)
+              for e in elems if e["type"]=="node"}
+        for e in elems:
+            if e["type"]=="way" and "highway" in e.get("tags",{}):
+                lanes = e["tags"].get("lanes","2")
+                roads.append(([xy[n] for n in e["nodes"] if n in xy],int(lanes) if lanes.isdigit() else 2))
+    # Local connections outside the 38-avenue subset. OSM 142214808,
+    # 134426953, 122752749 and the park promenade (433556901).
+    roads.extend([
+        ([(427.7,40.4),(431.7,37),(436.6,34.7),(440.9,34),(445.2,34.4),(449.9,35.8)],2),
+        ([(453.1,34),(447.2,31.9),(440.2,30.9),(434.7,31.2),(429.7,32.5),(424.6,34.1)],2),
+        ([(420,33.7),(418.5,34.7),(417.4,35.8),(416.7,36.9),(416.1,38.8),(416,40.7),
+          (416.7,42.3),(417.6,43.6),(418.9,44.6),(420.9,45.3),(422.2,45.3),(423.4,45.2),
+          (425.4,44.3),(426.4,43.2),(427.1,42),(427.7,40.4),(427.7,38.8),(427.5,37.5),
+          (427,36.4),(426.2,35.3),(424.6,34.1),(423.2,33.6),(422.4,33.4),(420,33.7)],3),
+        ([(545.5,-5.7),(613.4,29.1),(623.4,34.69),(663.52,56.97),(712.12,83.63)],2),
+        ([(580.2,26.1),(610.23,44.38),(622.09,50.76),(638.07,61.75),(657.87,75.65),
+          (661.83,79.36),(664.7,85.9),(664.61,89.79),(663.08,94.29),(655.82,105.31)],3),
+        ([(613.42,41.85),(595.25,65.83),(584.87,74.46),(540.55,129.91),(536.83,137.83)],3),
+        ([(570.5,101.3),(581.9,108.1),(596.5,116.7),(599.7,117.8),(616.8,127.4),
+          (623.5,131.3),(627.6,134.8),(632.9,130.8),(645.1,118.2),(649.2,117.2)],2),
+        ([(622.3,192.8),(635.3,179.6),(642.2,172.4),(661,154),(677.6,137.8)],2),
+        ([(562.8,146.4),(571.7,154.2),(578,156.5),(581.9,157),(587.3,156.7)],2),
+        ([(511.88,118.23),(518.35,108.75),(520.4,105.52),(523.04,104.22),(531.76,97.57)],1)])
+    r = Random(143)
+    vertices,faces,colors = [],[],[]
+    def polygon(points,index):
+        count = len(vertices)
+        faces.append(tuple(range(count,count+len(points))))
+        colors.append(index)
+        vertices.extend(points)
+
+    def ribbon(a,b,n1,n2,l,r,h,m):
+        count = int((r-l)/.29)+1
+        for i in range(count):
+            u,v = l+(r-l)*i/count,l+(r-l)*(i+1)/count
+            polygon([project(add(p,mul(n,t)),h) for p,n,t in
+                     ((a,n1,u),(b,n2,u),(b,n2,v),(a,n1,v))],m)
+
+    def on_stage(q):
+        return 209<q[0]<800 and -155<q[1]<284
+    trees = []
+    for rank,(path,lanes) in enumerate(roads):
+        # Join ribbons at a common miter. Tiny vertical separation across
+        # independent ways prevents coplanar overlaps at junctions.
+        path = [q for i,q in enumerate(path) if i==0 or q!=path[i-1]]
+        if len(path)<2:
+            continue
+        h = (rank%31)*.00047
+        normals = [right(a,b) for a,b in zip(path,path[1:])]
+        closed = path[0]==path[-1]
+        joins = []
+        for i in range(len(path)):
+            before = normals[i-1] if i or closed else normals[0]
+            after = normals[i%len(normals)] if closed or i<len(normals) else normals[-1]
+            dot = before[0]*after[0]+before[1]*after[1]
+            joins.append(mul(add(before,after),1/max(.64,1+dot)))
+        dist = 0
+        for idx,(a,b) in enumerate(zip(path,path[1:])):
+            if not on_stage(a) and not on_stage(b) or length(a,b)<.03:
+                continue
+            span = length(a,b)
+            count = int(span/.51)+1
+            n,w = right(a,b),.324*lanes+.072
+            for j in range(count):
+                c,d = mix(a,b,j/count),mix(a,b,(j+1)/count)
+                if not on_stage(c):
+                    continue
+                n1,n2 = [mix(joins[idx],joins[idx+1],t/count) for t in (j,j+1)]
+                ribbon(c,d,n1,n2,-w-.32,w+.32,.042+h,0)
+                ribbon(c,d,n1,n2,-w,w,.069+h,1)
+                if int(dist*1.32)%2==0:
+                    for k in range(1,lanes):
+                        t = -w+2*w*k/lanes
+                        ribbon(c,d,n1,n2,t-.026,t+.026,.09+h,2)
+                if int(dist/3.31)!=int((dist+span/count)/3.31) and r.random()<.74:
+                    q = add(c,mul(n,w+.81))
+                    trees.append((q,r.uniform(1.28,2.13)))
+                dist += span/count
+    road_mats = [material("Curb",(.338,.337,.296)),material("Avenues",(.192,.206,.207)),
+                 material("Lane dividers",(.64,.62,.555))]
+    batch("Street context",vertices,faces,colors,road_mats)
+
+    for _ in range(420):
+        q = (r.uniform(472,569),r.uniform(81,128))
+        if inside(q,TAMAYO) and length(q,(506.66,102.14))>8:
+            trees.append((q,r.uniform(1.42,3.38)))
+    # Miniature-scale plantings, following the long walls and driveways.
+    for p in footprints:
+        for a,b in edges(p):
+            if length(a,b)<6.5 or r.random()<.33:
+                continue
+            for j in range(round(length(a,b)/2.3)):
+                q = add(mix(a,b,(j+.5)/round(length(a,b)/2.3)),mul(right(a,b),1.56))
+                trees.append((q,r.uniform(1.17,1.87)))
+    vertices,faces,colors = [],[],[]
+    plots = [(bounds(p),p) for p in footprints]
+    for q,h in trees:
+        x,z = q
+        if any(l-.7<x<u+.7 and t-.7<z<b+.7 and inside(q,p) for (l,u,t,b),p in plots):
+            continue
+        x,y,bottom = project(q)
+        for j in range(3):
+            angle = 2.094*j+h
+            cx,cy = x+.217*h*cos(angle),y+.217*h*sin(angle)
+            level = bottom+h*(.67+.081*j)
+            col = r.randrange(4)
+            rings = []
+            for i,(dz,radius) in enumerate([(-.37,.068),(-.19,.302),(.082,.331),(.31,.171),(.343,.025)]):
+                points = []
+                for k in range(6):
+                    a = tau*k/6+.45*(i%2)
+                    w = h*radius*r.uniform(.78,1.19)
+                    points.append((cx+w*cos(a),cy+w*sin(a),level+h*dz))
+                rings.append(points)
+            for low,high in zip(rings,rings[1:]):
+                for (a,b),(c,d) in zip(edges(low),edges(high)):
+                    polygon([a,b,d,c],col)
+            polygon(rings[-1],col)
+        for k in range(4):
+            a,b = [polar((x,y),h*.037,j*pi/2) for j in (k,k+1)]
+            polygon([(*a,bottom-.14),(*b,bottom-.14),(*b,bottom+.64*h),(*a,bottom+.64*h)],4)
+    foliage = [(.083,.145,.056),(.143,.204,.093),(.147,.227,.086),(.184,.256,.083),(.093,.06,.031)]
+    batch("Street planting",vertices,faces,colors,[material(f"Tree {i}",c) for i,c in enumerate(foliage)],True)
 
 
 def previews():
@@ -982,66 +1844,34 @@ def previews():
     sun.data.energy = 4.25
     sun.data.color = (1,.882,.718)
     sun.data.angle = .074
-    # Preview-only ground follows the exact survey triangulation.
-    mesh = bpy.data.meshes.new("DEM")
-    nx = dem["nx"]
-    pts = [(X0+i*STEP,-Z0-j*STEP,float(h)) for j,row in enumerate(H) for i,h in enumerate(row)]
-    tris = []
-    for j in range(dem["nz"]-1):
-        for i in range(nx-1):
-            a = j*nx+i
-            tris.extend([(a,a+nx+1,a+1),(a,a+nx,a+nx+1)])
-    mesh.from_pydata(pts,[],tris)
-    floor = bpy.data.objects.new("Stage",mesh)
-    scene.collection.objects.link(floor)
-    stone = bpy.data.materials.new("Preview stage")
-    stone.diffuse_color = (.228,.252,.22,1)
-    mesh.materials.append(stone)
+    proof_stage(scene)
     bpy.ops.object.camera_add()
     camera = bpy.context.object
     scene.camera = camera
     camera.data.type = "ORTHO"
     camera.data.clip_end = 1600
 
-    sheets = {
-        "day": [
-            (0,0,710,1560,"torre-koi",26.5,(-.22,-1,.32),65),
-            (718,1046,1082,514,"fashion-drive",2.4,(.25,-1,.49),34),
-            (718,523,1082,515,"hospital-zambrano",3.54,(.31,-1,.46),35),
-            (718,0,1082,515,"parque-rufino-tamayo",1.02,(-.09,-1,.71),29),
-        ],
-        "detail": [
-            (0,0,894,1210,"jw-marriott",7.45,(.39,-1,.43),25.7),
-            (902,609,1008,601,"club-campestre",2.13,(-.13,-1,.6),33),
-            (902,0,1008,601,"punto-valle",1.73,(-.18,-1,.7),37),
-        ]
-    }
-    for mode,panels in sheets.items():
-        width = max(x+w for x,y,w,h,*_ in panels)
-        height = max(y+h for x,y,w,h,*_ in panels)
-        sheet = np.full((height,width,4),.06,dtype=np.float32)
-        out = HERE/f"preview_city_landmarks_{mode}.png"
-        for x,y,w,h,key,elevation,direction,scale in panels:
-            east,up,south = origins[key]
-            target = (east,-south,up+elevation)
-            camera.data.ortho_scale = scale
-            camera.location = Vector(target)+Vector(direction).normalized()*160
-            camera.rotation_euler = (-Vector(direction)).to_track_quat("-Z","Y").to_euler()
-            scene.render.resolution_x,scene.render.resolution_y = w,h
-            scene.render.filepath = str(out)
-            bpy.ops.render.render(write_still=True)
-            frame = bpy.data.images.load(str(out),check_existing=False)
-            values = np.empty(w*h*4,dtype=np.float32)
-            frame.pixels.foreach_get(values)
-            sheet[y:y+h,x:x+w] = values.reshape(h,w,4)
-            bpy.data.images.remove(frame)
-        out.write_bytes(png(np.uint8(np.clip(sheet[::-1,:,:3]*255+.5,0,255))))
+    for mode,target,direction,width in [
+            ("day",(388,12,9),(-1,.22,.508),177),
+            ("detail",(615,-93,8),(-1,-.164,.586),207),
+            ("metropolitan",(416,21,18.55),(-1,.344,.39),72),
+            ("zambrano",(404.6,-46,3.6),(.115,1,.46),48.5)]:
+        # The north hospital elevation is viewed from the roundabout, beyond
+        # the foreground towers. The two district sheets show the entire site.
+        camera.data.clip_start = 384.54 if mode=="zambrano" else .1
+        camera.data.ortho_scale = width
+        camera.location = Vector(target)+Vector(direction).normalized()*405
+        camera.rotation_euler = (-Vector(direction)).to_track_quat("-Z","Y").to_euler()
+        scene.render.resolution_x = 2304
+        scene.render.resolution_y = {"metropolitan":1856,"zambrano":1156}.get(mode,1440)
+        scene.render.filepath = str(HERE/f"preview_city_landmarks_{mode}.png")
+        bpy.ops.render.render(write_still=True)
 
 
 if __name__=="__main__":
-    assemble()
+    manifest = assemble()
     export()
+    MASKS.write_text(json.dumps(manifest,ensure_ascii=False,indent=2,allow_nan=False)+"\n")
     verify()
-
     if "--no-previews" not in sys.argv:
         previews()

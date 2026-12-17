@@ -1,0 +1,84 @@
+{
+  "masks": [
+    {
+      "name": "Plaza Tanaráh",
+      "minX": 92.56,
+      "maxX": 123.07,
+      "minZ": -112.32,
+      "maxZ": -94.02,
+      "groundY": -3.12
+    },
+    {
+      "name": "Plaza O2 · Vasconcelos",
+      "minX": -285.47,
+      "maxX": -269.83,
+      "minZ": -51.84,
+      "maxZ": -34.83,
+      "groundY": -0.9
+    },
+    {
+      "name": "Parque El Capitán",
+      "minX": -177.85,
+      "maxX": -146.7,
+      "minZ": -386.12,
+      "maxZ": -360.64,
+      "groundY": -6.4
+    },
+    {
+      "name": "579719181",
+      "minX": -119.46,
+      "maxX": -108.73,
+      "minZ": -103.85,
+      "maxZ": -90.82,
+      "groundY": -2.16
+    },
+    {
+      "name": "169155612",
+      "minX": -159.52,
+      "maxX": -142.16,
+      "minZ": -154.83,
+      "maxZ": -133.86,
+      "groundY": -4.11
+    },
+    {
+      "name": "582053421",
+      "minX": 9.65,
+      "maxX": 23.69,
+      "minZ": -196.51,
+      "maxZ": -187.45,
+      "groundY": -4.68
+    },
+    {
+      "name": "1375736812",
+      "minX": -587.71,
+      "maxX": -580.01,
+      "minZ": -237.72,
+      "maxZ": -228.05,
+      "groundY": -1.68
+    },
+    {
+      "name": "434056201",
+      "minX": 27.56,
+      "maxX": 38.69,
+      "minZ": -87.62,
+      "maxZ": -75.18,
+      "groundY": -2.16
+    },
+    {
+      "name": "Eurovent · R. Torres Muebles",
+      "minX": -568.36,
+      "maxX": -556.04,
+      "minZ": -249.15,
+      "maxZ": -238.21,
+      "groundY": -2.48
+    },
+    {
+      "name": "Sindo · 1379447803",
+      "minX": -415.78,
+      "maxX": -405.26,
+      "minZ": -199.72,
+      "maxZ": -187.25,
+      "groundY": -3.09
+    }
+  ]
+}

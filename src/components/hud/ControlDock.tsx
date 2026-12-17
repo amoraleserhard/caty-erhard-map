@@ -69,7 +69,8 @@ export const ControlDock: React.FC<ControlDockProps> = ({
   return (
     <>
       {!tourActive && !selectedTower && (
-        <div role="group" aria-label="Capas del mapa" className="city-layers" lang="es-MX">
+        <div role="group" aria-label="Capas del mapa" lang="es-MX"
+          className="city-layers max-lg:[&>button]:px-1! max-lg:[&_svg]:hidden!">
           {cityLayers.map(({ id, label, Icon }) => (
             <button type="button" key={id} aria-pressed={id === 'avenues' ? avenueState : layers[id]} onClick={() => onToggleLayer(id)}
               title={id === 'avenues' && layers.avenues !== 'all' ? 'Mostrar las 38 avenidas' : label}>
@@ -77,16 +78,16 @@ export const ControlDock: React.FC<ControlDockProps> = ({
             </button>
           ))}
           {hasGoogleTilesKey && onToggleGoogleTiles && (
-            <button
-              type="button"
-              aria-label={copy.googleTilesLabel}
-              title={copy.googleTilesLabel}
-              aria-pressed={useGoogleTiles}
-              onClick={onToggleGoogleTiles}
-            >
-              <Globe2 aria-hidden="true" />
-              <span>{copy.googleTilesLabel}</span>
-            </button>
+            <>
+              <button type="button" aria-pressed={!useGoogleTiles} title="Ciudad 3D 2026"
+                onClick={() => useGoogleTiles && onToggleGoogleTiles()}>
+                <Building2 aria-hidden="true" />Ciudad 3D
+              </button>
+              <button type="button" aria-pressed={useGoogleTiles}
+                onClick={() => !useGoogleTiles && onToggleGoogleTiles()}>
+                <Globe2 aria-hidden="true" />Satélite 3D
+              </button>
+            </>
           )}
         </div>
       )}
