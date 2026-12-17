@@ -1,0 +1,149 @@
+import React from 'react';
+import { ArrowUpRight, Building2, Car, Compass, Globe2, Moon, Mountain, Pause, Play, Sun, Sunset } from 'lucide-react';
+import { HERO_TOWERS, Language, TimeOfDay, TowerId } from '../../data/listings';
+import { t } from '../../data/i18n';
+import { CameraPresetKey } from '../../types/scene';
+
+interface ControlDockProps {
+  lang: Language;
+  timeOfDay: TimeOfDay;
+  activePreset: CameraPresetKey | null;
+  selectedTower: TowerId | null;
+  hoveredTower: TowerId | null;
+  showTraffic: boolean;
+  tourActive: boolean;
+  hasGoogleTilesKey?: boolean;
+  useGoogleTiles?: boolean;
+  onChangeTimeOfDay: (mode: TimeOfDay) => void;
+  onSelectPreset: (preset: CameraPresetKey) => void;
+  onSelectTower: (towerId: TowerId) => void;
+  onHoverTower: (towerId: TowerId | null) => void;
+  onToggleTraffic: () => void;
+  onToggleTour: () => void;
+  onToggleGoogleTiles?: () => void;
+}
+
+export const ControlDock: React.FC<ControlDockProps> = ({
+  lang,
+  timeOfDay,
+  activePreset,
+  selectedTower,
+  hoveredTower,
+  showTraffic,
+  tourActive,
+  hasGoogleTilesKey = false,
+  useGoogleTiles = false,
+  onChangeTimeOfDay,
+  onSelectPreset,
+  onSelectTower,
+  onHoverTower,
+  onToggleTraffic,
+  onToggleTour,
+  onToggleGoogleTiles,
+}) => {
+  const copy = t(lang);
+  const timeModes = [
+    { id: 'day', label: copy.timeDay, Icon: Sun },
+    { id: 'golden', label: copy.timeGolden, Icon: Sunset },
+    { id: 'evening', label: copy.timeEvening, Icon: Moon },
+  ] as const;
+  const cameraModes = [
+    { id: 'overview', label: copy.camOverview, Icon: Compass },
+    { id: 'arboleda', label: copy.camArboleda, Icon: Building2 },
+    { id: 'skylineLow', label: copy.camSkyline, Icon: Mountain },
+  ] as const;
+  const tourLabel = tourActive ? copy.tourStop : copy.tourStart;
+
+  return (
+    <footer className="map-footer">
+      <div className="rail">
+        <div className="rail-towers" role="group" aria-label={copy.towersLabel}>
+          {Object.values(HERO_TOWERS).map(({ id, name }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={selectedTower === id}
+              aria-label={name}
+              title={name}
+              data-hovered={hoveredTower === id}
+              onClick={() => onSelectTower(id)}
+              onMouseEnter={() => onHoverTower(id)}
+              onMouseLeave={() => onHoverTower(null)}
+              onFocus={(e) => {
+                if (e.currentTarget.matches(':focus-visible')) onHoverTower(id);
+              }}
+              onBlur={() => onHoverTower(null)}
+            >
+              <span className="full-name">{name}</span>
+              <span className="short-name">{name.replace(/^Torre /, '')}</span>
+              <ArrowUpRight className="tower-open" aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+        <div className="rail-time" role="group" aria-label={copy.timeOfDayLabel}>
+          {timeModes.map(({ id, label, Icon }) => (
+            <button
+              key={id}
+              type="button"
+              aria-label={label}
+              title={label}
+              aria-pressed={timeOfDay === id}
+              onClick={() => onChangeTimeOfDay(id)}
+            >
+              <Icon aria-hidden="true" />
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
+        <div className="rail-views" role="group" aria-label={copy.cameraLabel}>
+          {cameraModes.map(({ id, label, Icon }) => (
+            <button
+              key={id}
+              type="button"
+              aria-label={label}
+              title={label}
+              aria-pressed={activePreset === id}
+              onClick={() => onSelectPreset(id)}
+            >
+              <Icon aria-hidden="true" />
+              <span>{label}</span>
+            </button>
+          ))}
+          {hasGoogleTilesKey && onToggleGoogleTiles && (
+            <button
+              type="button"
+              aria-label={copy.googleTilesLabel}
+              title={copy.googleTilesLabel}
+              aria-pressed={useGoogleTiles}
+              onClick={onToggleGoogleTiles}
+            >
+              <Globe2 aria-hidden="true" />
+              <span>{copy.googleTilesLabel}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            aria-label={copy.trafficLabel}
+            title={copy.trafficLabel}
+            aria-pressed={showTraffic}
+            onClick={onToggleTraffic}
+          >
+            <Car aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="rail-tour"
+            aria-label={tourLabel}
+            title={tourLabel}
+            aria-pressed={tourActive}
+            onClick={onToggleTour}
+          >
+            {tourActive ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
+            <span>{tourLabel}</span>
+          </button>
+        </div>
+      </div>
+      <p className="discretion">{copy.discretionNote}</p>
+    </footer>
+  );
+};

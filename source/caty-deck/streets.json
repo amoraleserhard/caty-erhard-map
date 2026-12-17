@@ -1,0 +1,486 @@
+[
+ {
+  "number": 1,
+  "name": "Av. Lázaro Cárdenas",
+  "label_markers_px": [
+   [
+    949.0,
+    243.9
+   ],
+   [
+    1259.6,
+    383.9
+   ],
+   [
+    1156.2,
+    328.3
+   ]
+  ]
+ },
+ {
+  "number": 2,
+  "name": "Av. Eugenio Garza Lagüera",
+  "label_markers_px": [
+   [
+    1203.2,
+    397.2
+   ]
+  ]
+ },
+ {
+  "number": 3,
+  "name": "Av. Real San Agustín",
+  "label_markers_px": [
+   [
+    1088.2,
+    337.1
+   ],
+   [
+    1131.2,
+    477.0
+   ]
+  ]
+ },
+ {
+  "number": 4,
+  "name": "Av. José Vasconcelos",
+  "label_markers_px": [
+   [
+    720.0,
+    361.4
+   ],
+   [
+    885.5,
+    348.2
+   ],
+   [
+    1004.2,
+    326.7
+   ],
+   [
+    531.1,
+    310.6
+   ],
+   [
+    625.4,
+    333.3
+   ]
+  ]
+ },
+ {
+  "number": 5,
+  "name": "Alejandría",
+  "label_markers_px": [
+   [
+    1149.6,
+    530.2
+   ]
+  ]
+ },
+ {
+  "number": 6,
+  "name": "Antiguo Camino a San Agustín (Oriente)",
+  "label_markers_px": [
+   [
+    1142.5,
+    580.6
+   ]
+  ]
+ },
+ {
+  "number": 7,
+  "name": "Antiguo Camino a San Agustín (Poniente)",
+  "label_markers_px": [
+   [
+    1117.1,
+    580.6
+   ]
+  ]
+ },
+ {
+  "number": 8,
+  "name": "Av. Colorines",
+  "label_markers_px": [
+   [
+    1074.7,
+    573.9
+   ]
+  ]
+ },
+ {
+  "number": 9,
+  "name": "Av. Alfonso Reyes",
+  "label_markers_px": [
+   [
+    1068.1,
+    439.8
+   ],
+   [
+    922.5,
+    463.8
+   ],
+   [
+    869.1,
+    463.8
+   ],
+   [
+    774.5,
+    439.8
+   ],
+   [
+    707.8,
+    426.5
+   ],
+   [
+    425.0,
+    354.8
+   ],
+   [
+    581.5,
+    383.9
+   ],
+   [
+    284.4,
+    390.5
+   ],
+   [
+    189.3,
+    377.3
+   ]
+  ]
+ },
+ {
+  "number": 10,
+  "name": "Av. Ricardo Margáin",
+  "label_markers_px": [
+   [
+    976.5,
+    390.5
+   ],
+   [
+    954.9,
+    288.9
+   ]
+  ]
+ },
+ {
+  "number": 11,
+  "name": "Av. Roberto Garza Sada",
+  "label_markers_px": [
+   [
+    940.1,
+    502.9
+   ],
+   [
+    872.7,
+    517.0
+   ],
+   [
+    755.9,
+    502.9
+   ]
+  ]
+ },
+ {
+  "number": 12,
+  "name": "Av. Valle de San Ángel",
+  "label_markers_px": [
+   [
+    899.2,
+    549.5
+   ]
+  ]
+ },
+ {
+  "number": 13,
+  "name": "Av. Gómez Morín",
+  "label_markers_px": [
+   [
+    916.6,
+    377.3
+   ],
+   [
+    926.1,
+    297.3
+   ]
+  ]
+ },
+ {
+  "number": 14,
+  "name": "Av. Jerónimo Siller",
+  "label_markers_px": [
+   [
+    849.3,
+    420.2
+   ]
+  ]
+ },
+ {
+  "number": 15,
+  "name": "Bosques del Valle",
+  "label_markers_px": [
+   [
+    799.9,
+    426.8
+   ]
+  ]
+ },
+ {
+  "number": 16,
+  "name": "Av. Fuentes del Valle",
+  "label_markers_px": [
+   [
+    865.6,
+    230.6
+   ]
+  ]
+ },
+ {
+  "number": 17,
+  "name": "Calzada San Pedro / Av. Mauricio Fernández Garza",
+  "label_markers_px": [
+   [
+    817.5,
+    274.5
+   ]
+  ]
+ },
+ {
+  "number": 18,
+  "name": "Calzada del Valle",
+  "label_markers_px": [
+   [
+    843.0,
+    320.1
+   ],
+   [
+    749.5,
+    302.2
+   ]
+  ]
+ },
+ {
+  "number": 19,
+  "name": "Av. Humberto Lobo",
+  "label_markers_px": [
+   [
+    690.2,
+    330.4
+   ]
+  ]
+ },
+ {
+  "number": 20,
+  "name": "Lomas del Valle",
+  "label_markers_px": [
+   [
+    741.9,
+    410.4
+   ]
+  ]
+ },
+ {
+  "number": 21,
+  "name": "Av. Santa Bárbara",
+  "label_markers_px": [
+   [
+    619.4,
+    290.7
+   ]
+  ]
+ },
+ {
+  "number": 22,
+  "name": "Genaro Garza García",
+  "label_markers_px": [
+   [
+    573.0,
+    335.0
+   ]
+  ]
+ },
+ {
+  "number": 23,
+  "name": "2 de Abril",
+  "label_markers_px": [
+   [
+    518.0,
+    348.3
+   ]
+  ]
+ },
+ {
+  "number": 24,
+  "name": "Corregidora",
+  "label_markers_px": [
+   [
+    508.3,
+    282.7
+   ]
+  ]
+ },
+ {
+  "number": 25,
+  "name": "Callejón de los Ayala",
+  "label_markers_px": [
+   [
+    579.1,
+    261.2
+   ]
+  ]
+ },
+ {
+  "number": 26,
+  "name": "Callejón de los Arizpe",
+  "label_markers_px": [
+   [
+    557.5,
+    237.2
+   ]
+  ]
+ },
+ {
+  "number": 27,
+  "name": "Av. Morones Prieto",
+  "label_markers_px": [
+   [
+    417.0,
+    287.7
+   ],
+   [
+    502.5,
+    243.9
+   ],
+   [
+    741.9,
+    224.0
+   ],
+   [
+    837.2,
+    199.2
+   ],
+   [
+    628.8,
+    210.8
+   ],
+   [
+    282.2,
+    323.8
+   ]
+  ]
+ },
+ {
+  "number": 28,
+  "name": "Jiménez",
+  "label_markers_px": [
+   [
+    469.1,
+    313.5
+   ]
+  ]
+ },
+ {
+  "number": 29,
+  "name": "Autopista Monterrey–Saltillo",
+  "label_markers_px": [
+   [
+    468.6,
+    248.0
+   ]
+  ]
+ },
+ {
+  "number": 30,
+  "name": "Av. del Rosario",
+  "label_markers_px": [
+   [
+    679.3,
+    390.5
+   ]
+  ]
+ },
+ {
+  "number": 31,
+  "name": "Av. Conquistadores",
+  "label_markers_px": [
+   [
+    657.3,
+    364.1
+   ]
+  ]
+ },
+ {
+  "number": 32,
+  "name": "Av. Diego Rivera",
+  "label_markers_px": [
+   [
+    1128.1,
+    337.3
+   ]
+  ]
+ },
+ {
+  "number": 33,
+  "name": "Av. San Ángel",
+  "label_markers_px": [
+   [
+    832.7,
+    549.2
+   ]
+  ]
+ },
+ {
+  "number": 34,
+  "name": "Av. Batallón de San Patricio",
+  "label_markers_px": [
+   [
+    1109.4,
+    354.4
+   ],
+   [
+    1149.3,
+    374.7
+   ]
+  ]
+ },
+ {
+  "number": 35,
+  "name": "José Calderón",
+  "label_markers_px": [
+   [
+    350.3,
+    337.1
+   ]
+  ]
+ },
+ {
+  "number": 36,
+  "name": "Av. Francisco Villa",
+  "label_markers_px": [
+   [
+    195.5,
+    433.4
+   ]
+  ]
+ },
+ {
+  "number": 37,
+  "name": "Enrique García Leal",
+  "label_markers_px": [
+   [
+    438.4,
+    199.2
+   ]
+  ]
+ },
+ {
+  "number": 38,
+  "name": "Av. Manuel J. Clouthier",
+  "label_markers_px": [
+   [
+    449.7,
+    157.1
+   ]
+  ]
+ }
+]

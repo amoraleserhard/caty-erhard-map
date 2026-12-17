@@ -1,0 +1,16 @@
+node_modules
+dist
+.DS_Store
+*.log
+.env.local
+.env.*.local
+scripts/preview_*.png
+scripts/dem_tiles/
+scripts/ref_aerial/
+scripts/osm_raw.json
+scripts/sierra_dem_grid.json
+scripts/san_pedro_gis.json
+scripts/walkthrough_clips/
+
+
+source/caty-deck/caty-deck-light.pdf

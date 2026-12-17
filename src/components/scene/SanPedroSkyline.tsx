@@ -1,0 +1,1493 @@
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { Environment, Html, OrbitControls, useGLTF } from '@react-three/drei';
+import { Bloom, BrightnessContrast, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing';
+import { ToneMappingMode } from 'postprocessing';
+import * as THREE from 'three';
+import {
+  HERO_TOWERS,
+  Language,
+  TimeOfDay,
+  TowerId,
+  getListingsForTower,
+} from '../../data/listings';
+import { t } from '../../data/i18n';
+import { CameraPreset, SceneManifest, Vec3 } from '../../types/scene';
+import { Google3DTilesLayer } from './Google3DTilesLayer';
+
+const HAS_GOOGLE_TILES_KEY = Boolean(
+  (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined)?.trim()
+);
+
+const DRACO_DECODER_PATH = '/draco/';
+
+// Always preload the 3 hero towers; preload only the active district layer
+// so Satélite 3D avoids downloading unused fallback terrain/city meshes.
+useGLTF.preload('/models/tower-arbol.glb', DRACO_DECODER_PATH);
+useGLTF.preload('/models/tower-dahlia.glb', DRACO_DECODER_PATH);
+useGLTF.preload('/models/tower-punto-central.glb', DRACO_DECODER_PATH);
+if (HAS_GOOGLE_TILES_KEY) {
+  useGLTF.preload('/models/modern-corridor-2026.glb', DRACO_DECODER_PATH);
+  useGLTF.preload('/models/corridor-landmarks-2026.glb', DRACO_DECODER_PATH);
+  useGLTF.preload('/models/skyline-2026-perimeter.glb', DRACO_DECODER_PATH);
+} else {
+  useGLTF.preload('/models/terrain-and-sierra.glb', DRACO_DECODER_PATH);
+  useGLTF.preload('/models/surrounding-city.glb', DRACO_DECODER_PATH);
+}
+
+interface SanPedroSkylineProps {
+  manifest: SceneManifest;
+  timeOfDay: TimeOfDay;
+  selectedTower: TowerId | null;
+  hoveredTower: TowerId | null;
+  activeCamera: CameraPreset;
+  cameraTrigger: number;
+  showTraffic: boolean;
+  lang: Language;
+  onSelectTower: (towerId: TowerId) => void;
+  onHoverTower: (towerId: TowerId | null) => void;
+  onSceneReady: () => void;
+  tourActive?: boolean;
+  onTourStop?: () => void;
+  onTourTimeOfDay?: (mode: TimeOfDay) => void;
+  useGoogleTiles?: boolean;
+  googleMapsApiKey?: string;
+  paused?: boolean;
+}
+
+interface LightingConfig {
+  zenith: THREE.Color;
+  horizon: THREE.Color;
+  fogColor: THREE.Color;
+  fogDensity: number;
+  environmentIntensity: number;
+  sunPosition: THREE.Vector3;
+  sunIntensity: number;
+  sunColor: THREE.Color;
+  fillIntensity: number;
+  fillColor: THREE.Color;
+  hemiSky: THREE.Color;
+  hemiGround: THREE.Color;
+  hemiIntensity: number;
+  urbanLightIntensity: number;
+  exposure: number;
+  cloud: THREE.Color;
+  water: THREE.Color;
+  halo: number;
+  heroWindowEmissive: number;
+  penthouseEmissive: number;
+  contextWindowEmissive: number;
+  bloomIntensity: number;
+  bloomThreshold: number;
+}
+
+const COLOR_PENTHOUSE = new THREE.Color('#ffc26f');
+const COLOR_WARM = new THREE.Color('#ffce89');
+const COLOR_SOFT = new THREE.Color('#ffe2b5');
+const COLOR_CONTEXT = new THREE.Color('#f5cb8b');
+const COLOR_HIGHLIGHT = new THREE.Color('#c8a97e');
+
+// Fog density is per world unit (5 m). At noon the air veils about 2% of
+// the near district and 36–71% of the ridges 6–10 km across the valley.
+const LIGHTING_PRESETS: Record<TimeOfDay, LightingConfig> = {
+  day: {
+    zenith: new THREE.Color('#4a7bb0'),
+    horizon: new THREE.Color('#d6e2ec'),
+    fogColor: new THREE.Color('#b4c6d9'),
+    fogDensity: 0.00076,
+    environmentIntensity: 0.38,
+    sunPosition: new THREE.Vector3(300, 445, 145),
+    sunIntensity: 2.65,
+    sunColor: new THREE.Color('#fff4e6'),
+    fillIntensity: 0.68,
+    fillColor: new THREE.Color('#b8d0e8'),
+    hemiSky: new THREE.Color('#deebfa'),
+    hemiGround: new THREE.Color('#827769'),
+    hemiIntensity: 1.04,
+    urbanLightIntensity: 0,
+    exposure: 1.0,
+    cloud: new THREE.Color('#fffaf3'),
+    water: new THREE.Color('#254e55'),
+    halo: 0,
+    heroWindowEmissive: 0.035,
+    penthouseEmissive: 0.06,
+    contextWindowEmissive: 0.015,
+    bloomIntensity: 0.09,
+    bloomThreshold: 1.08,
+  },
+  golden: {
+    zenith: new THREE.Color('#536f99'),
+    horizon: new THREE.Color('#efc7ad'),
+    fogColor: new THREE.Color('#d9b2a1'),
+    fogDensity: 0.00088,
+    environmentIntensity: 0.34,
+    sunPosition: new THREE.Vector3(-460, 85, 94),
+    sunIntensity: 3.15,
+    sunColor: new THREE.Color('#ffcb98'),
+    fillIntensity: 0.83,
+    fillColor: new THREE.Color('#a7bede'),
+    hemiSky: new THREE.Color('#cbd8ed'),
+    hemiGround: new THREE.Color('#80665a'),
+    hemiIntensity: 1.02,
+    urbanLightIntensity: 10,
+    exposure: 1.04,
+    cloud: new THREE.Color('#f6d5ba'),
+    water: new THREE.Color('#293f49'),
+    halo: 0.32,
+    heroWindowEmissive: 0.45,
+    penthouseEmissive: 0.72,
+    contextWindowEmissive: 0.28,
+    bloomIntensity: 0.15,
+    bloomThreshold: 1.0,
+  },
+  evening: {
+    zenith: new THREE.Color('#1b2b56'),
+    horizon: new THREE.Color('#64749a'),
+    fogColor: new THREE.Color('#505e84'),
+    fogDensity: 0.00072,
+    environmentIntensity: 0.29,
+    sunPosition: new THREE.Vector3(-340, 110, -185),
+    sunIntensity: 0.88,
+    sunColor: new THREE.Color('#9bb6e2'),
+    fillIntensity: 0.51,
+    fillColor: new THREE.Color('#748fbe'),
+    hemiSky: new THREE.Color('#788fbc'),
+    hemiGround: new THREE.Color('#423d49'),
+    hemiIntensity: 0.84,
+    urbanLightIntensity: 26,
+    exposure: 1.1,
+    cloud: new THREE.Color('#8290af'),
+    water: new THREE.Color('#152c3b'),
+    halo: 0.76,
+    heroWindowEmissive: 0.88,
+    penthouseEmissive: 1.15,
+    contextWindowEmissive: 0.62,
+    bloomIntensity: 0.22,
+    bloomThreshold: 0.98,
+  },
+};
+
+// One set of linear-space uniforms drives the sky and every pool. The models
+// retain these references throughout a lighting change, including during a tour.
+function createAtmosphere(mode: TimeOfDay) {
+  const cfg = LIGHTING_PRESETS[mode];
+  return {
+    uTime: { value: 0 },
+    uHorizon: { value: cfg.horizon.clone() },
+    uZenith: { value: cfg.zenith.clone() },
+    uCloud: { value: cfg.cloud.clone() },
+    uWater: { value: cfg.water.clone() },
+    uSun: { value: cfg.sunPosition.clone().normalize() },
+    uSunColor: { value: cfg.sunColor.clone() },
+    uNight: { value: mode === 'evening' ? 1 : 0 },
+  };
+}
+
+type Atmosphere = ReturnType<typeof createAtmosphere>;
+
+const skyRadiance = /* glsl */ `
+  uniform float uTime, uNight;
+  uniform vec3 uHorizon, uZenith, uSun, uSunColor;
+
+  vec3 skyColor(vec3 ray) {
+    float elevation = max(ray.y, 0.0);
+    float alignment = max(dot(ray, uSun), 0.0);
+    vec3 sky = mix(uHorizon, uZenith, 1.0 - exp(-3.4 * elevation));
+    float glow = 0.17 * pow(alignment, 9.0) + 0.54 * pow(alignment, 95.0);
+    return sky + uSunColor * glow * (1.0 - uNight);
+  }
+`;
+
+function createPoolMaterial(name: string, atmosphere: Atmosphere) {
+  return new THREE.ShaderMaterial({
+    name,
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...atmosphere },
+    fog: true,
+    vertexShader: /* glsl */ `
+      #include <fog_pars_vertex>
+      varying vec3 vWorld;
+      void main() {
+        vec4 world = modelMatrix * vec4(position, 1.0);
+        vWorld = world.xyz;
+        vec4 mvPosition = viewMatrix * world;
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      ${skyRadiance}
+      #include <fog_pars_fragment>
+      uniform vec3 uWater;
+      varying vec3 vWorld;
+
+      // Attenuate subpixel wave trains before they turn into distant sparkle noise.
+      vec2 ripple(vec2 direction, float rate) {
+        float phase = dot(vWorld.xz, direction) + rate * uTime;
+        return normalize(direction) * cos(phase) * (1.0 - smoothstep(1.0, 3.1, fwidth(phase)));
+      }
+      void main() {
+        vec2 slope = ripple(vec2(3.8, 1.6), 1.1) * 0.032
+                   + ripple(vec2(-2.0, 6.4), -1.6) * 0.023
+                   + ripple(vec2(8.8, 5.7), 1.8) * 0.014;
+        vec3 N = normalize(vec3(slope.x, 1.0, slope.y));
+        vec3 V = normalize(cameraPosition - vWorld);
+        vec3 R = reflect(-V, N);
+        float fresnel = 0.028 + 0.94 * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 5.0);
+        float sun = max(dot(R, uSun), 0.0);
+        vec3 water = mix(uWater * (0.92 + slope.y), skyColor(R), fresnel);
+        water += uSunColor * (0.19 * pow(sun, 54.0) + 1.18 * pow(sun, 350.0)) * (1.0 - uNight);
+        gl_FragColor = vec4(water, 1.0);
+        #include <fog_fragment>
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+}
+
+// Capture the same cloud deck once per preset. A snapshot uses the destination
+// light even when the visible sky is still interpolating from the previous shot.
+const SkyEnvironment = React.memo(function SkyEnvironment({ mode }: { mode: TimeOfDay }) {
+  const snapshot = useMemo(() => createAtmosphere(mode), [mode]);
+  return (
+    <Environment resolution={256} frames={1} environmentIntensity={LIGHTING_PRESETS[mode].environmentIntensity}>
+      <AtmosphericClouds atmosphere={snapshot} />
+    </Environment>
+  );
+});
+
+// Only the distant DEM needs directional airlight. Use radial distance here so
+// a ridge keeps the same contrast as it moves across the camera's field of view.
+function addValleyHaze(mat: THREE.MeshStandardMaterial, atmosphere: Atmosphere) {
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uHorizon = atmosphere.uHorizon;
+    shader.uniforms.uSun = atmosphere.uSun;
+    shader.uniforms.uSunColor = atmosphere.uSunColor;
+    shader.uniforms.uNight = atmosphere.uNight;
+    shader.fragmentShader = `
+      uniform vec3 uHorizon, uSun, uSunColor;
+      uniform float uNight;
+      ${shader.fragmentShader}
+    `.replace('#include <fog_fragment>', /* glsl */ `
+      #if defined(USE_FOG) && defined(FOG_EXP2)
+        vec3 ray = transformDirectionByInverseViewMatrix(-vViewPosition, viewMatrix);
+        float distanceToEye = length(vViewPosition);
+        // Keep the near slopes clear and soften the skyline toward the horizon.
+        float lowAir = 1.0 - smoothstep(0.04, 0.32, abs(ray.y));
+        float opticalDepth = fogDensity * distanceToEye
+          * (1.0 + 0.12 * lowAir * smoothstep(260.0, 850.0, distanceToEye));
+        float haze = 1.0 - exp(-opticalDepth * opticalDepth);
+        float forwardScatter = pow(max(dot(ray, uSun), 0.0), 8.0) * (1.0 - uNight);
+        vec3 air = mix(fogColor, uHorizon, 0.6 * smoothstep(0.65, 1.5, opticalDepth));
+        air += uSunColor * (0.18 * forwardScatter);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, air, haze);
+      #else
+        #include <fog_fragment>
+      #endif
+    `);
+  };
+}
+
+function cloneAndBucketScene(source: THREE.Object3D, receiveOnly: boolean, atmosphere: Atmosphere) {
+  const scene = source.clone(true);
+  const materials = new Map<THREE.Material, THREE.Material>();
+  const reflective: THREE.MeshStandardMaterial[] = [];
+  const windows: THREE.MeshStandardMaterial[] = [];
+  const soft: THREE.MeshStandardMaterial[] = [];
+  const penthouse: THREE.MeshStandardMaterial[] = [];
+  const context: THREE.MeshStandardMaterial[] = [];
+  const facades: THREE.MeshStandardMaterial[] = [];
+  const lamps: THREE.MeshStandardMaterial[] = [];
+
+  function register(original: THREE.Material) {
+    const previous = materials.get(original);
+    if (previous) return previous;
+    const { name } = original;
+    const mat = name.includes('Water_Pool')
+      ? createPoolMaterial(name, atmosphere)
+      : original.clone();
+    materials.set(original, mat);
+    if (!(mat instanceof THREE.MeshStandardMaterial)) return mat;
+
+    if (name.includes('Sierra_Esri')) addValleyHaze(mat, atmosphere);
+    const bronze = name.includes('Facade_Bronze');
+    const railing = name.includes('Railing_Glass') || name.includes('Glass_Balustrade');
+    const archGlass = !railing && name.includes('Glass');
+    if (bronze || railing || archGlass || name.includes('WindowGlow_')) {
+      mat.envMapIntensity = bronze ? 0.52 : railing ? 0.72 : archGlass ? 1.08 : 0.86;
+      mat.roughness = bronze ? 0.32 : railing ? 0.14 : THREE.MathUtils.clamp(mat.roughness, 0.105, 0.18);
+      reflective.push(mat);
+    }
+
+    const addGlow = (bucket: THREE.MeshStandardMaterial[], color: THREE.Color) => {
+      mat.emissive.copy(color);
+      mat.emissiveIntensity = 0;
+      if (bucket !== facades) mat.toneMapped = false;
+      bucket.push(mat);
+    };
+    if (name.includes('WindowGlow_Penthouse')) addGlow(penthouse, COLOR_PENTHOUSE);
+    else if (name.includes('WindowGlow_Warm')) addGlow(windows, COLOR_WARM);
+    else if (name.includes('WindowGlow_Soft')) addGlow(soft, COLOR_SOFT);
+    else if (name.includes('ContextWindowGlow')) addGlow(context, COLOR_CONTEXT);
+    else if (name.includes('PromenadeLight')) addGlow(lamps, COLOR_WARM);
+    else if (bronze || name.includes('Facade_Travertine')) addGlow(facades, COLOR_HIGHLIGHT);
+    return mat;
+  }
+
+  scene.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return;
+    obj.receiveShadow = true;
+    obj.castShadow = !receiveOnly;
+    obj.material = Array.isArray(obj.material) ? obj.material.map(register) : register(obj.material);
+  });
+  return { scene, materials, reflective, windows, soft, penthouse, context, facades, lamps };
+}
+
+function fadeEmission(bucket: THREE.MeshStandardMaterial[], target: number, k: number) {
+  if (!bucket.length) return;
+  const current = bucket[0].emissiveIntensity;
+  if (Math.abs(current - target) < 0.001) return;
+  const value = THREE.MathUtils.lerp(current, target, k);
+  for (const mat of bucket) mat.emissiveIntensity = value;
+}
+
+interface ModelProps {
+  url: string;
+  timeOfDay: TimeOfDay;
+  atmosphere: Atmosphere;
+}
+
+function useSceneModel({ url, timeOfDay, atmosphere }: ModelProps, receiveOnly: boolean, boost = 0) {
+  const { scene } = useGLTF(url, DRACO_DECODER_PATH);
+  const model = useMemo(
+    () => cloneAndBucketScene(scene, receiveOnly, atmosphere),
+    [scene, receiveOnly, atmosphere]
+  );
+  useEffect(() => () => model.materials.forEach((mat) => mat.dispose()), [model]);
+
+  useFrame(({ scene: world }, delta) => {
+    // Three uses scene.environmentIntensity unless the material owns an explicit map.
+    // Borrow the portal's texture without taking ownership of its lifetime.
+    if (model.reflective.length && model.reflective[0].envMap !== world.environment) {
+      for (const mat of model.reflective) mat.envMap = world.environment;
+    }
+    const cfg = LIGHTING_PRESETS[timeOfDay];
+    const k = 1 - Math.exp(-3.8 * delta);
+    fadeEmission(model.context, cfg.contextWindowEmissive, k);
+    fadeEmission(model.windows, cfg.heroWindowEmissive + boost * 0.09, k);
+    fadeEmission(model.soft, cfg.heroWindowEmissive * 0.78 + boost * 0.07, k);
+    fadeEmission(model.penthouse, cfg.penthouseEmissive + boost * 0.12, k);
+    fadeEmission(model.facades, boost * 0.045, k);
+    fadeEmission(model.lamps, cfg.halo * 1.7, k);
+  });
+  return model.scene;
+}
+
+class OptionalPerimeter extends React.Component<React.PropsWithChildren> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+function DistrictModel(props: ModelProps) {
+  const scene = useSceneModel(props, props.url === '/models/terrain-and-sierra.glb');
+  return <primitive object={scene} dispose={null} />;
+}
+
+const CAMERA_FOV = 40;
+
+function towerCrown(anchor: SceneManifest['towers'][TowerId]): Vec3 {
+  // The exported pin includes vertical clearance for the old floating badge.
+  return [anchor.pinPosition[0], anchor.center[1] + anchor.heightUnits / 2, anchor.pinPosition[2]];
+}
+
+// Project the overview once on resize. Reserve the expanded label height, so
+// hovering never moves a neighbouring pin. The needles stay attached at the base.
+function overviewPins(manifest: SceneManifest, width: number, height: number) {
+  const { position, target } = manifest.cameraPresets.overview;
+  const camera = new THREE.PerspectiveCamera(CAMERA_FOV, width / height);
+  camera.position.fromArray(position);
+  camera.lookAt(...target);
+  camera.updateMatrixWorld();
+  const pins = (Object.keys(manifest.towers) as TowerId[]).map((id) => {
+    const point = new THREE.Vector3(...towerCrown(manifest.towers[id])).project(camera);
+    const stem = id === 'torre-arbol' ? 40 : 24;
+    return { id, x: point.x * width / 2, bottom: -point.y * height / 2 - stem, stem };
+  });
+  pins.sort((a, b) => b.bottom - a.bottom);
+  for (const [i, pin] of pins.entries()) {
+    for (let j = 0; j < i; j++) {
+      const lower = pins[j];
+      if (Math.abs(lower.x - pin.x) >= 124) continue;
+      const lift = Math.max(0, Math.ceil(pin.bottom - lower.bottom + 40));
+      pin.stem += lift;
+      pin.bottom -= lift;
+    }
+  }
+  return pins;
+}
+
+function HeroTowers({
+  manifest, atmosphere, timeOfDay, selectedTower, hoveredTower, tourActive, lang, onSelectTower, onHoverTower,
+}: Pick<SanPedroSkylineProps,
+  'manifest' | 'timeOfDay' | 'selectedTower' | 'hoveredTower' | 'tourActive' | 'lang' | 'onSelectTower' | 'onHoverTower'
+> & { atmosphere: Atmosphere }) {
+  const { width, height } = useThree((state) => state.size);
+  const pins = useMemo(() => overviewPins(manifest, width, height), [manifest, width, height]);
+  return pins.map(({ id: towerId, stem }) => (
+    <HeroTowerModel
+      key={towerId}
+      towerId={towerId}
+      anchor={manifest.towers[towerId]}
+      stem={stem}
+      atmosphere={atmosphere}
+      timeOfDay={timeOfDay}
+      isSelected={selectedTower === towerId}
+      isHovered={hoveredTower === towerId}
+      showPin={!selectedTower && !tourActive}
+      lang={lang}
+      onSelect={() => onSelectTower(towerId)}
+      onHover={(h) => onHoverTower(h ? towerId : null)}
+    />
+  ));
+}
+
+function StandaloneHeroMesh({
+  url,
+  timeOfDay,
+  atmosphere,
+  emphasis,
+  onSelect,
+  onHover,
+}: {
+  url: string;
+  timeOfDay: TimeOfDay;
+  atmosphere: Atmosphere;
+  emphasis: number;
+  onSelect: () => void;
+  onHover: (hovered: boolean) => void;
+}) {
+  const scene = useSceneModel({ url, timeOfDay, atmosphere }, false, emphasis);
+  return (
+    <primitive
+      object={scene}
+      dispose={null}
+      onClick={(e: { stopPropagation: () => void; delta: number }) => {
+        e.stopPropagation();
+        if (e.delta <= 3) onSelect();
+      }}
+      onPointerOver={(e: { stopPropagation: () => void }) => {
+        e.stopPropagation();
+        onHover(true);
+      }}
+      onPointerOut={(e: { stopPropagation: () => void }) => {
+        e.stopPropagation();
+        onHover(false);
+      }}
+    />
+  );
+}
+
+function HeroTowerModel({
+  towerId,
+  anchor,
+  stem,
+  atmosphere,
+  timeOfDay,
+  isSelected,
+  isHovered,
+  showPin,
+  lang,
+  onSelect,
+  onHover,
+}: {
+  towerId: TowerId;
+  anchor: SceneManifest['towers'][TowerId];
+  stem: number;
+  atmosphere: Atmosphere;
+  timeOfDay: TimeOfDay;
+  isSelected: boolean;
+  isHovered: boolean;
+  showPin: boolean;
+  lang: Language;
+  onSelect: () => void;
+  onHover: (hovered: boolean) => void;
+}) {
+  const meta = HERO_TOWERS[towerId];
+  const listings = getListingsForTower(towerId);
+  const copy = t(lang);
+  const emphasis = isSelected ? 1 : isHovered ? 0.65 : 0;
+
+  return (
+    <group>
+      {anchor.modelUrl ? (
+        <StandaloneHeroMesh
+          url={anchor.modelUrl}
+          timeOfDay={timeOfDay}
+          atmosphere={atmosphere}
+          emphasis={emphasis}
+          onSelect={onSelect}
+          onHover={onHover}
+        />
+      ) : (
+        <mesh
+          position={anchor.center}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (e.delta <= 3) onSelect();
+          }}
+          onPointerOver={(e) => {
+            e.stopPropagation();
+            onHover(true);
+          }}
+          onPointerOut={(e) => {
+            e.stopPropagation();
+            onHover(false);
+          }}
+        >
+          <boxGeometry args={[6.4, anchor.heightUnits, 6.4]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        </mesh>
+      )}
+
+      {showPin && (
+        <Html
+          position={towerCrown(anchor)}
+          className="flex w-max flex-col items-center"
+          style={{ transform: 'translate(-50%, -100%)', pointerEvents: 'none' }}
+          zIndexRange={[18, 0]}
+        >
+          <button
+            type="button"
+            aria-label={`${meta.name}, ${copy.unitsCount(listings.length)}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onHover(false);
+              onSelect();
+            }}
+            onMouseEnter={() => onHover(true)}
+            onMouseLeave={() => onHover(false)}
+            className="group pointer-events-auto cursor-pointer rounded-sm border-b border-[#d8b683]/60 bg-[#0b0e14]/45 px-2.5 py-0.5 whitespace-nowrap text-[#fffaf1] backdrop-blur-md transition-colors select-none hover:border-[#f3d5a4] focus-visible:outline focus-visible:outline-[#f3d5a4]"
+            style={{ textShadow: '0 1px 3px rgba(4, 9, 16, 0.8)' }}
+          >
+            <span className="font-serif-editorial block text-[15px] leading-[18px] font-medium tracking-wide">
+              {meta.name}
+            </span>
+            <span
+              className={`text-[8px] leading-3 tracking-[0.14em] text-[#f5d9ac] uppercase group-focus-visible:block ${isHovered ? 'block' : 'hidden'}`}
+            >
+              {copy.unitsCount(listings.length)}
+            </span>
+          </button>
+          <span
+            aria-hidden="true"
+            className={`w-px bg-[#d8b683]/90 ${towerId === 'torre-arbol' ? 'h-10' : 'h-6'}`}
+            style={{ minHeight: stem }}
+          />
+          <span
+            aria-hidden="true"
+            className="absolute bottom-0 size-[5px] translate-y-1/2 rounded-full bg-[#f2d6a6] shadow-[0_0_6px_1px_rgba(216,182,131,0.7)]"
+          />
+        </Html>
+      )}
+    </group>
+  );
+}
+
+function TrafficFlow({
+  paths,
+  timeOfDay,
+  visible,
+}: {
+  paths: SceneManifest['trafficPaths'];
+  timeOfDay: TimeOfDay;
+  visible: boolean;
+}) {
+  const curves = useMemo(() => {
+    return paths
+      .filter((p) => p.points.length >= 2)
+      .map((p) => ({
+        name: p.name,
+        curve: new THREE.CatmullRomCurve3(
+          p.points.map((pt) => new THREE.Vector3(pt[0], pt[1] + 0.22, pt[2]))
+        ),
+      }));
+  }, [paths]);
+
+  const carsPerPath = 9;
+  const totalCars = curves.length * carsPerPath;
+  const bodyRef = useRef<THREE.InstancedMesh>(null);
+  const cabinRef = useRef<THREE.InstancedMesh>(null);
+  const headRef = useRef<THREE.InstancedMesh>(null);
+  const tailRef = useRef<THREE.InstancedMesh>(null);
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const pos = useMemo(() => new THREE.Vector3(), []);
+  const tan = useMemo(() => new THREE.Vector3(), []);
+  const up = useMemo(() => new THREE.Vector3(0, 1, 0), []);
+  const lookTarget = useMemo(() => new THREE.Vector3(), []);
+
+  const seeds = useMemo(() => {
+    const palette = ['#1b1f26', '#d8d5ce', '#3c434d', '#8e939b', '#272420', '#c7bca8'];
+    const out: { curveIdx: number; offset: number; speed: number; color: string; isSuv: boolean }[] = [];
+    for (let c = 0; c < curves.length; c++) {
+      for (let i = 0; i < carsPerPath; i++) {
+        const hash = c * 13 + i * 7;
+        out.push({
+          curveIdx: c,
+          offset: (i / carsPerPath + ((c * 0.19 + i * 0.041) % 0.11)) % 1,
+          speed: 0.015 + (hash % 5) * 0.0024,
+          color: palette[hash % palette.length],
+          isSuv: hash % 3 === 0,
+        });
+      }
+    }
+    return out;
+  }, [curves.length]);
+
+  useEffect(() => {
+    if (!bodyRef.current) return;
+    const col = new THREE.Color();
+    for (let i = 0; i < seeds.length; i++) {
+      col.set(seeds[i].color);
+      bodyRef.current.setColorAt(i, col);
+    }
+    if (bodyRef.current.instanceColor) {
+      bodyRef.current.instanceColor.needsUpdate = true;
+    }
+  }, [seeds, visible]);
+
+  useFrame(({ clock }) => {
+    if (
+      !visible ||
+      !bodyRef.current ||
+      !cabinRef.current ||
+      !headRef.current ||
+      !tailRef.current ||
+      curves.length === 0
+    ) {
+      return;
+    }
+    const elapsed = clock.elapsedTime;
+    for (let i = 0; i < seeds.length; i++) {
+      const s = seeds[i];
+      const u = (s.offset + elapsed * s.speed) % 1;
+      const entry = curves[s.curveIdx];
+      entry.curve.getPointAt(u, pos);
+      entry.curve.getTangentAt(u, tan).normalize();
+
+      // Ground-hugging vehicle chassis (~1.9m wide x 1.0m body x 4.5m long)
+      const len = s.isSuv ? 0.96 : 0.88;
+      const bodyH = s.isSuv ? 0.2 : 0.16;
+      dummy.position.copy(pos);
+      lookTarget.copy(dummy.position).add(tan);
+      dummy.up.copy(up);
+      dummy.lookAt(lookTarget);
+      dummy.scale.set(0.38, bodyH, len);
+      dummy.updateMatrix();
+      bodyRef.current.setMatrixAt(i, dummy.matrix);
+
+      // Tinted cabin greenhouse slightly aft of center
+      dummy.position.copy(pos).addScaledVector(up, bodyH * 0.72).addScaledVector(tan, -0.06);
+      lookTarget.copy(dummy.position).add(tan);
+      dummy.lookAt(lookTarget);
+      dummy.scale.set(0.32, s.isSuv ? 0.15 : 0.12, len * 0.56);
+      dummy.updateMatrix();
+      cabinRef.current.setMatrixAt(i, dummy.matrix);
+
+      // Subtle headlights at front bumper
+      dummy.position.copy(pos).addScaledVector(tan, len * 0.52).addScaledVector(up, 0.02);
+      lookTarget.copy(dummy.position).add(tan);
+      dummy.lookAt(lookTarget);
+      dummy.scale.set(0.28, 0.07, 0.14);
+      dummy.updateMatrix();
+      headRef.current.setMatrixAt(i, dummy.matrix);
+
+      // Subtle crimson taillights at rear bumper
+      dummy.position.copy(pos).addScaledVector(tan, -len * 0.52).addScaledVector(up, 0.03);
+      lookTarget.copy(dummy.position).add(tan);
+      dummy.lookAt(lookTarget);
+      dummy.scale.set(0.26, 0.065, 0.1);
+      dummy.updateMatrix();
+      tailRef.current.setMatrixAt(i, dummy.matrix);
+    }
+    bodyRef.current.instanceMatrix.needsUpdate = true;
+    cabinRef.current.instanceMatrix.needsUpdate = true;
+    headRef.current.instanceMatrix.needsUpdate = true;
+    tailRef.current.instanceMatrix.needsUpdate = true;
+  });
+
+  if (!visible || totalCars === 0) return null;
+
+  const isDark = timeOfDay === 'evening';
+  const isGolden = timeOfDay === 'golden';
+  const headOpacity = isDark ? 0.94 : isGolden ? 0.72 : 0.25;
+  const tailOpacity = isDark ? 0.88 : isGolden ? 0.64 : 0.22;
+
+  return (
+    <group>
+      <instancedMesh ref={bodyRef} args={[undefined, undefined, totalCars]}>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshStandardMaterial roughness={0.28} metalness={0.55} />
+      </instancedMesh>
+      <instancedMesh ref={cabinRef} args={[undefined, undefined, totalCars]}>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshStandardMaterial color="#101722" roughness={0.12} metalness={0.75} />
+      </instancedMesh>
+      <instancedMesh ref={headRef} args={[undefined, undefined, totalCars]}>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshBasicMaterial
+          color={isDark ? '#fff1cc' : '#fff8e8'}
+          transparent
+          opacity={headOpacity}
+          toneMapped={false}
+        />
+      </instancedMesh>
+      <instancedMesh ref={tailRef} args={[undefined, undefined, totalCars]}>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshBasicMaterial
+          color="#e83b30"
+          transparent
+          opacity={tailOpacity}
+          toneMapped={false}
+        />
+      </instancedMesh>
+    </group>
+  );
+}
+
+function AtmosphericClouds({ atmosphere }: { atmosphere: Atmosphere }) {
+  const material = useMemo(() => new THREE.ShaderMaterial({
+    uniforms: atmosphere,
+    side: THREE.BackSide,
+    depthWrite: false,
+    vertexShader: /* glsl */ `
+      varying vec3 vRay;
+      void main() {
+        vRay = position;
+        // Ignore translation and project the dome onto the far depth plane.
+        vec4 clip = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0);
+        gl_Position = clip.xyww;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      ${skyRadiance}
+      uniform vec3 uCloud;
+      varying vec3 vRay;
+
+      float hash21(vec2 p) {
+        vec3 p3 = fract(p.xyx * 0.1031);
+        p3 += dot(p3, p3.yzx + 33.33);
+        return fract((p3.x + p3.y) * p3.z);
+      }
+      float noise2d(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash21(i), hash21(i + vec2(1, 0)), f.x),
+                   mix(hash21(i + vec2(0, 1)), hash21(i + vec2(1)), f.x), f.y);
+      }
+      float fbm(vec2 p) {
+        float sum = 0.0, weight = 0.52;
+        for (int i = 0; i < 5; i++) {
+          sum += weight * noise2d(p);
+          p = mat2(1.72, 1.07, -1.07, 1.72) * p + 5.3;
+          weight *= 0.49;
+        }
+        return sum;
+      }
+      void main() {
+        vec3 ray = normalize(vRay);
+        vec3 sky = skyColor(ray);
+        float sun = max(dot(ray, uSun), 0.0);
+        float disc = smoothstep(0.999981, 0.999995, sun);
+        sky += disc * uSunColor * 4.0 * (1.0 - uNight);
+        // Darker ground bounce below the horizon keeps the reflected sky off soffits.
+        sky = mix(sky, uHorizon * vec3(0.14, 0.13, 0.12), smoothstep(0.0, 0.32, -ray.y));
+
+        if (ray.y > 0.0) {
+          // Project onto a high cloud deck. An unbounded wind offset avoids UV seams.
+          vec2 uv = ray.xz / (ray.y + 0.085);
+          vec2 wind = vec2(0.003, -0.001) * uTime;
+          vec2 p = uv * vec2(0.62, 1.28) + wind;
+          p.y += 0.48 * noise2d(p * 0.74 - wind * 0.35);
+          float density = fbm(p);
+          float cover = smoothstep(0.49, 0.77, density) * smoothstep(0.01, 0.16, ray.y);
+          float edge = 1.0 - smoothstep(0.51, 0.74, density);
+          vec3 cloud = uCloud * (0.8 + edge * 0.28 + 0.31 * pow(sun, 6.0));
+          // Thin, stretched high cloud above the slower, denser lower deck.
+          vec2 streak = uv * vec2(0.53, 4.5) + wind * 1.6 + density * 0.8;
+          float cirrus = smoothstep(0.51, 0.88, noise2d(streak)) * smoothstep(0.05, 0.35, ray.y);
+          sky = mix(sky, uCloud, cirrus * mix(0.14, 0.045, uNight));
+          sky = mix(sky, cloud, cover * mix(0.58, 0.24, uNight));
+
+          if (uNight > 0.0 && ray.y > 0.08) {
+            // Fixed celestial coordinates with a sparse range of stellar magnitudes.
+            vec2 grid = ray.xz / (1.0 + ray.y) * 185.0;
+            vec2 cell = floor(grid);
+            float seed = hash21(cell);
+            vec2 point = fract(grid) - 0.2 - 0.6 * vec2(hash21(cell + 13.0), hash21(cell + 2.0));
+            float star = (1.0 - smoothstep(0.0, 0.13, length(point))) * smoothstep(0.974, 1.0, seed);
+            float light = 0.34 + 0.025 * sin(seed * 630.0 + uTime * (0.6 + seed));
+            sky += star * light * uNight * smoothstep(0.08, 0.34, ray.y) * (1.0 - cover);
+          }
+        }
+        gl_FragColor = vec4(sky, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  }), [atmosphere]);
+  useEffect(() => () => material.dispose(), [material]);
+
+  return (
+    <mesh frustumCulled={false} renderOrder={1000}>
+      <sphereGeometry args={[1, 32, 16]} />
+      <primitive object={material} attach="material" />
+    </mesh>
+  );
+}
+
+function makeGlowTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext('2d')!;
+  const falloff = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  falloff.addColorStop(0, 'rgba(255,255,255,1)');
+  falloff.addColorStop(0.1, 'rgba(255,255,255,0.78)');
+  falloff.addColorStop(0.27, 'rgba(255,255,255,0.32)');
+  falloff.addColorStop(0.6, 'rgba(255,255,255,0.075)');
+  falloff.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = falloff;
+  ctx.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(canvas);
+}
+
+const BEACON_POSITIONS_CORE = new Float32Array([
+  11.75, 31.8, 26.74,
+  -16.36, 27.6, 46.54,
+]);
+
+const BEACON_POSITIONS_ALL = new Float32Array([
+  11.75, 31.8, 26.74,
+  -16.36, 27.6, 46.54,
+  97.14, 34, -56.5,
+  584, 56.8, 73.3,
+  517.8, 47.5, -15.6,
+]);
+
+function CrownBeacons({
+  atmosphere,
+  includePerimeter,
+}: {
+  atmosphere: Atmosphere;
+  includePerimeter: boolean;
+}) {
+  const uniforms = useMemo(() => ({ uTime: atmosphere.uTime }), [atmosphere]);
+  const positions = includePerimeter ? BEACON_POSITIONS_ALL : BEACON_POSITIONS_CORE;
+  return (
+    <points key={includePerimeter ? 'all' : 'core'}>
+      <bufferGeometry>
+        <bufferAttribute attach="attributes-position" args={[positions, 3]} />
+      </bufferGeometry>
+      <shaderMaterial
+        uniforms={uniforms}
+        transparent
+        depthWrite={false}
+        blending={THREE.AdditiveBlending}
+        vertexShader={`
+          uniform float uTime;
+          varying float pulse;
+          void main() {
+            vec4 view = modelViewMatrix * vec4(position, 1.0);
+            gl_Position = projectionMatrix * view;
+            gl_PointSize = clamp(540.0 / max(1.0, -view.z), 3.0, 6.0);
+            pulse = 0.08 + 0.92 * pow(0.5 + 0.5 * sin(uTime * 2.35 + position.x * 0.13), 3.0);
+          }
+        `}
+        fragmentShader={`
+          varying float pulse;
+          void main() {
+            vec2 d = gl_PointCoord - 0.5;
+            float r2 = dot(d, d);
+            float glow = exp(-48.0 * r2) + 0.14 * exp(-14.0 * r2);
+            gl_FragColor = vec4(1.9, 0.035, 0.012, glow * pulse);
+          }
+        `}
+      />
+    </points>
+  );
+}
+
+function PaseoLights({ manifest, terrain }: {
+  manifest: SceneManifest;
+  terrain: React.RefObject<THREE.Group | null>;
+}) {
+  const lights = useRef<THREE.InstancedMesh>(null);
+  const texture = useMemo(makeGlowTexture, []);
+  useEffect(() => () => texture.dispose(), [texture]);
+  const samples = useMemo(() => {
+    const positions: THREE.Vector3[] = [];
+    for (const { name, points } of manifest.trafficPaths) {
+      if (!name.startsWith('Roble ') && !name.startsWith('Ricardo Margáin ')) continue;
+      // Match the exported lamp posts on the right shoulder of each carriageway.
+      const offset = name.startsWith('Roble ') ? 0.69 : 1.01;
+      for (let i = 1; i < points.length - 1; i += 3) {
+        const [x, y, z] = points[i];
+        if (Math.max(Math.abs(x), Math.abs(z)) > 188) continue;
+        const dx = points[i + 1][0] - points[i - 1][0];
+        const dz = points[i + 1][2] - points[i - 1][2];
+        const k = offset / Math.max(0.001, Math.hypot(dx, dz));
+        positions.push(new THREE.Vector3(x - dz * k, y, z + dx * k));
+      }
+    }
+    return positions;
+  }, [manifest]);
+  const probe = useMemo(() => ({
+    ray: Object.assign(new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0), 0, 4), {
+      firstHitOnly: true,
+    }),
+    normal: new THREE.Vector3(),
+    pose: new THREE.Object3D(),
+    axis: new THREE.Vector3(0, 0, 1),
+    index: 0,
+    next: 0,
+  }), [samples]);
+
+  // Spread terrain queries over frames and recheck as higher resolution tiles arrive.
+  useFrame(({ clock }) => {
+    const mesh = lights.current;
+    if (!mesh || !samples.length || clock.elapsedTime < probe.next) return;
+    const { pose, normal, ray, axis } = probe;
+    const i = probe.index;
+    pose.position.copy(samples[i]);
+    normal.set(0, 1, 0);
+    if (terrain.current) {
+      ray.ray.origin.copy(samples[i]).y += 2;
+      const hit = ray.intersectObject(terrain.current, true)[0];
+      if (hit?.face) {
+        pose.position.copy(hit.point);
+        normal.copy(hit.face.normal).transformDirection(hit.object.matrixWorld);
+      } else {
+        normal.setScalar(0);
+      }
+    }
+    // Hide missing surfaces and steep sides of trees or buildings.
+    pose.scale.setScalar(normal.y > 0.92 ? 1 : 0);
+    pose.position.addScaledVector(normal, 0.018);
+    pose.quaternion.setFromUnitVectors(axis, normal);
+    pose.updateMatrix();
+    mesh.setMatrixAt(i, pose.matrix);
+    mesh.count = Math.max(mesh.count, i + 1);
+    mesh.instanceMatrix.needsUpdate = true;
+    probe.index = (i + 1) % samples.length;
+    if (probe.index === 0) probe.next = terrain.current ? clock.elapsedTime + 2 : Infinity;
+  });
+
+  return (
+    <instancedMesh ref={lights} args={[undefined, undefined, samples.length]} count={0} frustumCulled={false}>
+      <planeGeometry args={[3.8, 3.8]} />
+      <meshBasicMaterial map={texture} color="#ffcf91" transparent opacity={0.45}
+        blending={THREE.AdditiveBlending} depthWrite={false} />
+    </instancedMesh>
+  );
+}
+
+function LampHalos({ manifest, timeOfDay }: Pick<SanPedroSkylineProps, 'manifest' | 'timeOfDay'>) {
+  const texture = useMemo(makeGlowTexture, []);
+  useEffect(() => () => texture.dispose(), [texture]);
+  const material = useRef<THREE.PointsMaterial>(null);
+  const positions = useMemo(() => {
+    const points: number[] = [];
+    const pt = new THREE.Vector3();
+    const tan = new THREE.Vector3();
+    const sideVec = new THREE.Vector3();
+    const up = new THREE.Vector3(0, 1, 0);
+
+    // The two promenade routes already have grounded pools.
+    for (const { name, points: lane } of manifest.trafficPaths) {
+      if (lane.length < 2 || name.startsWith('Roble ') || name.startsWith('Ricardo Margáin ')) continue;
+      const curve = new THREE.CatmullRomCurve3(
+        lane.map((p) => new THREE.Vector3(p[0], p[1], p[2]))
+      );
+      const length = curve.getLength();
+      const count = Math.min(28, Math.max(4, Math.floor(length / 18)));
+      for (let i = 1; i < count; i++) {
+        const u = i / count;
+        curve.getPointAt(u, pt);
+        curve.getTangentAt(u, tan).normalize();
+        sideVec.crossVectors(tan, up).normalize();
+        points.push(pt.x + sideVec.x * 1.8, pt.y + 2.2, pt.z + sideVec.z * 1.8);
+      }
+    }
+
+    // Subtle podium glow halos around each hero tower base
+    (Object.keys(manifest.towers) as TowerId[]).forEach((id) => {
+      const [cx, cy, cz] = manifest.towers[id].center;
+      const baseY = Math.max(0.8, cy - manifest.towers[id].heightUnits * 0.5 + 1.8);
+      for (let a = 0; a < 4; a++) {
+        const ang = (a / 4) * Math.PI * 2 + 0.4;
+        points.push(cx + Math.cos(ang) * 5.2, baseY, cz + Math.sin(ang) * 5.2);
+      }
+    });
+    return new Float32Array(points);
+  }, [manifest]);
+
+  useFrame((_, delta) => {
+    const m = material.current;
+    if (!m) return;
+    const target = LIGHTING_PRESETS[timeOfDay].halo;
+    m.opacity = THREE.MathUtils.damp(m.opacity, target, 3.2, delta);
+    if (Math.abs(m.opacity - target) < 0.001) m.opacity = target;
+    m.visible = m.opacity > 0;
+  });
+
+  return (
+    <points>
+      <bufferGeometry>
+        <bufferAttribute attach="attributes-position" args={[positions, 3]} />
+      </bufferGeometry>
+      <pointsMaterial
+        ref={material}
+        map={texture}
+        color="#ffd19a"
+        size={4.5}
+        transparent
+        opacity={0}
+        blending={THREE.AdditiveBlending}
+        depthWrite={false}
+        toneMapped={false}
+      />
+    </points>
+  );
+}
+
+function GlidingBirds({ timeOfDay }: { timeOfDay: TimeOfDay }) {
+  const groupRef = useRef<THREE.Group>(null);
+  const birds = useMemo(
+    () =>
+      Array.from({ length: 7 }, (_, i) => ({
+        radius: 52 + i * 5.5,
+        height: 46 + (i % 3) * 6,
+        speed: 0.12 + (i % 4) * 0.015,
+        phase: i * 0.55,
+      })),
+    []
+  );
+
+  useFrame(({ clock }) => {
+    if (!groupRef.current || timeOfDay === 'evening') return;
+    const sec = clock.elapsedTime;
+    groupRef.current.children.forEach((child, i) => {
+      const b = birds[i];
+      const angle = sec * b.speed + b.phase;
+      const x = Math.cos(angle) * b.radius - 10;
+      const z = Math.sin(angle) * (b.radius * 0.65) - 22;
+      const y = b.height + Math.sin(sec * 1.8 + b.phase) * 1.1;
+      child.position.set(x, y, z);
+      child.rotation.y = -angle;
+    });
+  });
+
+  return (
+    <group ref={groupRef} visible={timeOfDay !== 'evening'}>
+      {birds.map((_, idx) => (
+        <mesh key={idx} scale={[1.1, 0.14, 0.45]}>
+          <octahedronGeometry args={[0.55, 0]} />
+          <meshBasicMaterial color={timeOfDay === 'golden' ? '#3d2a24' : '#303948'} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function LightingRig({ timeOfDay, atmosphere }: { timeOfDay: TimeOfDay; atmosphere: Atmosphere }) {
+  const dirLight = useRef<THREE.DirectionalLight>(null);
+  const fillLight = useRef<THREE.DirectionalLight>(null);
+  const hemiLight = useRef<THREE.HemisphereLight>(null);
+  const urbanLight = useRef<THREE.PointLight>(null);
+  // Keep initial JSX props stable so React never snaps the lights to the next preset.
+  const [initial] = useState(() => LIGHTING_PRESETS[timeOfDay]);
+
+  useFrame(({ scene, gl, clock }, delta) => {
+    const cfg = LIGHTING_PRESETS[timeOfDay];
+    const k = 1 - Math.exp(-2.65 * delta);
+    const sun = dirLight.current!;
+    const fill = fillLight.current!;
+    const hemi = hemiLight.current!;
+    const urban = urbanLight.current!;
+    // Casters are static. Redraw their map while the sun moves, then reuse it.
+    if (sun.position.distanceToSquared(cfg.sunPosition) > 0.0001) {
+      sun.position.lerp(cfg.sunPosition, k);
+      gl.shadowMap.needsUpdate = true;
+    }
+    sun.color.lerp(cfg.sunColor, k);
+    sun.intensity = THREE.MathUtils.lerp(sun.intensity, cfg.sunIntensity, k);
+    fill.color.lerp(cfg.fillColor, k);
+    fill.intensity = THREE.MathUtils.lerp(fill.intensity, cfg.fillIntensity, k);
+    hemi.color.lerp(cfg.hemiSky, k);
+    hemi.groundColor.lerp(cfg.hemiGround, k);
+    hemi.intensity = THREE.MathUtils.lerp(hemi.intensity, cfg.hemiIntensity, k);
+    urban.intensity = THREE.MathUtils.lerp(urban.intensity, cfg.urbanLightIntensity, k);
+    if (urban.intensity < 0.001 && !cfg.urbanLightIntensity) urban.intensity = 0;
+    gl.toneMappingExposure = THREE.MathUtils.lerp(gl.toneMappingExposure, cfg.exposure, k);
+
+    atmosphere.uTime.value = clock.elapsedTime;
+    atmosphere.uSun.value.copy(sun.position).normalize();
+    atmosphere.uSunColor.value.copy(sun.color);
+    atmosphere.uHorizon.value.lerp(cfg.horizon, k);
+    atmosphere.uZenith.value.lerp(cfg.zenith, k);
+    atmosphere.uCloud.value.lerp(cfg.cloud, k);
+    atmosphere.uWater.value.lerp(cfg.water, k);
+    atmosphere.uNight.value = THREE.MathUtils.lerp(atmosphere.uNight.value, timeOfDay === 'evening' ? 1 : 0, k);
+    if (scene.fog instanceof THREE.FogExp2) {
+      scene.fog.color.lerp(cfg.fogColor, k);
+      scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, cfg.fogDensity, k);
+    }
+  }, -2);
+
+  return (
+    <>
+      <fogExp2 attach="fog" args={[initial.fogColor, initial.fogDensity]} />
+      <SkyEnvironment mode={timeOfDay} />
+      <AtmosphericClouds atmosphere={atmosphere} />
+      <hemisphereLight ref={hemiLight} args={[initial.hemiSky, initial.hemiGround, initial.hemiIntensity]} />
+
+      <directionalLight
+        ref={dirLight}
+        position={initial.sunPosition}
+        intensity={initial.sunIntensity}
+        color={initial.sunColor}
+        castShadow
+        shadow-mapSize={[2048, 2048]}
+        shadow-camera-left={-220}
+        shadow-camera-right={220}
+        shadow-camera-top={220}
+        shadow-camera-bottom={-220}
+        shadow-camera-near={20}
+        shadow-camera-far={950}
+        shadow-radius={3}
+        shadow-bias={-0.000055}
+        shadow-normalBias={0.035}
+      />
+
+      <directionalLight
+        ref={fillLight}
+        position={[80, 185, -270]}
+        intensity={initial.fillIntensity}
+        color={initial.fillColor}
+      />
+
+      <pointLight
+        ref={urbanLight}
+        position={[18, 28, 12]}
+        intensity={initial.urbanLightIntensity}
+        distance={320}
+        decay={1.6}
+        color="#ffba72"
+      />
+    </>
+  );
+}
+
+const TOUR_SECONDS = 28;
+const ORBIT_CEILING = Math.PI * 0.465;
+
+function createTour(manifest: SceneManifest) {
+  const { overview, arboleda, skylineLow } = manifest.cameraPresets;
+  const arbol = manifest.towers['torre-arbol'];
+  const dahlia = manifest.towers['torre-dahlia'];
+  const ventum = manifest.towers['punto-central'];
+
+  // Fully manifest-driven helicopter loop so the tour adapts seamlessly to real San Pedro GIS coordinates
+  const mid = (a: Vec3, b: Vec3, lift = 0): Vec3 => [
+    (a[0] + b[0]) * 0.5,
+    (a[1] + b[1]) * 0.5 + lift,
+    (a[2] + b[2]) * 0.5,
+  ];
+
+  const shots: [Vec3, Vec3][] = [
+    [overview.position, overview.target],
+    [arboleda.position, arboleda.target],
+    [arbol.cameraPosition, arbol.center],
+    [mid(arbol.cameraPosition, dahlia.cameraPosition, 8), dahlia.center],
+    [dahlia.cameraPosition, dahlia.center],
+    [skylineLow.position, skylineLow.target],
+    [ventum.cameraPosition, ventum.center],
+    [mid(ventum.cameraPosition, overview.position, 14), overview.target],
+  ];
+  return {
+    position: new THREE.CatmullRomCurve3(shots.map(([p]) => new THREE.Vector3(...p)), true),
+    target: new THREE.CatmullRomCurve3(shots.map(([, t]) => new THREE.Vector3(...t)), true),
+  };
+}
+
+type CameraRigProps = Pick<SanPedroSkylineProps,
+  'manifest' | 'activeCamera' | 'cameraTrigger' | 'tourActive' | 'onTourStop' | 'onTourTimeOfDay'
+>;
+
+function CameraRig({
+  manifest, activeCamera, cameraTrigger, tourActive, onTourStop, onTourTimeOfDay,
+}: CameraRigProps) {
+  const { camera } = useThree();
+  const controlsRef = useRef<React.ComponentRef<typeof OrbitControls>>(null);
+  const tour = useMemo(() => createTour(manifest), [manifest]);
+  const motion = useMemo(() => ({
+    preset: true,
+    playing: false,
+    elapsed: 0,
+    mode: null as TimeOfDay | null,
+    position: new THREE.Vector3(),
+    target: new THREE.Vector3(),
+    startPosition: new THREE.Vector3(),
+    startTarget: new THREE.Vector3(),
+  }), []);
+
+  React.useLayoutEffect(() => {
+    if (tourActive) {
+      const controls = controlsRef.current!;
+      motion.startPosition.copy(camera.position);
+      motion.startTarget.copy(controls.target);
+      // Flush residual orbit inertia before taking over the camera.
+      controls.enableDamping = false;
+      controls.update();
+      controls.enableDamping = true;
+      motion.elapsed = 0;
+      motion.mode = null;
+      motion.preset = false;
+    }
+    motion.playing = !!tourActive;
+  }, [camera, motion, tourActive]);
+
+  React.useLayoutEffect(() => {
+    if (motion.playing) return;
+    motion.position.fromArray(activeCamera.position);
+    motion.target.fromArray(activeCamera.target);
+    motion.preset = true;
+  }, [motion, activeCamera, cameraTrigger]);
+
+  useFrame((_, delta) => {
+    const controls = controlsRef.current;
+    if (!controls) return;
+    if (motion.playing) {
+      // Don't skip a shot when a background tab resumes.
+      motion.elapsed += Math.min(delta, 0.1);
+      const seconds = motion.elapsed % TOUR_SECONDS;
+      const mode = seconds < 8 ? 'day' : seconds < 18 ? 'golden' : 'evening';
+      if (motion.mode !== mode) {
+        motion.mode = mode;
+        onTourTimeOfDay?.(mode);
+      }
+
+      const t = seconds / TOUR_SECONDS;
+      tour.position.getPoint(t, motion.position);
+      tour.target.getPoint(t, motion.target);
+      const blend = THREE.MathUtils.smootherstep(motion.elapsed, 0, 2);
+      camera.position.lerpVectors(motion.startPosition, motion.position, blend);
+      controls.target.lerpVectors(motion.startTarget, motion.target, blend);
+      controls.maxPolarAngle = Math.PI * 0.7;
+      controls.update();
+      return;
+    }
+
+    // Preserve an upward-looking shot on interruption. Restore the usual orbit
+    // limit as the user looks back down, without pushing the camera at handoff.
+    controls.maxPolarAngle = Math.max(ORBIT_CEILING, controls.getPolarAngle());
+    if (!motion.preset) return;
+    const k = 1 - Math.exp(-3.4 * delta);
+    camera.position.lerp(motion.position, k);
+    controls.target.lerp(motion.target, k);
+    controls.update();
+    if (camera.position.distanceTo(motion.position) < 0.35 &&
+        controls.target.distanceTo(motion.target) < 0.25) {
+      motion.preset = false;
+    }
+  });
+
+  return (
+    <OrbitControls
+      ref={controlsRef}
+      makeDefault
+      enableDamping
+      dampingFactor={0.06}
+      minDistance={16}
+      maxDistance={580}
+      maxPolarAngle={ORBIT_CEILING}
+      minPolarAngle={0.14}
+      onStart={() => {
+        motion.preset = false;
+        if (!motion.playing) return;
+        motion.playing = false;
+        onTourStop?.();
+      }}
+    />
+  );
+}
+
+function SceneReadySignal({ onReady }: { onReady: () => void }) {
+  const gl = useThree((state) => state.gl);
+  React.useLayoutEffect(() => {
+    gl.shadowMap.needsUpdate = true;
+  }, [gl]);
+  useEffect(() => {
+    onReady();
+  }, [onReady]);
+  return null;
+}
+
+export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
+  manifest,
+  timeOfDay,
+  selectedTower,
+  hoveredTower,
+  activeCamera,
+  cameraTrigger,
+  showTraffic,
+  lang,
+  onSelectTower,
+  onHoverTower,
+  onSceneReady,
+  tourActive = false,
+  onTourStop,
+  onTourTimeOfDay,
+  useGoogleTiles = false,
+  googleMapsApiKey,
+  paused = false,
+}) => {
+  const [atmosphere] = useState(() => createAtmosphere(timeOfDay));
+  const [contextLost, setContextLost] = useState(false);
+  const [warmedUp, setWarmedUp] = useState(false);
+  const terrain = useRef<THREE.Group>(null);
+  const lighting = LIGHTING_PRESETS[timeOfDay];
+  const googleTilesActive = Boolean(useGoogleTiles && googleMapsApiKey);
+
+  // Let background tiles settle briefly while hidden behind the landing page,
+  // then pause the 60fps WebGL loop so scrolling Caty's landing stays silky smooth.
+  useEffect(() => {
+    if (!paused) return;
+    const timer = window.setTimeout(() => setWarmedUp(true), 2600);
+    return () => window.clearTimeout(timer);
+  }, [paused]);
+
+  if (contextLost) {
+    throw new Error('WebGL context lost');
+  }
+
+  return (
+    <Canvas
+      frameloop={paused && warmedUp ? 'demand' : 'always'}
+      shadows={{ type: THREE.PCFShadowMap, autoUpdate: false }}
+      dpr={[1, 1.5]}
+      camera={{
+        position: manifest.cameraPresets.overview.position,
+        fov: CAMERA_FOV,
+        near: 1.0,
+        far: 5500,
+      }}
+      gl={{
+        antialias: false,
+        powerPreference: 'high-performance',
+        toneMapping: THREE.ACESFilmicToneMapping,
+        toneMappingExposure: 1.0,
+      }}
+      onCreated={({ gl }) => {
+        const canvas = gl.domElement;
+        const onLost = (e: Event) => {
+          e.preventDefault();
+          setContextLost(true);
+        };
+        canvas.addEventListener('webglcontextlost', onLost, { once: true });
+      }}
+      className="w-full h-full block"
+    >
+      <LightingRig timeOfDay={timeOfDay} atmosphere={atmosphere} />
+      <CameraRig
+        manifest={manifest}
+        activeCamera={activeCamera}
+        cameraTrigger={cameraTrigger}
+        tourActive={tourActive}
+        onTourStop={onTourStop}
+        onTourTimeOfDay={onTourTimeOfDay}
+      />
+
+      <Suspense fallback={null}>
+        {googleTilesActive && googleMapsApiKey ? (
+          <>
+            <group ref={terrain}>
+              <Google3DTilesLayer
+                apiKey={googleMapsApiKey}
+                timeOfDay={timeOfDay}
+                scaleMetersPerUnit={manifest.scaleMetersPerUnit}
+              />
+            </group>
+            <DistrictModel
+              url="/models/modern-corridor-2026.glb"
+              timeOfDay={timeOfDay}
+              atmosphere={atmosphere}
+            />
+            <DistrictModel
+              url="/models/corridor-landmarks-2026.glb"
+              timeOfDay={timeOfDay}
+              atmosphere={atmosphere}
+            />
+            <OptionalPerimeter>
+              <Suspense fallback={null}>
+                <DistrictModel url="/models/skyline-2026-perimeter.glb" timeOfDay={timeOfDay} atmosphere={atmosphere} />
+              </Suspense>
+            </OptionalPerimeter>
+          </>
+        ) : (
+          <>
+            <DistrictModel url="/models/terrain-and-sierra.glb" timeOfDay={timeOfDay} atmosphere={atmosphere} />
+            <DistrictModel url="/models/surrounding-city.glb" timeOfDay={timeOfDay} atmosphere={atmosphere} />
+          </>
+        )}
+
+        <HeroTowers
+          manifest={manifest}
+          atmosphere={atmosphere}
+          timeOfDay={timeOfDay}
+          selectedTower={selectedTower}
+          hoveredTower={hoveredTower}
+          tourActive={tourActive}
+          lang={lang}
+          onSelectTower={onSelectTower}
+          onHoverTower={onHoverTower}
+        />
+
+        <TrafficFlow
+          paths={manifest.trafficPaths}
+          timeOfDay={timeOfDay}
+          visible={showTraffic}
+        />
+        {!googleTilesActive && <LampHalos manifest={manifest} timeOfDay={timeOfDay} />}
+        {timeOfDay === 'evening' && (
+          <>
+            <CrownBeacons atmosphere={atmosphere} includePerimeter={googleTilesActive} />
+            <PaseoLights key={String(googleTilesActive)} manifest={manifest} terrain={terrain} />
+          </>
+        )}
+        <GlidingBirds timeOfDay={timeOfDay} />
+        <SceneReadySignal onReady={onSceneReady} />
+      </Suspense>
+
+      <EffectComposer multisampling={4}>
+        <Bloom
+          intensity={lighting.bloomIntensity}
+          luminanceThreshold={lighting.bloomThreshold}
+          luminanceSmoothing={0.16}
+          mipmapBlur
+        />
+        <Vignette eskil={false} offset={0.23} darkness={timeOfDay === 'evening' ? 0.23 : 0.16} />
+        <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+        <BrightnessContrast brightness={0.003} contrast={0.035} />
+      </EffectComposer>
+    </Canvas>
+  );
+};
+
+export default SanPedroSkyline;
