@@ -1,7 +1,7 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Environment, Html, OrbitControls, useGLTF } from '@react-three/drei';
-import { Bloom, BrightnessContrast, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing';
+import { Html, OrbitControls, useGLTF } from '@react-three/drei';
+import { Bloom, EffectComposer, HueSaturation, N8AO, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing';
 import { ToneMappingMode } from 'postprocessing';
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -94,7 +94,6 @@ interface LightingConfig {
   horizon: THREE.Color;
   fogColor: THREE.Color;
   fogDensity: number;
-  environmentIntensity: number;
   sunPosition: THREE.Vector3;
   sunIntensity: number;
   sunColor: THREE.Color;
@@ -112,7 +111,6 @@ interface LightingConfig {
   penthouseEmissive: number;
   contextWindowEmissive: number;
   bloomIntensity: number;
-  bloomThreshold: number;
 }
 
 const COLOR_PENTHOUSE = new THREE.Color('#ffc26f');
@@ -125,11 +123,10 @@ const COLOR_HIGHLIGHT = new THREE.Color('#c8a97e');
 // the near district and 36–71% of the ridges 6–10 km across the valley.
 const LIGHTING_PRESETS: Record<TimeOfDay, LightingConfig> = {
   day: {
-    zenith: new THREE.Color('#4a7bb0'),
-    horizon: new THREE.Color('#d6e2ec'),
+    zenith: new THREE.Color('#356fae'),
+    horizon: new THREE.Color('#f1e3d1'),
     fogColor: new THREE.Color('#b4c6d9'),
     fogDensity: 0.00076,
-    environmentIntensity: 0.38,
     sunPosition: new THREE.Vector3(300, 445, 145),
     sunIntensity: 2.65,
     sunColor: new THREE.Color('#fff4e6'),
@@ -147,14 +144,12 @@ const LIGHTING_PRESETS: Record<TimeOfDay, LightingConfig> = {
     penthouseEmissive: 0.06,
     contextWindowEmissive: 0.015,
     bloomIntensity: 0.09,
-    bloomThreshold: 1.08,
   },
   golden: {
-    zenith: new THREE.Color('#536f99'),
-    horizon: new THREE.Color('#efc7ad'),
+    zenith: new THREE.Color('#48558f'),
+    horizon: new THREE.Color('#ffbf8d'),
     fogColor: new THREE.Color('#d9b2a1'),
     fogDensity: 0.00088,
-    environmentIntensity: 0.34,
     sunPosition: new THREE.Vector3(-460, 85, 94),
     sunIntensity: 3.15,
     sunColor: new THREE.Color('#ffcb98'),
@@ -172,14 +167,12 @@ const LIGHTING_PRESETS: Record<TimeOfDay, LightingConfig> = {
     penthouseEmissive: 0.72,
     contextWindowEmissive: 0.28,
     bloomIntensity: 0.15,
-    bloomThreshold: 1.0,
   },
   evening: {
-    zenith: new THREE.Color('#1b2b56'),
+    zenith: new THREE.Color('#111d45'),
     horizon: new THREE.Color('#64749a'),
     fogColor: new THREE.Color('#505e84'),
     fogDensity: 0.00072,
-    environmentIntensity: 0.29,
     sunPosition: new THREE.Vector3(-340, 110, -185),
     sunIntensity: 0.88,
     sunColor: new THREE.Color('#9bb6e2'),
@@ -197,7 +190,6 @@ const LIGHTING_PRESETS: Record<TimeOfDay, LightingConfig> = {
     penthouseEmissive: 1.15,
     contextWindowEmissive: 0.62,
     bloomIntensity: 0.22,
-    bloomThreshold: 0.98,
   },
 };
 
@@ -213,6 +205,7 @@ function createAtmosphere(mode: TimeOfDay) {
     uWater: { value: cfg.water.clone() },
     uSun: { value: cfg.sunPosition.clone().normalize() },
     uSunColor: { value: cfg.sunColor.clone() },
+    uDisc: { value: SKY_BOUNCE[mode].disc },
     uNight: { value: mode === 'evening' ? 1 : 0 },
   };
 }
@@ -220,7 +213,7 @@ function createAtmosphere(mode: TimeOfDay) {
 type Atmosphere = ReturnType<typeof createAtmosphere>;
 
 const skyRadiance = /* glsl */ `
-  uniform float uTime, uNight;
+  uniform float uTime, uNight, uDisc;
   uniform vec3 uHorizon, uZenith, uSun, uSunColor;
 
   vec3 skyColor(vec3 ray) {
@@ -279,16 +272,97 @@ function createPoolMaterial(name: string, atmosphere: Atmosphere) {
   });
 }
 
-// Capture the same cloud deck once per preset. A snapshot uses the destination
-// light even when the visible sky is still interpolating from the previous shot.
-const SkyEnvironment = React.memo(function SkyEnvironment({ mode }: { mode: TimeOfDay }) {
-  const snapshot = useMemo(() => createAtmosphere(mode), [mode]);
-  return (
-    <Environment resolution={256} frames={1} environmentIntensity={LIGHTING_PRESETS[mode].environmentIntensity}>
-      <AtmosphericClouds atmosphere={snapshot} />
-    </Environment>
-  );
-});
+const SKY_BOUNCE = {
+  day: { ground: new THREE.Color('#978e71'), disc: 14 },
+  golden: { ground: new THREE.Color('#a36246'), disc: 18 },
+  evening: { ground: new THREE.Color('#322c38'), disc: 0 },
+};
+
+// Linear radiance, south pole first (DataTexture.flipY is false). Project the
+// sun onto each longitude once, then vary only latitude in the inner product.
+function makeSkyTexture(mode: TimeOfDay) {
+  const { zenith, horizon, sunPosition, sunColor } = LIGHTING_PRESETS[mode];
+  const { ground, disc } = SKY_BOUNCE[mode];
+  const sun = sunPosition.clone().normalize();
+  const width = 256, height = 128;
+  const pixels = new Float32Array(width * height * 4);
+  const azimuth = new Float32Array(width);
+  const ridge = new Float32Array(width);
+  for (let x = 0; x < width; x++) {
+    const angle = ((x + 0.5) / width - 0.5) * Math.PI * 2;
+    azimuth[x] = sun.x * Math.cos(angle) + sun.z * Math.sin(angle);
+    // A reflected foothill silhouette, highest along the southern (+Z) skyline.
+    ridge[x] = 0.045 + 0.13 * Math.max(0, Math.sin(angle)) + 0.022 * Math.sin(8 * angle)
+      + 0.012 * Math.cos(19 * angle) + 0.007 * Math.sin(37 * angle);
+  }
+  const cityGlow = new THREE.Color(0.16, 0.063, 0.02);
+  const glowColor = new THREE.Color();
+  const base = new THREE.Color();
+  for (let y = 0; y < height; y++) {
+    const latitude = ((y + 0.5) / height - 0.5) * Math.PI;
+    const h = Math.sin(latitude), radius = Math.cos(latitude);
+    const sky = 1 - THREE.MathUtils.smoothstep(-h, 0, 0.32);
+    base.copy(horizon).lerp(zenith, 1 - Math.exp(-3.4 * Math.max(h, 0)));
+    if (mode === 'evening') {
+      base.add(glowColor.copy(cityGlow).multiplyScalar(Math.exp(-14 * Math.abs(h))));
+    }
+    base.lerp(ground, 1 - sky);
+    for (let x = 0; x < width; x++) {
+      const alignment = Math.max(0, radius * azimuth[x] + h * sun.y);
+      // Give the disc a texel-sized footprint so it survives prefiltering.
+      const light = sky * (mode === 'evening'
+        ? 0.24 * alignment ** 10
+        : 0.17 * alignment ** 9 + 0.54 * alignment ** 95
+          + disc * THREE.MathUtils.smoothstep(alignment, 0.9993, 0.9999));
+      const foothills = sky * THREE.MathUtils.smoothstep(ridge[x] - h, -0.015, 0.015);
+      const i = (y * width + x) * 4;
+      pixels[i] = base.r * (1 - 0.62 * foothills) + light * sunColor.r;
+      pixels[i + 1] = base.g * (1 - 0.54 * foothills) + light * sunColor.g;
+      pixels[i + 2] = base.b * (1 - 0.43 * foothills) + light * sunColor.b;
+      pixels[i + 3] = 1;
+    }
+  }
+  const texture = new THREE.DataTexture(pixels, width, height, THREE.RGBAFormat, THREE.FloatType);
+  texture.mapping = THREE.EquirectangularReflectionMapping;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function SkyEnvironment({ mode }: { mode: TimeOfDay }) {
+  const { scene, gl } = useThree();
+  // Keep shader programs warm across time changes and reuse each tour preset.
+  const maps = useMemo(() => new Map<TimeOfDay, THREE.WebGLRenderTarget>(), [gl]);
+  const generator = useRef<THREE.PMREMGenerator | null>(null);
+  React.useLayoutEffect(() => {
+    generator.current = new THREE.PMREMGenerator(gl);
+    return () => {
+      generator.current?.dispose();
+      maps.forEach(target => target.dispose());
+      maps.clear();
+    };
+  }, [gl, maps]);
+  React.useLayoutEffect(() => {
+    const previous = scene.environment;
+    const previousIntensity = scene.environmentIntensity;
+    scene.environmentIntensity = 0.65;
+    let target = maps.get(mode);
+    if (!target) {
+      const source = makeSkyTexture(mode);
+      try {
+        target = generator.current!.fromEquirectangular(source);
+        maps.set(mode, target);
+      } finally {
+        source.dispose();
+      }
+    }
+    scene.environment = target.texture;
+    return () => {
+      scene.environment = previous;
+      scene.environmentIntensity = previousIntensity;
+    };
+  }, [scene, gl, maps, mode]);
+  return null;
+}
 
 // Only the distant DEM needs directional airlight. Use radial distance here so
 // a ridge keeps the same contrast as it moves across the camera's field of view.
@@ -326,6 +400,7 @@ function cloneAndBucketScene(source: THREE.Object3D, receiveOnly: boolean, atmos
   const scene = source.clone(true);
   const materials = new Map<THREE.Material, THREE.Material>();
   const reflective: THREE.MeshStandardMaterial[] = [];
+  const details: THREE.MeshStandardMaterial[] = [];
   const windows: THREE.MeshStandardMaterial[] = [];
   const soft: THREE.MeshStandardMaterial[] = [];
   const penthouse: THREE.MeshStandardMaterial[] = [];
@@ -344,14 +419,24 @@ function cloneAndBucketScene(source: THREE.Object3D, receiveOnly: boolean, atmos
     if (!(mat instanceof THREE.MeshStandardMaterial)) return mat;
 
     if (name.includes('Sierra_Esri')) addValleyHaze(mat, atmosphere);
+    // At municipal scale roof equipment, railings and ornamental plantings
+    // occupy fractions of a pixel, yet their separate draws dominate CPU time.
+    if (mat.visible && /^(Fan|Louvers|Railing_Glass|Agave|Hedge|OakSpray|Bark)$/.test(name)) {
+      details.push(mat);
+    }
     const bronze = name.includes('Facade_Bronze');
     const railing = name.includes('Railing_Glass') || name.includes('Glass_Balustrade');
     const archGlass = !railing && name.includes('Glass');
     if (bronze || railing || archGlass || name.includes('WindowGlow_')) {
-      mat.envMapIntensity = bronze ? 0.52 : railing ? 0.72 : archGlass ? 1.08 : 0.86;
       mat.roughness = bronze ? 0.32 : railing ? 0.14 : THREE.MathUtils.clamp(mat.roughness, 0.105, 0.18);
-      reflective.push(mat);
     }
+    if (mat.normalMap) {
+      const balance = (n: number) => (n < 0 ? -1 : 1) * THREE.MathUtils.clamp(Math.abs(n), 1, 1.15);
+      mat.normalScale.set(balance(mat.normalScale.x), balance(mat.normalScale.y));
+    }
+    const glossy = mat.roughness < 0.35 || /glass|window|water|brass|steel|alumini?um|curtain|metal/i.test(name);
+    mat.envMapIntensity = glossy ? 1.65 : 0.65;
+    if (glossy) reflective.push(mat);
 
     const addGlow = (bucket: THREE.MeshStandardMaterial[], color: THREE.Color) => {
       mat.emissive.copy(color);
@@ -374,7 +459,7 @@ function cloneAndBucketScene(source: THREE.Object3D, receiveOnly: boolean, atmos
     obj.castShadow = !receiveOnly;
     obj.material = Array.isArray(obj.material) ? obj.material.map(register) : register(obj.material);
   });
-  return { scene, materials, reflective, windows, soft, penthouse, context, facades, lamps };
+  return { scene, materials, reflective, windows, soft, penthouse, context, facades, lamps, details, overview: false };
 }
 
 function fadeEmission(bucket: THREE.MeshStandardMaterial[], target: number, k: number) {
@@ -406,10 +491,16 @@ function useSceneModel({ url, timeOfDay, atmosphere }: ModelProps, receiveOnly: 
   }, [gl, model, receiveOnly]);
   useEffect(() => () => model?.materials.forEach((mat) => mat.dispose()), [model]);
 
-  useFrame(({ scene: world }, delta) => {
+  useFrame(({ scene: world, camera }, delta) => {
     if (!model) return;
+    const overview = camera.position.y > (model.overview ? 760 : 900);
+    if (model.overview !== overview && model.details.length) {
+      model.overview = overview;
+      for (const mat of model.details) mat.visible = !overview;
+      gl.shadowMap.needsUpdate = true;
+    }
     // Three uses scene.environmentIntensity unless the material owns an explicit map.
-    // Borrow the portal's texture without taking ownership of its lifetime.
+    // Borrow the filtered sky without taking ownership of its lifetime.
     if (model.reflective.length && model.reflective[0].envMap !== world.environment) {
       for (const mat of model.reflective) mat.envMap = world.environment;
     }
@@ -953,7 +1044,7 @@ function AtmosphericClouds({ atmosphere }: { atmosphere: Atmosphere }) {
         vec3 sky = skyColor(ray);
         float sun = max(dot(ray, uSun), 0.0);
         float disc = smoothstep(0.999981, 0.999995, sun);
-        sky += disc * uSunColor * 4.0 * (1.0 - uNight);
+        sky += disc * uSunColor * uDisc;
         // Darker ground bounce below the horizon keeps the reflected sky off soffits.
         sky = mix(sky, uHorizon * vec3(0.14, 0.13, 0.12), smoothstep(0.0, 0.32, -ray.y));
 
@@ -1267,18 +1358,25 @@ function LightingRig({ timeOfDay, atmosphere }: { timeOfDay: TimeOfDay; atmosphe
   // Keep initial JSX props stable so React never snaps the lights to the next preset.
   const [initial] = useState(() => LIGHTING_PRESETS[timeOfDay]);
   const camera = useThree(state => state.camera);
+  const [sunOffset] = useState(() => initial.sunPosition.clone());
   const [initialDensity] = useState(() => fogAtAltitude(initial.fogDensity, camera.position.y));
 
-  useFrame(({ scene, gl, clock, camera }, delta) => {
+  useFrame(({ scene, gl, clock, camera, controls }, delta) => {
     const cfg = LIGHTING_PRESETS[timeOfDay];
     const k = 1 - Math.exp(-2.65 * delta);
     const sun = dirLight.current!;
     const fill = fillLight.current!;
     const hemi = hemiLight.current!;
     const urban = urbanLight.current!;
-    // Casters are static. Redraw their map while the sun moves, then reuse it.
-    if (sun.position.distanceToSquared(cfg.sunPosition) > 0.0001) {
-      sun.position.lerp(cfg.sunPosition, k);
+    // Move both ends together so panning never rotates the sun. Leave a
+    // margin around the focal point to reuse the static map during orbit.
+    const focus = controls && 'target' in controls ? controls.target : null;
+    const moving = sunOffset.distanceToSquared(cfg.sunPosition) > 0.0001;
+    if (moving || (focus instanceof THREE.Vector3 && sun.target.position.distanceToSquared(focus) > 48 ** 2)) {
+      if (focus instanceof THREE.Vector3) sun.target.position.copy(focus);
+      sun.target.updateMatrixWorld();
+      sunOffset.lerp(cfg.sunPosition, k);
+      sun.position.addVectors(sun.target.position, sunOffset);
       gl.shadowMap.needsUpdate = true;
     }
     sun.color.lerp(cfg.sunColor, k);
@@ -1293,7 +1391,8 @@ function LightingRig({ timeOfDay, atmosphere }: { timeOfDay: TimeOfDay; atmosphe
     gl.toneMappingExposure = THREE.MathUtils.lerp(gl.toneMappingExposure, cfg.exposure, k);
 
     atmosphere.uTime.value = clock.elapsedTime;
-    atmosphere.uSun.value.copy(sun.position).normalize();
+    atmosphere.uSun.value.copy(sunOffset).normalize();
+    atmosphere.uDisc.value = THREE.MathUtils.lerp(atmosphere.uDisc.value, SKY_BOUNCE[timeOfDay].disc, k);
     atmosphere.uSunColor.value.copy(sun.color);
     atmosphere.uHorizon.value.lerp(cfg.horizon, k);
     atmosphere.uZenith.value.lerp(cfg.zenith, k);
@@ -1327,9 +1426,9 @@ function LightingRig({ timeOfDay, atmosphere }: { timeOfDay: TimeOfDay; atmosphe
         shadow-camera-bottom={-220}
         shadow-camera-near={20}
         shadow-camera-far={950}
-        shadow-radius={3}
-        shadow-bias={-0.000055}
-        shadow-normalBias={0.035}
+        shadow-radius={1.25}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.35}
       />
 
       <directionalLight
@@ -1448,9 +1547,114 @@ function CameraRig({
     motion.preset = true;
   }, [motion, activeCamera, cameraTrigger]);
 
+  useEffect(() => {
+    const onNudge = (ev: Event) => {
+      const controls = controlsRef.current;
+      if (!controls) return;
+      const action = (ev as CustomEvent<{ action?: string }>).detail?.action;
+      if (!action) return;
+      if (motion.playing) {
+        motion.playing = false;
+        onTourStop?.();
+      }
+      const target = controls.target.clone();
+      const offset = camera.position.clone().sub(target);
+      const spherical = new THREE.Spherical().setFromVector3(offset);
+      if (action === 'zoomIn') {
+        spherical.radius = Math.max(18, spherical.radius * 0.72);
+      } else if (action === 'zoomOut') {
+        spherical.radius = Math.min(3200, spherical.radius * 1.38);
+      } else if (action === 'rotateLeft') {
+        spherical.theta += Math.PI / 6;
+      } else if (action === 'rotateRight') {
+        spherical.theta -= Math.PI / 6;
+      } else if (action === 'resetNorth') {
+        spherical.theta = 0;
+        spherical.phi = Math.min(Math.max(spherical.phi, 0.45), 1.08);
+      } else {
+        return;
+      }
+      offset.setFromSpherical(spherical);
+      motion.target.copy(target);
+      motion.position.copy(target).add(offset);
+      motion.preset = true;
+    };
+    window.addEventListener('sanpedro:camera-nudge', onNudge);
+    return () => window.removeEventListener('sanpedro:camera-nudge', onNudge);
+  }, [camera, motion, onTourStop]);
+
+  // Minecraft Creative Mode / Google Maps style smooth keyboard gliding:
+  // WASD / Arrow keys pan horizontally relative to camera heading,
+  // E / Space rise smoothly, Q / C lower smoothly (scaled by altitude).
+  const keysRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const isTypingTarget = (el: EventTarget | null) => {
+      if (!(el instanceof HTMLElement)) return false;
+      const tag = el.tagName;
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target)) return;
+      const k = e.code;
+      if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyQ', 'KeyE', 'Space', 'KeyC'].includes(k)) {
+        keysRef.current.add(k);
+        if (k.startsWith('Arrow') || k === 'Space') e.preventDefault();
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      keysRef.current.delete(e.code);
+    };
+    const onBlur = () => keysRef.current.clear();
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, []);
+
+  const flyForward = useMemo(() => new THREE.Vector3(), []);
+  const flyRight = useMemo(() => new THREE.Vector3(), []);
+  const flyMove = useMemo(() => new THREE.Vector3(), []);
+
   useFrame((_, delta) => {
     const controls = controlsRef.current;
     if (!controls) return;
+    const keys = keysRef.current;
+    if (keys.size > 0) {
+      motion.preset = false;
+      if (motion.playing) {
+        motion.playing = false;
+        onTourStop?.();
+      }
+      const dt = Math.min(delta, 0.08);
+      const dist = camera.position.distanceTo(controls.target);
+      const speed = Math.max(45, dist * 0.72) * dt;
+      camera.getWorldDirection(flyForward);
+      flyForward.y = 0;
+      if (flyForward.lengthSq() < 1e-6) flyForward.set(0, 0, -1);
+      flyForward.normalize();
+      flyRight.set(-flyForward.z, 0, flyForward.x);
+      flyMove.set(0, 0, 0);
+      if (keys.has('KeyW') || keys.has('ArrowUp')) flyMove.addScaledVector(flyForward, speed);
+      if (keys.has('KeyS') || keys.has('ArrowDown')) flyMove.addScaledVector(flyForward, -speed);
+      if (keys.has('KeyD') || keys.has('ArrowRight')) flyMove.addScaledVector(flyRight, speed);
+      if (keys.has('KeyA') || keys.has('ArrowLeft')) flyMove.addScaledVector(flyRight, -speed);
+      if (flyMove.lengthSq() > 0) {
+        camera.position.add(flyMove);
+        controls.target.add(flyMove);
+      }
+      const vertSpeed = Math.max(24, dist * 0.48) * dt;
+      if (keys.has('KeyE') || keys.has('Space')) {
+        camera.position.y = Math.min(2600, camera.position.y + vertSpeed);
+      }
+      if (keys.has('KeyQ') || keys.has('KeyC')) {
+        camera.position.y = Math.max(controls.target.y + 8, camera.position.y - vertSpeed);
+      }
+      controls.update();
+    }
     const wide = THREE.MathUtils.smoothstep(camera.position.distanceTo(controls.target), 500, 2400);
     const zoom = THREE.MathUtils.lerp(1, fit, wide);
     if (Math.abs(camera.zoom - zoom) > 0.0001) {
@@ -1497,7 +1701,16 @@ function CameraRig({
       ref={controlsRef}
       makeDefault
       enableDamping
-      dampingFactor={0.06}
+      dampingFactor={0.07}
+      screenSpacePanning={false}
+      panSpeed={1.25}
+      zoomSpeed={1.15}
+      rotateSpeed={0.85}
+      mouseButtons={{
+        LEFT: THREE.MOUSE.PAN,
+        MIDDLE: THREE.MOUSE.DOLLY,
+        RIGHT: THREE.MOUSE.ROTATE,
+      }}
       minDistance={12}
       maxDistance={3400}
       target={initialTarget}
@@ -1671,6 +1884,14 @@ const SatelliteLayer = React.lazy(async () => {
   return { default: Satellite };
 });
 
+// Use the main depth buffer. Re-rendering the entire transparent layer twice
+// for map markers and glow sprites is costly in the city-wide view.
+function configureSceneDepth(pass: { autoDetectTransparency: boolean; configuration: { transparencyAware: boolean } } | null) {
+  if (!pass) return;
+  pass.autoDetectTransparency = false;
+  pass.configuration.transparencyAware = false;
+}
+
 export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
   manifest,
   timeOfDay,
@@ -1826,15 +2047,19 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
       </Suspense>
 
       <EffectComposer multisampling={0}>
+        {/* The performance preset overrides explicit samples with 8/4. Keep 6/4 on dense views. */}
+        <N8AO ref={configureSceneDepth} halfRes aoRadius={5.5} distanceFalloff={1.3} intensity={1.75}
+          aoSamples={6} denoiseSamples={4} color="#181f2c" />
         <Bloom
           intensity={lighting.bloomIntensity}
-          luminanceThreshold={lighting.bloomThreshold}
+          luminanceThreshold={1.08}
           luminanceSmoothing={0.16}
           mipmapBlur
         />
-        <Vignette eskil={false} offset={0.23} darkness={timeOfDay === 'evening' ? 0.23 : 0.16} />
+        <HueSaturation saturation={0.06} />
         <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-        <BrightnessContrast brightness={0.003} contrast={0.035} />
+        <Vignette eskil={false} offset={0.23} darkness={timeOfDay === 'evening' ? 0.23 : 0.16} />
+        <SMAA />
       </EffectComposer>
     </Canvas>
   );

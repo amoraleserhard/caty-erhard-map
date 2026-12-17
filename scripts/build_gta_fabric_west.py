@@ -1,11 +1,15 @@
-"""Blender 5 background build, Draco round-trip check and contact sheets for zones 8–15.
+"""Blender 5 background build, Meshopt round-trip check and contact sheets for zones 8–15.
 
 Run with blender --background --python scripts/build_gta_fabric_west.py
 All texture synthesis is in memory. Only the two GLBs and two proof PNGs are written.
 """
+import gzip
 import json
 import math
+import os
 import struct
+import subprocess
+import tempfile
 import zlib
 from collections import Counter
 from pathlib import Path
@@ -18,9 +22,11 @@ from mathutils.geometry import delaunay_2d_cdt, tessellate_polygon
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent / 'public' / 'models'
 SHARDS = (
-    ('midwest', 'west_mid_z8_z9_z10_z11', 7239, 6_500_000),
-    ('farwest', 'far_west_z12_z13_z14_z15', 8695, 7_500_000),
+    ('midwest', 'west_mid_z8_z9_z10_z11', 7239, 3_300_000),
+    ('farwest', 'far_west_z12_z13_z14_z15', 8695, 3_500_000),
 )
+GLTFPACK = os.environ.get('GLTFPACK',
+    '/Users/atina/.t3/userdata/providers/antigravity/ac0a3dfd6dddb20962cecff6ee5fe65e19d3923be20e52c5ab52ff877f7e4c32/antigravity-acp/brain/105b27d1-2b43-4c6e-9c93-99509145a201/scratch/bin/gltfpack')
 WAVE2_EXCLUDED_IDS = {
     'c5ec2f99-6d5',
     '1bea0d13-6bd',
@@ -29,14 +35,16 @@ WAVE2_EXCLUDED_IDS = {
 MODERN = ('EAE2D5', 'C6BEB0', 'DBD0BC', 'EFECE4')
 HISTORIC = ('E6D5BE', 'DFC9AE', 'E8DCC8', 'EFECE4')
 ROOFS = ('B9AB99', 'D9CEB9', 'C7BFB3', 'E0D9CE', 'B6ADA1')
+# Keep the night-light prefix without triggering the viewer's WindowGlow_
+# uniform roughness override. The ORM texture sets both glass and masonry.
 NAMES = {
-    'loggia': 'ContextWindowGlow_Residential_Loggia',
-    'screen': 'ContextWindowGlow_Residential_Limestone',
-    'casco': 'ContextWindowGlow_Residential_Casco',
+    'loggia': 'ContextWindowGlow-Residential_Loggia',
+    'screen': 'ContextWindowGlow-Residential_Limestone',
+    'casco': 'ContextWindowGlow-Residential_Casco',
     'office': 'ContextWindowGlow',
     'roof': 'Azotea_Limestone',
     'base': 'Facade_Cantera',
-    'trim': 'Cornisa_Parapet',
+    'clay': 'Azotea_Terracotta',
     'plant': 'Azotea_Penthouse',
 }
 
@@ -56,6 +64,15 @@ def texture(nodes, name, data, noncolor=False):
     return node.outputs['Color']
 
 
+def relief(height):
+    """Periodic bevel filter followed by central differences in Blender's +V-up grid."""
+    for axis in (0, 1):
+        height = (np.roll(height, 1, axis) + 2*height + np.roll(height, -1, axis))*.25
+    dx, dy = [(np.roll(height, 1, axis) - np.roll(height, -1, axis))*.5 for axis in (1, 0)]
+    normal = np.stack((dx, dy, np.ones_like(dx)), axis=-1)
+    return 127.5*(1 + normal / np.linalg.norm(normal, axis=-1, keepdims=True))
+
+
 def material(kind):
     """One repeating bay per wall tile. Emission follows individual panes only."""
     mat = bpy.data.materials.new(NAMES[kind])
@@ -63,14 +80,29 @@ def material(kind):
     nodes = mat.node_tree.nodes
     link = mat.node_tree.links.new
     bs = nodes.get('Principled BSDF').inputs
-    bs['Roughness'].default_value = .78
-    if kind == 'trim':
-        return mat
 
     v, u = (np.indices((512, 512)) + .5) / 512
     rgb = np.full((*u.shape, 3), 252., dtype=np.float32)
     glow = np.zeros((*u.shape, 1), dtype=np.float32)
-    orm = np.full_like(rgb, (255, 202, 0))
+    orm = np.full_like(rgb, (255, 219, 0))
+    height = np.zeros_like(u)
+    # Seamless, seeded limewash variation at multiple scales.
+    rng = np.random.default_rng(812)
+    patina = np.zeros_like(u)
+    for size in (8, 32, 128, 256):
+        field = rng.standard_normal((size, size))
+        x, y = u*size, v*size
+        i, j = x.astype(int), y.astype(int)
+        a, b = x-i, y-j
+        patina += ((1-b)*((1-a)*field[j,i] + a*field[j,(i+1)%size]) +
+                   b*((1-a)*field[(j+1)%size,i] + a*field[(j+1)%size,(i+1)%size]))
+    if kind == 'casco':
+        wear = np.maximum(0, patina-1)
+        rgb -= (8 + wear[...,None]*np.array([11,15,19]))
+        height += .17*patina - .52*wear
+    elif kind != 'plant':
+        height += .055*patina
+        rgb += patina[...,None]*1.6
     # Fine rhythmic blocks with staggered joints and saw-cut highlights.
     cols, rows = (6, 6) if kind == 'roof' else (4, 7)
     s = (u*cols + .5*(np.floor(v*rows) % 2)) % 1
@@ -78,7 +110,10 @@ def material(kind):
     grain = np.sin(2*math.pi*(u*7 + v*3)) + np.cos(2*math.pi*(u*4 - v*11))
     if kind in ('base', 'roof', 'screen', 'office'):
         rgb -= (np.floor(u*cols + .5*(np.floor(v*rows) % 2)) % 2)[..., None]*5
-        rgb[(s < .013) | (t < .026)] = 198 if kind != 'roof' else 214
+        joint = (s < .017) | (t < .031)
+        rgb[joint] = 198 if kind != 'roof' else 214
+        height[joint] -= 1.9
+        height[t > .96] += .32
         rgb[(t > .96)] = 255
     if kind == 'plant':
         # Lower strip: ventilated service enclosure. Upper tile: intake grilles.
@@ -91,20 +126,36 @@ def material(kind):
         rgb[radius < .368] = (69, 73, 72)
         rgb[(radius < .36) & ((radius*26 % 1 < .21) | (u*32 % 1 < .12))] = 158
         rgb[radius < .082] = 191
+        height[v < .25] = (rgb[v < .25,0]-160)/48
+        height[radius < .414] = 2
+        height[radius < .368] = -2
+        height[(radius < .36) & (rgb[...,0] == 158)] = .3
+        height[radius < .082] = 2.6
+        orm[:] = (255, 147, 64)
+    elif kind == 'clay':
+        # Barrel tiles and the raised lip of each overlapping course.
+        rib = .5 + .5*np.cos(2*math.pi*u*12)
+        course = v*8 % 1
+        height += 5*rib + 2.3*(1-course)
+        rgb *= (.78 + .2*rib + .04*course)[...,None]
+        rgb[course > .94] *= .68
     elif kind == 'roof':
+        height[(v < .018) | (u < .014)] -= 1.6
         rgb[(v < .018) | (u < .014)] = 187
         rgb[(v > .982) | (u > .986)] = 242
     elif kind == 'base':
-        rgb *= .82
+        rgb *= .96
     else:
-        def box(x0, x1, y0, y1, color):
-            rgb[(u >= x0) & (u < x1) & (v >= y0) & (v < y1)] = color
+        def box(x0, x1, y0, y1, color, level):
+            mask = (u >= x0) & (u < x1) & (v >= y0) & (v < y1)
+            rgb[mask] = color
+            height[mask] = level
 
         def glazing(left, right, low, high, panes, heritage=False):
             # Chamfered stone reveal, shadow under lintel, bronze frames and fins.
-            box(left-.019, right+.019, low-.028, high+.038, (185, 177, 161))
-            box(left-.008, right+.011, low-.018, high+.018, (73, 58, 45))
-            box(left-.027, right+.026, low-.052, low-.026, (255, 251, 241))
+            box(left-.019, right+.019, low-.028, high+.038, (185, 177, 161), 1.2)
+            box(left-.008, right+.011, low-.018, high+.018, (73, 58, 45), -2)
+            box(left-.027, right+.026, low-.052, low-.026, (255, 251, 241), 4)
             x, y = (u-left)/(right-left), (v-low)/(high-low)
             inside = (x >= 0) & (x < 1) & (y >= 0) & (y < 1)
             panel = np.floor(x*panes)
@@ -112,48 +163,65 @@ def material(kind):
             rgb[inside] = (53, 46, 39)
             rgb[inside & (a < .026)] = (174, 140, 98)
             pane = inside & (a > .05) & (a < .98) & (abs(y-.76) > .013)
-            shade = (np.floor(y*14)*2 + 8*np.sin(u*12) + 9*(panel % 3)
-                     - 26*(y > .83) - 14*(a < .13))
-            glass = np.array((35, 72, 97) if kind == 'office' else (37, 48, 53))
-            rgb[pane] = glass + shade[pane, None]
-            blind = pane & (panel % 4 == 1) & (y > .47)
-            rgb[blind] = (141, 131, 113)
-            rgb[blind & ((v*68 % 1) < .23)] = (101, 92, 79)
+            height[inside] = -2.8
+            height[pane] = -5.6
+            # Specular highlights stay flat across the panes. Drapery, ceiling,
+            # warm back walls and pools of lamplight sit behind the glass.
+            room = (panel + round(left*13)) % 5
+            lamp = np.exp(-((a-.62)**2*14 + (y-.41)**2*28))
+            ceiling = np.clip((y-.66)*4, 0, .78)
+            wall = (1-ceiling) * np.clip((a-.08)*6, 0, 1)
+            drape = np.clip((.22+.05*(room%3)-a)*17, 0, 1)*(.72+.23*np.cos(47*a))
+            light = np.take([.95, .17, .66, .38, .08], room.astype(int))
+            interior = wall*(.17+light*(.65*lamp+.27)) + drape*(1-ceiling)*.54
+            sky = np.array((40, 82, 115) if kind == 'office' else (34, 65, 89))
+            rgb[pane] = (sky*(.62+.69*y[pane,None]) +
+                         interior[pane,None]*np.array((130,94,58)))
             if heritage:
-                bars = pane & ((x*9 % 1) < .115) & (y < .74)
+                bars = pane & (((x*9 % 1) < .15) | (abs(y-.22) < .009) |
+                               (abs(y-.65) < .009)) & (y < .74)
                 rgb[bars] = (45, 38, 31)
+                height[bars] = 1.4
                 pane &= ~bars
-            orm[pane] = (255, 55, 64)
-            glow[pane, 0] = np.take([188, 60, 228, 98, 31], panel[pane].astype(int) % 5)
-            glow[blind] = 32
-
+            orm[pane] = (255, .06*255, .22*255)
+            glow[pane, 0] = 255*(light*(.26+.52*wall+.35*lamp)*(1-.68*drape))[pane]
         if kind == 'casco':
             for center in (.25, .75):
                 glazing(center-.105, center+.105, .15, .76, 2, True)
-                box(center-.141, center+.141, .80, .844, (255, 252, 244))
-            rgb[v > .88] *= .79
-            rgb[v > .924] = 255
+                box(center-.141, center+.141, .80, .844, (255, 252, 244), 3)
+            height[v > .88] = -1
+            height[v > .924] = 3
+            height[(v > .96) & (v < .975)] = 1
+            rgb[v > .88] *= .74
+            rgb[v > .924] = (221, 148, 109)
             rgb[(v > .96) & (v < .975)] = (205, 191, 168)
         elif kind == 'office':
             glazing(.033, .967, .122, .869, 5)
             rgb[v < .054] = (65, 61, 54)
             rgb[v > .95] = 255
+            height[v > .95] = 2
         elif kind == 'screen':
             glazing(.105, .53, .16, .79, 3)
             glazing(.719, .881, .16, .79, 1)
+            height[(u > .585) & (u < .66)] = 2.7
             rgb[(u > .585) & (u < .66)] = (118, 100, 81)
         else:
             glazing(.086, .797, .158, .803, 4)
             rgb[(u > .82) & (u < .946)] = (99, 78, 58)
             rgb[(u > .82) & (u < .946) & ((u*54 % 1) < .31)] = (169, 135, 96)
+            height[(u > .82) & (u < .946)] = np.where((u*54 % 1 < .31), 3, -1)[(u > .82) & (u < .946)]
             rgb[(v > .861) & (v < .92)] *= .71
         mask = texture(nodes, kind+'-windows', glow)
         link(mask, bs['Emission Color'])
         bs['Emission Strength'].default_value = .02
-        split = nodes.new('ShaderNodeSeparateColor')
-        link(texture(nodes, kind+'-orm', orm, True), split.inputs[0])
-        link(split.outputs[1], bs['Roughness'])
-        link(split.outputs[2], bs['Metallic'])
+    split = nodes.new('ShaderNodeSeparateColor')
+    link(texture(nodes, kind+'-orm', orm, True), split.inputs[0])
+    link(split.outputs[1], bs['Roughness'])
+    link(split.outputs[2], bs['Metallic'])
+    normal = nodes.new('ShaderNodeNormalMap')
+    normal.space = 'TANGENT'
+    link(texture(nodes, kind+'-normal', relief(height), True), normal.inputs['Color'])
+    link(normal.outputs['Normal'], bs['Normal'])
     rgb += np.round(grain)[..., None]*2
     link(texture(nodes, kind+'-albedo', rgb), bs['Base Color'])
     return mat
@@ -246,24 +314,51 @@ def shrink(rect, along, across):
 
 class Batch:
     def __init__(self):
-        self.points, self.faces, self.uv, self.colors = [], [], [], []
+        self.points, self.faces, self.uv, self.colors, self.ao = [], [], [], [], []
 
-    def face(self, points, uv, color):
+    def face(self, points, uv, color, ao=None):
         i = len(self.points)
         self.faces.append(tuple(range(i, i+len(points))))
         self.points.extend((p.real, p.imag, z) for p, z in points)
         self.uv.extend(uv)
         self.colors.extend([color]*len(points))
+        self.ao.extend(ao if ao is not None else [1.]*len(points))
 
-    def walls(self, poly, bottom, top, color, facade=False):
+    def walls(self, poly, bottom, top, color, grade=None, skirt=False):
         v = (top-bottom)*5/3.4
-        # Center any partial bay at both ends of a wall.
-        v0 = (max(1, round(v))-v)/2 if facade else 0
+        # End full bays at corners and full storeys at cornices. Keep the
+        # texture continuous across the intermediate AO support rings.
+        if grade is not None:
+            v = max(1, round(v))
+        levels = [bottom, top]
+        if grade is not None:
+            levels.insert(1, top-.10)
+            if bottom < grade+1.4 < top-.14:
+                levels.insert(1, grade+1.4)
+
+        def tint(z):
+            if skirt:
+                return .58
+            if grade is None:
+                return 1.
+            ground = .58 + .42*min(1., max(0., (z-grade)/1.4))
+            return ground*(.88 if z == top else 1.)
+
         for a, b in edges(poly):
             u = abs(b-a)*5/6
-            u0 = (max(1, round(u))-u)/2
-            self.face(((a,bottom),(b,bottom),(b,top),(a,top)),
-                      ((u0,v0),(u0+u,v0),(u0+u,v0+v),(u0,v0+v)), color)
+            if grade is None:
+                # Terminate stone courses at corners, avoiding partial joints.
+                u = max(.25, round(u*4)/4)
+            elif u >= .55:
+                u = max(1, round(u))
+            else:
+                # A narrow return gets a plain strip of the same masonry.
+                u = .022
+            for low, high in zip(levels, levels[1:]):
+                y0, y1 = v*(low-bottom)/(top-bottom), v*(high-bottom)/(top-bottom)
+                self.face(((a,low),(b,low),(b,high),(a,high)),
+                          ((0,y0),(u,y0),(u,y1),(0,y1)), color,
+                          (tint(low),tint(low),tint(high),tint(high)))
 
     def lid(self, poly, z, color):
         local = [p-poly[0] for p in poly]
@@ -274,33 +369,40 @@ class Batch:
             self.face([(poly[idx],z) for idx in (i,j,k)],
                       [(local[idx].real*.625,local[idx].imag*.625) for idx in (i,j,k)], color)
 
-    def finish(self, kind):
+    def finish(self, kind, mat, center):
         mesh = bpy.data.meshes.new(kind)
-        mesh.from_pydata(self.points, [], self.faces)
-        if kind != 'trim':
-            mesh.uv_layers.new().data.foreach_set('uv', np.asarray(self.uv, np.float32).ravel())
+        mesh.from_pydata((np.asarray(self.points)-center).tolist(), [], self.faces)
+        mesh.uv_layers.new().data.foreach_set('uv', np.asarray(self.uv, np.float32).ravel())
         attr = mesh.color_attributes.new(name='Finish', type='BYTE_COLOR', domain='POINT')
         palette, indices = np.unique(self.colors, return_inverse=True)
         colors = np.array([list(bytes.fromhex(c+'FF')) for c in palette], np.float32)/255
-        attr.data.foreach_set('color_srgb', colors[indices].ravel())
+        # Bake in linear light before Blender's BYTE_COLOR encoding.
+        colors[:,:3] = ((colors[:,:3]+.055)/1.055)**2.4
+        colors = colors[indices.ravel()]
+        colors[:,:3] *= np.asarray(self.ao, np.float32)[:,None]
+        attr.data.foreach_set('color', colors.ravel())
         mesh.color_attributes.active_color = attr
-        mesh.materials.append(material(kind))
+        mesh.materials.append(mat)
         obj = bpy.data.objects.new(kind, mesh)
+        obj.location = center
         bpy.context.scene.collection.objects.link(obj)
         return sum(len(face)-2 for face in self.faces)
 
 
 def parapet(batches, poly, z, color, coping, historic=False):
+    roof_batch = batches['clay' if color == 'CB8967' else 'roof']
     inner = inset(poly, .048 if historic else .036)
     if inner is None:
-        batches['roof'].lid(poly, z, color)
+        roof_batch.lid(poly, z, color)
         return
-    trim = batches['trim']
+    trim = batches['base']
     for (a,b), (c,d) in zip(edges(poly), edges(inner)):
-        trim.face(((a,z),(b,z),(d,z),(c,z)), [(0,0)]*4, coping)
+        u = max(.25, round(abs(b-a)*4)/4)
+        trim.face(((a,z),(b,z),(d,z),(c,z)),
+                  [(0,.04),(u,.04),(u,.09),(0,.09)], coping)
     roof = z - (.082 if historic else .062)
     trim.walls(inner[::-1], roof, z, coping)
-    batches['roof'].lid(inner, roof, color)
+    roof_batch.lid(inner, roof, color)
 
 
 def building(batches, r):
@@ -318,14 +420,15 @@ def building(batches, r):
     coping = 'C47A50' if clay else palette[(seed >> 7) % 4]
     roof_color = 'CB8967' if clay else ROOFS[(seed >> 4) % len(ROOFS)]
     base = max(r['y'], r['ymax']-.43)
+    grade = base
     top = base + h/5
     step = h >= 12 or (area > 240 and h >= 5.4)
     mech = h >= 12 or area > 400
     rect = terrace(poly) if step or mech else None
-    batches['base'].walls(poly, r['ymin']-.7, base, paint)
+    batches['base'].walls(poly, r['ymin']-.7, base, paint, skirt=True)
     if step:
         split = base + (min(2.04, h*.32/5) if h >= 12 else (h-min(3.4,h/2))/5)
-        batches[style].walls(poly, base, split, paint, True)
+        batches[style].walls(poly, base, split, paint, grade)
         parapet(batches, poly, split, roof_color, coping, old)
         poly = shrink(rect, .89 if office else .94, .83 if seed & 4 else .93)
         base = split-.062 if not old else split-.082
@@ -333,8 +436,8 @@ def building(batches, r):
         if not old and not office:
             style = 'screen' if style == 'loggia' else 'loggia'
     cornice = .066 if old else .038
-    batches[style].walls(poly, base, top-cornice, paint, True)
-    batches['trim'].walls(poly, top-cornice, top, coping)
+    batches[style].walls(poly, base, top-cornice, paint, grade)
+    batches['base'].walls(poly, top-cornice, top, coping)
     parapet(batches, poly, top, roof_color, coping, old)
     if mech:
         # Keep the fan pair circular on narrow wings and limit plant size on campuses.
@@ -354,23 +457,34 @@ def building(batches, r):
 
 def export(path, records):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    batches = {kind: Batch() for kind in NAMES}
+    # Local coordinates preserve narrow returns and mask padding at 14 bits.
+    # Keep each building intact, sharing materials between spatial batches.
+    width, x0, z0 = (420, 80, 40) if records[0]['z'] < 12 else (440, 400, 40)
+    tiles = {}
     for r in records:
-        building(batches, r)
+        x,z = r['p'][0]
+        key = (math.floor((x-x0)/width), math.floor((z-z0)/width))
+        tiles.setdefault(key, []).append(r)
+    materials = {}
     triangles = 0
-    for kind in NAMES:
-        batch = batches.pop(kind)
-        if batch.faces:
-            triangles += batch.finish(kind)
+    for (i,j), group in tiles.items():
+        center = (x0+(i+.5)*width, -z0-(j+.5)*width, 0)
+        batches = {kind: Batch() for kind in NAMES}
+        for r in group:
+            building(batches, r)
+        for kind, batch in batches.items():
+            if batch.faces:
+                if kind not in materials:
+                    materials[kind] = material(kind)
+                triangles += batch.finish(kind, materials[kind], center)
     print(path.name, 'geometry', triangles, flush=True)
     bpy.context.view_layer.update()
     result = bpy.ops.export_scene.gltf(
         filepath=str(path), export_format='GLB', export_yup=True,
         export_animations=False, export_skins=False, export_morph=False,
         export_materials='EXPORT', export_vertex_color='ACTIVE',
-        export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=10,
-        export_draco_position_quantization=19, export_draco_normal_quantization=9,
-        export_draco_texcoord_quantization=14, export_draco_color_quantization=8,
+        export_image_format='WEBP', export_image_quality=80,
+        export_draco_mesh_compression_enable=False,
     )
     assert result == {'FINISHED'}
     print('Exported', path.name, path.stat().st_size, flush=True)
@@ -411,7 +525,7 @@ def clip_districts(records, boxes):
 
 
 def check_exclusions(mesh, enu, boxes):
-    """Separating axis test between projected Draco triangles and district boxes."""
+    """Separating axis test between projected Meshopt triangles and district boxes."""
     indices = np.empty((len(mesh.polygons), 3), np.int32)
     mesh.loops.foreach_get('vertex_index', indices.ravel())
     tri = enu[:,[0,2]][indices]
@@ -441,21 +555,31 @@ def verify(path, records, triangles, limit, boxes):
         assert (magic, version, size, kind) == (b'glTF', 2, path.stat().st_size, b'JSON')
         doc = json.loads(f.read(length))
     prims = [p for m in doc['meshes'] for p in m['primitives']]
-    assert len(prims) == len(doc['materials']) <= 8
-    assert all('KHR_draco_mesh_compression' in p['extensions'] for p in prims)
+    assert len(doc['materials']) <= 8
+    assert {'EXT_meshopt_compression','EXT_texture_webp'} <= set(doc['extensionsRequired'])
+    for p in prims:
+        for index in [p['indices'], *p['attributes'].values()]:
+            view = doc['bufferViews'][doc['accessors'][index]['bufferView']]
+            assert 'EXT_meshopt_compression' in view['extensions']
     assert all('COLOR_0' in p['attributes'] for p in prims)
-    assert all('bufferView' in im for im in doc['images'])
+    assert all('bufferView' in im and im['mimeType'] == 'image/webp' for im in doc['images'])
     for m in doc['materials']:
         assert not m.get('doubleSided', False)
+        assert 'normalTexture' in m and 'metallicRoughnessTexture' in m['pbrMetallicRoughness']
         if 'ContextWindowGlow' in m['name']:
             assert 'emissiveTexture' in m and 'metallicRoughnessTexture' in m['pbrMetallicRoughness']
     bpy.ops.wm.read_factory_settings(use_empty=True)
     assert bpy.ops.import_scene.gltf(filepath=str(path)) == {'FINISHED'}
     bpy.context.view_layer.update()
+    assert all(tuple(im.size) == (512,512) for im in bpy.data.images if im.type == 'IMAGE')
+    skirts, colors = [], []
     decoded = 0
     bounds = []
     for obj in bpy.context.scene.objects:
+        if obj.type != 'MESH':
+            continue
         mesh = obj.data
+        assert mesh.color_attributes and mesh.uv_layers
         decoded += len(mesh.polygons)
         xyz = np.empty((len(mesh.vertices), 3), np.float32)
         mesh.vertices.foreach_get('co', xyz.ravel())
@@ -466,29 +590,59 @@ def verify(path, records, triangles, limit, boxes):
         check_exclusions(mesh, enu, boxes)
         bounds.extend((enu.min(axis=0), enu.max(axis=0)))
         if mesh.materials[0].name == NAMES['base']:
-            tree = KDTree(len(xyz))
-            for i, p in enumerate(enu):
-                tree.insert(p, i)
-            tree.balance()
-            error = max(tree.find((x,r['ymin']-.7,z))[2] for r in records for x,z in r['p'])
-            assert error < .006, error
+            skirts.append(enu)
+            attr = mesh.color_attributes[0]
+            rgba = np.empty((len(attr.data),4), np.float32)
+            attr.data.foreach_get('color', rgba.ravel())
+            if attr.domain == 'CORNER':
+                indices = np.empty(len(mesh.loops), np.int32)
+                mesh.loops.foreach_get('vertex_index', indices)
+                per_vertex = np.empty((len(xyz),4), np.float32)
+                per_vertex[indices] = rgba
+                rgba = per_vertex
+            colors.append(rgba[:,:3])
+    xyz = np.concatenate(skirts)
+    tree = KDTree(len(xyz))
+    for i, p in enumerate(xyz):
+        tree.insert(p, i)
+    tree.balance()
+    # Test the actual linear COLOR_0 at every skirt against the building's
+    # unshaded paint, allowing for byte quantization and shared corners.
+    colors = np.concatenate(colors)
+    error = 0.
+    for r in records:
+        palette = HISTORIC if r['z'] == 12 else MODERN
+        paint = palette[(zlib.crc32(r['id'].encode()) >> 2) % 4]
+        srgb = np.array(list(bytes.fromhex(paint)))/255
+        expected = .58*((srgb+.055)/1.055)**2.4
+        for x,z in r['p']:
+            point = (x,r['ymin']-.7,z)
+            _, index, distance = tree.find(point)
+            error = max(error, distance)
+            if np.max(abs(colors[index]-expected)) > .01:
+                assert any(np.max(abs(colors[i]-expected)) <= .01
+                           for _,i,_ in tree.find_range(point, .025)), r['id']
+    print('Round trip:', triangles, decoded, 'max skirt error', error, flush=True)
+    assert error < .025, error
     assert triangles == decoded, (triangles, decoded)
     lo, hi = np.min(bounds, axis=0), np.max(bounds, axis=0)
     corners = np.array([p for r in records for p in r['p']])
-    assert np.allclose(lo[[0,2]], corners.min(axis=0), atol=.006, rtol=0)
-    assert np.allclose(hi[[0,2]], corners.max(axis=0), atol=.006, rtol=0)
+    assert np.allclose(lo[[0,2]], corners.min(axis=0), atol=.016, rtol=0)
+    assert np.allclose(hi[[0,2]], corners.max(axis=0), atol=.016, rtol=0)
     print('VERIFIED', path.name, dict(sorted(Counter(r['z'] for r in records).items())),
           len(records), 'buildings,', decoded, 'triangles,', len(prims), 'draws,',
           len(doc['images']), 'textures,', size, 'bytes, ENU', lo.round(5), hi.round(5),
           'max skirt error', round(error, 6), flush=True)
-    assert size <= limit, size
+    compressed = len(gzip.compress(path.read_bytes(), compresslevel=6))
+    print('gzip', compressed, 'materials', len(doc['materials']), 'zero overlaps with', len(boxes), 'boxes', flush=True)
+    assert compressed <= limit, compressed
 
 
 def proof(name):
     """Two Cycles views of the decoded asset on the same DEM used to grade the lots."""
     scene = bpy.context.scene
     scene.render.engine = 'CYCLES'
-    scene.cycles.samples = 5
+    scene.cycles.samples = 8
     scene.cycles.max_bounces = 2
     scene.cycles.use_denoising = True
     scene.render.resolution_percentage = 100
@@ -499,7 +653,16 @@ def proof(name):
     path = HERE / f'preview_gta_fabric_{name}.png'
     scene.render.filepath = str(path)
     scene.world = bpy.data.worlds.new('Clear sky')
-    scene.world.color = (.58, .72, .91)
+    nodes = scene.world.node_tree.nodes
+    link = scene.world.node_tree.links.new
+    sky = nodes.new('ShaderNodeTexCoord')
+    altitude = nodes.new('ShaderNodeSeparateXYZ')
+    link(sky.outputs['Normal'], altitude.inputs[0])
+    gradient = nodes.new('ShaderNodeValToRGB')
+    gradient.color_ramp.elements[0].color = (1.1, 1.27, 1.45, 1)
+    gradient.color_ramp.elements[1].color = (.15, .36, .84, 1)
+    link(altitude.outputs['Z'], gradient.inputs[0])
+    link(gradient.outputs[0], nodes.get('Background').inputs['Color'])
     sun = bpy.data.lights.new('Late afternoon', 'SUN')
     sun.energy = 4.0
     sun.angle = .068
@@ -516,7 +679,7 @@ def proof(name):
     mesh.from_pydata([(x,-z,dem['heightsUnits'][j][i]) for j,z in enumerate(zs) for i,x in enumerate(xs)],
                      [], [(k,k+nx,k+nx+1,k+1) for j in range(nz-1) for k in range(j*nx,j*nx+nx-1)])
     ground = bpy.data.materials.new('Sage ground')
-    ground.diffuse_color = (.18,.218,.156,1)
+    ground.node_tree.nodes.get('Principled BSDF').inputs['Base Color'].default_value = (.18,.218,.156,1)
     mesh.materials.append(ground)
     scene.collection.objects.link(bpy.data.objects.new('Proof terrain', mesh))
     cam = bpy.data.cameras.new('Architectural plate')
@@ -539,14 +702,15 @@ def proof(name):
 
     if name == 'midwest':
         wide = ((-592,-16,5.7), (-.42,-1,.93), 67)
-        detail = ((-1088,-83.4,41.25), (-.52,-1,.48), 11)
+        detail = ((-442.05,-32.15,4.34), (-.60,-1,.28), 5.5)
     else:
         wide = ((-1767,224,14), (-1,-.43,.78), 62)
-        detail = ((-950.5,231.7,5.3), (-.85,-1,.42), 11)
+        detail = ((-901.5,264.8,2.77), (-.86,-1,.36), 4.7)
     plate = view(*wide, 1440, 900)
-    close = view(*detail, 600, 384)
-    plate[20:416,808:1420,:3] = (.98,.96,.90)
-    plate[26:410,814:1414] = close
+    scene.cycles.samples = 16
+    close = view(*detail, 800, 512)
+    plate[20:544,608:1420,:3] = (.98,.96,.90)
+    plate[26:538,614:1414] = close
     result = bpy.data.images.new('Proof', width=1440, height=900, alpha=False)
     result.pixels.foreach_set(plate.ravel())
     result.filepath_raw = str(path)
@@ -557,6 +721,7 @@ def proof(name):
 def main():
     masks = json.loads((HERE/'gta_data'/'existing_footprints.json').read_text())['boxes']
     boxes = [(m['x0'],m['x1'],m['z0'],m['z1']) for m in masks]
+    assert len(boxes) == 498
     for name, source, count, limit in SHARDS:
         records = [
             r for r in json.loads((HERE/'gta_data'/f'fabric_{source}.json').read_text())
@@ -565,8 +730,13 @@ def main():
         assert len(records) == len({r['id'] for r in records}) == count
         clip_districts(records, boxes)
         path = OUT / f'gta-fabric-{name}-2026.glb'
-        triangles = export(path, records)
-        verify(path, records, triangles, limit, boxes)
+        with tempfile.TemporaryDirectory() as tmp:
+            raw, packed = Path(tmp)/'raw.glb', Path(tmp)/path.name
+            triangles = export(raw, records)
+            subprocess.run([GLTFPACK, '-i', raw, '-o', packed, '-cc', '-kn', '-km', '-ke',
+                            '-vp', '14', '-vt', '12', '-vn', '8'], check=True)
+            verify(packed, records, triangles, limit, boxes)
+            path.write_bytes(packed.read_bytes())
         proof(name)
 
 

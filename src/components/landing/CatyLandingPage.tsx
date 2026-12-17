@@ -13,7 +13,6 @@ import {
   Link2,
   Phone,
   Mail,
-  MapPin,
   Menu,
   MessageCircle,
   Play,
@@ -42,6 +41,7 @@ import {
 } from '../../utils/propertyHelpers';
 import { zones } from '../../data/sanPedroZones';
 import catalog from '../../data/ametriaSanPedroListings.json';
+import { WalkthroughPlayer } from '../drawer/WalkthroughPlayer';
 import './landing.css';
 
 export type LandingMapTarget =
@@ -68,7 +68,6 @@ interface CatyLandingPageProps {
   onPrintDossier?: (item: PrintableProperty) => void;
 }
 
-const EMAIL = 'cerhard@ametria.mx';
 const phone = CATY_CONTACT.phoneDisplay.replace(/^\+52 /, '');
 const whatsapp = (message: string) =>
   `https://wa.me/${CATY_CONTACT.whatsappDigits}?text=${encodeURIComponent(message)}`;
@@ -92,7 +91,6 @@ const houses = SAN_PEDRO_HOUSES.map(house => {
       en: 'Surrounded by trees, this home has 80 meters of frontage, a double-height living room, a library, a separate game room, solar panels and parking for 8 cars.',
     } : house.summary,
     photos: house.photos.map(assetUrl),
-    walkthroughVideoUrl: house.walkthroughVideoUrl && assetUrl(house.walkthroughVideoUrl),
   };
 });
 
@@ -112,7 +110,8 @@ const Brand = ({ advisor }: { advisor: string }) => (
   </span>
 );
 
-function ZoneIndex({ lang, onEnterMap }: Pick<CatyLandingPageProps, 'lang' | 'onEnterMap'>) {
+function ZoneIndex({ lang, onEnterMap, onOpenQuiz, mapReady }: Pick<CatyLandingPageProps,
+  'lang' | 'onEnterMap' | 'onOpenQuiz' | 'mapReady'>) {
   const copy = landingT(lang);
   const [active, setActive] = useState<number | null>(null);
   return (
@@ -122,9 +121,17 @@ function ZoneIndex({ lang, onEnterMap }: Pick<CatyLandingPageProps, 'lang' | 'on
           <p className="landing-kicker">{copy.direction}</p>
           <h2>{copy.zonesTitle}</h2>
           <p>{copy.method}</p>
-          <div className="landing-downloads">
-            <a download href={guide}><Download />{copy.guide}</a>
-            <a download href={masterMap}><Download />{copy.masterMap}</a>
+          <div className="landing-shortcuts">
+            <button className="landing-btn" type="button" onClick={() => onEnterMap()}>
+              <MapIcon />{copy.openMap}<ArrowUpRight />
+            </button>
+            <button type="button" aria-haspopup="dialog" onClick={onOpenQuiz}>
+              {copy.openQuiz}<ArrowRight />
+            </button>
+          </div>
+          <div className="landing-status" data-ready={mapReady} role="status">
+            <span>{mapReady ? copy.mapReady : copy.mapPreparing}</span>
+            <span>{copy.mapDesktop}</span>
           </div>
         </div>
         <figure>
@@ -142,6 +149,11 @@ function ZoneIndex({ lang, onEnterMap }: Pick<CatyLandingPageProps, 'lang' | 'on
           </svg>
           <figcaption>Caty Erhard · {copy.advisor}<br />{copy.credit}</figcaption>
         </figure>
+        <div className="landing-downloads">
+          <h3>{copy.downloads}</h3>
+          <a download href={guide}><Download />{copy.guide}</a>
+          <a download href={masterMap}><Download />{copy.masterMap}</a>
+        </div>
       </div>
       <ol className="landing-zone-list">
         {zones.map(zone => (
@@ -159,6 +171,9 @@ function ZoneIndex({ lang, onEnterMap }: Pick<CatyLandingPageProps, 'lang' | 'on
           </li>
         ))}
       </ol>
+      <a className="landing-text-link" href="https://www.youtube.com/@catyerhard" target="_blank" rel="noreferrer">
+        <Play />{copy.watchSeries}<ArrowUpRight />
+      </a>
     </section>
   );
 }
@@ -171,6 +186,8 @@ function PropertyCard(props: CardProps) {
   const { lang, currency, shortlist, onToggleShortlist, onOpenLightbox, onOpenHouseVideo, onPrintDossier, onEnterMap } = props;
   const copy = landingT(lang);
   const ui = t(lang);
+  const tour = useRef<HTMLDialogElement>(null);
+  const [tourOpen, setTourOpen] = useState(false);
   const [selected, setSelected] = useState<string>();
   const [copied, setCopied] = useState<string>();
   const tower = 'tower' in props ? props.tower : undefined;
@@ -233,11 +250,24 @@ function PropertyCard(props: CardProps) {
         <span>{area} m²{house && ` · ${house.lotM2.toLocaleString('en-US')} m² ${lang === 'es' ? 'de terreno' : 'lot'}`} · {formatPricePerM2(item.priceMxn, area, operation, currency, lang)}</span>
       </div>
       <div className="landing-card-actions">
-        {unit && (
+        {unit && <>
+          <button type="button" aria-haspopup="dialog" onClick={() => {
+            tour.current?.showModal();
+            setTourOpen(true);
+          }}>
+            <Play />{copy.viewWalkthrough}
+          </button>
+          <dialog className="landing-tour" ref={tour} aria-label={title} onClose={() => setTourOpen(false)}>
+            <header>
+              <strong>{title}</strong>
+              <button type="button" aria-label={ui.close} onClick={() => tour.current?.close()}><X /></button>
+            </header>
+            {tourOpen && <WalkthroughPlayer listing={unit} lang={lang} />}
+          </dialog>
           <button type="button" onClick={() => onEnterMap({ tower: unit.towerId, unitId: unit.id })}>
             {copy.viewOnMap}<ArrowUpRight />
           </button>
-        )}
+        </>}
         {house && <>
           <button type="button" onClick={gallery}><Images />{copy.viewGallery}</button>
           {house.walkthroughVideoUrl && (
@@ -289,7 +319,7 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
 
   useEffect(() => {
     if (!menuOpen) return;
-    root.current?.querySelector<HTMLElement>('.landing-links button')?.focus({ preventScroll: true });
+    root.current?.querySelector<HTMLElement>('.landing-links a')?.focus({ preventScroll: true });
     const desktop = window.matchMedia('(min-width: 1200px)');
     const close = () => setMenuOpen(false);
     desktop.addEventListener('change', close);
@@ -345,9 +375,9 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
       <header className="landing-nav">
         <a href="#landing-main" onClick={scrollTo('landing-main')}><Brand advisor={copy.advisor} /></a>
         <nav className="landing-links" id="landing-links" aria-label={copy.navAria} data-visible={menuOpen}>
-          <button type="button" onClick={enter}>{copy.mapLabel}</button>
-          <a href="#zonas" onClick={scrollTo('zonas')}>{copy.zonesLabel}</a>
+          <a href="#caty" onClick={scrollTo('caty')}>{copy.navStory}</a>
           <a href="#propiedades" onClick={scrollTo('propiedades')}>{copy.navResidences}</a>
+          <a href="#zonas" onClick={scrollTo('zonas')}>{copy.mapLabel}</a>
           <a href="#vender" onClick={scrollTo('vender')}>{copy.sellLabel}</a>
           <a href="#contacto" onClick={scrollTo('contacto')}>{copy.navContact}</a>
           <div className="landing-settings">
@@ -360,9 +390,9 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
             {currencySwitch}
           </div>
         </nav>
-        <button type="button" className="landing-btn landing-nav-cta" onClick={enter}>
-          {copy.heroPrimary}<ArrowUpRight />
-        </button>
+        <a className="landing-btn landing-nav-cta" href={whatsapp(copy.whatsappPrefill)} target="_blank" rel="noreferrer">
+          {copy.navChat}<ArrowUpRight />
+        </a>
         <button type="button" className="landing-menu" ref={menuButton}
           aria-controls="landing-links" aria-expanded={menuOpen} aria-label={menuOpen ? ui.close : copy.menu}
           onClick={() => setMenuOpen(!menuOpen)}>
@@ -373,9 +403,11 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
       <main id="landing-main" inert={menuOpen}>
         <section className="landing-hero">
           <div className="landing-intro">
-            <p className="landing-kicker"><MapPin />San Pedro Garza García</p>
-            <h1>{copy.intro} <br />{copy.subject} <br /><strong>San Pedro</strong></h1>
-            <p className="landing-invite">{copy.invitation}</p>
+            <p className="landing-kicker">{copy.heroEyebrow}</p>
+            <h1>Caty Erhard</h1>
+            <p className="landing-generation">{copy.generation}</p>
+            <p className="landing-invite">{copy.heroLede}</p>
+            <blockquote>{copy.sellerQuote}</blockquote>
           </div>
           <figure className="landing-feature">
             <button type="button" className="landing-feature-image" aria-label={`${copy.viewGallery} · ${featured.name}`}
@@ -383,8 +415,11 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
               <img key={featured.id} src={assetUrl(featured.units[0].photos[0])} alt={featured.name}
                 fetchPriority="high" decoding="async" />
             </button>
+            <div className="landing-portrait">
+              <img src={assetUrl('assets/brand/caty-portrait.webp')} alt={copy.portraitAlt}
+                width="1000" height="1000" fetchPriority="high" />
+            </div>
             <figcaption>
-              <span>{padNumber(plate + 1)}<i />{padNumber(towers.length)}</span>
               <button type="button" aria-live="polite" onClick={() => onEnterMap({ tower: featured.id })}>
                 {featured.name}<ArrowUpRight />
               </button>
@@ -393,23 +428,28 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
             </figcaption>
           </figure>
           <div className="landing-invitations">
-            <button className="landing-btn" type="button" onClick={enter}>
-              <MapIcon />{copy.openMap}<ArrowUpRight />
+            <a className="landing-btn" href="#propiedades" onClick={scrollTo('propiedades')}>
+              {copy.heroPrimary}<ArrowRight />
+            </a>
+            <button className="landing-text-link" type="button" onClick={enter}>
+              <MapIcon />{copy.heroSecondary}<ArrowUpRight />
             </button>
-            <div className="landing-status" data-ready={mapReady} role="status">
-              <span>{mapReady ? copy.mapReady : copy.mapPreparing}</span>
-              <span>{copy.mapDesktop}</span>
-            </div>
-            <div className="landing-shortcuts">
-              <button type="button" aria-haspopup="dialog" onClick={onOpenQuiz}>
-                {copy.openQuiz}<ArrowRight />
-              </button>
-              <a href={guide} download><Download />{copy.guide}</a>
-            </div>
           </div>
         </section>
 
-        <ZoneIndex lang={lang} onEnterMap={onEnterMap} />
+        <section className="landing-section landing-split landing-about" id="caty">
+          <div>
+            <p className="landing-kicker">{copy.storyEyebrow}</p>
+            <h2>{copy.workTitle}</h2>
+          </div>
+          <div>
+            <p>{copy.bio}</p>
+            <p>{copy.approach}</p>
+            <a className="landing-text-link" href={whatsapp(copy.whatsappPrefill)} target="_blank" rel="noreferrer">
+              <MessageCircle />{copy.navChat}<ArrowUpRight />
+            </a>
+          </div>
+        </section>
 
         <section className="landing-section landing-portfolio" id="propiedades">
           <p className="landing-kicker">{copy.featuredLabel}</p>
@@ -466,11 +506,12 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
           </ul>
         </section>
 
+        <ZoneIndex lang={lang} onEnterMap={onEnterMap} onOpenQuiz={onOpenQuiz} mapReady={mapReady} />
+
         <section id="vender" className="landing-section landing-seller">
           <div className="landing-split">
             <div>
               <h2>{copy.sellerTitle}</h2>
-              <blockquote>“{copy.sellerQuote}”</blockquote>
               <p>{copy.negotiation}</p>
             </div>
             <img src={houses[1].photos[0]} alt={`${copy.houseIn} Olinalá`} loading="lazy" />
@@ -483,19 +524,9 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
           </div>
         </section>
 
-        <section className="landing-section landing-about" id="contacto">
-          <img src={assetUrl('assets/brand/caty-portrait.webp')} alt={copy.portraitAlt} loading="lazy" />
-          <div>
-            <h2>Caty Erhard</h2>
-            <h3>{copy.generation}</h3>
-            <p>{copy.bio}</p>
-            <p>{copy.series}</p>
-            <a className="landing-text-link" href="https://www.youtube.com/@catyerhard" target="_blank" rel="noreferrer">
-              {copy.watchSeries}<ArrowUpRight />
-            </a>
-          </div>
-        </section>
-        <section className="landing-contact" aria-label={copy.navContact}>
+        <section className="landing-contact" id="contacto">
+          <p className="landing-kicker">{copy.navContact} · Caty Erhard</p>
+          <h2>{copy.contactTitle}</h2>
           <div>
             <a href={CATY_CONTACT.phoneHref} aria-label={`${copy.phone} ${phone}`}><Phone />{phone}</a>
             <a className="landing-btn" href={whatsapp(copy.whatsappPrefill)} target="_blank" rel="noreferrer">
@@ -503,7 +534,7 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
             </a>
           </div>
           <div>
-            <a href={`mailto:${EMAIL}`}><Mail />{EMAIL}</a>
+            <a href={`mailto:${CATY_CONTACT.email}`}><Mail />{CATY_CONTACT.email}</a>
             <a href="https://www.instagram.com/catyerhard/" target="_blank" rel="noreferrer">
               Instagram · @catyerhard<ArrowUpRight />
             </a>

@@ -32,3 +32,9 @@
    - OpenStreetMap establishes **footprint & pinpoint location ONLY** — NEVER appearance.
    - EVERY hero landmark across ALL districts MUST be checked against real reference photos for actual silhouette, massing, color, facade materials, roofline, podium, and recognizable details.
    - NEVER report an estimated or guessed architectural model as verified.
+10. **Video Editing Model Pin (Hard Owner Rule — 2026-12-17)**:
+    - ALL actual video editing, edit-list assembly, Remotion/FFmpeg video cuts, and Shorts assembly MUST be executed strictly by **Astra 6.3 (`gpt-6.3-astra`)**.
+    - Gemini 4 Neon orchestrates, plans, delegates, and reviews ONLY.
+    - NEVER delegate video editing to any other Gemini model, any Chinese model (Qwen, DeepSeek, etc.), or Claude (Claude Opus 5.5 stays code-review-only).
+    - If Astra 6.3 is unavailable or quota-exhausted, STOP and report immediately — NEVER silently fall back to another model.
+

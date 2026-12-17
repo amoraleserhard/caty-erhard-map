@@ -3,7 +3,7 @@ import { ArrowLeft, Monitor } from 'lucide-react';
 import {
   CuratedHouseListing,
   Language,
-  LISTINGS,
+  PropertyListing,
   TimeOfDay,
   TowerId,
   getListingsForTower,
@@ -15,8 +15,10 @@ import { TopBrandBar } from './components/hud/TopBrandBar';
 import { CityFocus, CityLayers, focusCamera, Landmark, municipio, zones } from './data/sanPedroZones';
 import { ZoneExplorerPanel } from './components/hud/ZoneExplorerPanel';
 import { AmetriaPropertyModal } from './components/drawer/AmetriaPropertyModal';
-import type { AmetriaListing, PropertyFilter } from './components/scene/AmetriaListingsLayer3D';
-import { listings } from './data/ametriaSanPedroListings.json';
+import type { AmetriaListing } from './components/scene/AmetriaListingsLayer3D';
+import {
+  catalog, matchesFilter, PropertyPinFilter, PropertySidebar, type CatalogFilter, type MapProperty,
+} from './components/hud/PropertySidebar';
 import { isMapUnlocked, loadContact, ZoneMatchModal } from './components/quiz/ZoneMatchModal';
 import { ControlDock } from './components/hud/ControlDock';
 import { ShortlistBar } from './components/hud/ShortlistBar';
@@ -125,7 +127,9 @@ export const App: React.FC = () => {
   const [visitorName, setVisitorName] = useState(() => loadContact().name);
   const [pendingMapTarget, setPendingMapTarget] = useState<LandingMapTarget>();
   const [showProperties, setShowProperties] = useState(true);
-  const [propertyFilter, setPropertyFilter] = useState<PropertyFilter>('all');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [preview, setPreview] = useState<MapProperty | null>(null);
+  const [propertyFilter, setPropertyFilter] = useState<CatalogFilter>('all');
   const [property, setProperty] = useState<AmetriaListing | null>(null);
   const openQuiz = () => {
     if (isDesktop) setShouldMountScene(true);
@@ -166,18 +170,20 @@ export const App: React.FC = () => {
     initialLink.towerId || initialLink.zone ? null : 'municipio'
   );
   const activeCamera = useMemo<CameraPreset>(() => {
-    if (property) {
-      const [x, y, z] = property.worldPos;
+    const target = property ?? preview;
+    if (target && 'worldPos' in target) {
+      const [x, y, z] = target.worldPos;
       return { position: [x + 46, y + 77, z - 112], target: [x, y, z] };
     }
     const scene = manifest ?? FALLBACK_MANIFEST;
-    if (selectedTower) {
-      const anchor = scene.towers[selectedTower];
+    const tower = selectedTower ?? target?.towerId;
+    if (tower) {
+      const anchor = scene.towers[tower];
       return { position: anchor.cameraPosition, target: anchor.cameraTarget };
     }
     if (cityFocus) return focusCamera(cityFocus);
     return activePreset === 'municipio' ? municipio : scene.cameraPresets[activePreset ?? 'overview'];
-  }, [manifest, selectedTower, cityFocus, activePreset, property]);
+  }, [manifest, selectedTower, cityFocus, activePreset, property, preview]);
   const [cameraTrigger, setCameraTrigger] = useState(0);
   const [showTraffic, setShowTraffic] = useState(true);
   const [tourActive, setTourActive] = useState(false);
@@ -251,7 +257,8 @@ export const App: React.FC = () => {
   }, []);
 
   const handleSelectTower = useCallback(
-    (towerId: TowerId, unitId?: string) => {
+    (towerId: TowerId, unitId?: string, fromSidebar: PropertyListing | null = null) => {
+      setPreview(fromSidebar);
       setCityFocus(null);
       setLayers({ zones: false, avenues: 'off', landmarks: false });
       const defaultUnit = unitId ?? getListingsForTower(towerId)[0]?.id ?? null;
@@ -268,6 +275,7 @@ export const App: React.FC = () => {
 
   const handleSelectPreset = useCallback(
     (preset: CameraPresetKey) => {
+      setPreview(null);
       setCityFocus(null);
       setLayers({ zones: preset === 'municipio', avenues: 'off', landmarks: false });
       setHoveredTower(null);
@@ -281,6 +289,8 @@ export const App: React.FC = () => {
   );
 
   const handleFocus = useCallback((focus: CityFocus) => {
+    setPreview(null);
+    if (window.innerWidth < 1180) setSidebarOpen(false);
     setTourActive(false);
     setSelectedTower(null);
     setSelectedUnitId(null);
@@ -301,9 +311,33 @@ export const App: React.FC = () => {
     setProperty(listing);
   }, [handleFocus]);
 
+  // Preview moves the existing camera rig without selecting a drawer unit or
+  // writing a property deep link until the visitor actually opens the sheet.
+  const handlePreview = (item: MapProperty) => {
+    setTourActive(false);
+    setHoveredTower(null);
+    setCityFocus(null);
+    setActivePreset(null);
+    setPreview(item);
+    setCameraTrigger(n => n + 1);
+  };
+
+  const handleDetails = (item: MapProperty) => {
+    if ('towerId' in item) {
+      handleSelectTower(item.towerId, item.id, item);
+    } else {
+      handlePreview(item);
+      setProperty(item);
+    }
+  };
+
   const handleMapTower = (towerId: TowerId) => {
-    const match = getListingsForTower(towerId).find(unit => !showProperties || propertyFilter === 'all' || unit.operation === propertyFilter);
-    handleSelectTower(towerId, match?.id);
+    if (preview && 'towerId' in preview && preview.towerId === towerId) {
+      handleDetails(preview);
+      return;
+    }
+    const match = getListingsForTower(towerId).find(unit => !showProperties || matchesFilter(unit, propertyFilter));
+    if (match) handleSelectTower(towerId, match.id);
   };
 
   const handleLandmark = useCallback((landmark: Landmark) => {
@@ -327,6 +361,7 @@ export const App: React.FC = () => {
 
   const handleToggleTour = () => {
     if (!tourActive) {
+      setPreview(null);
       setCityFocus(null);
       setLayers({ zones: false, avenues: 'off', landmarks: false });
       setSelectedTower(null);
@@ -350,8 +385,13 @@ export const App: React.FC = () => {
       setView('landing');
       return;
     }
+    if (preview && 'towerId' in preview) {
+      setSelectedTower(null);
+      setSelectedUnitId(null);
+      return;
+    }
     handleSelectPreset('overview');
-  }, [isDesktop, handleSelectPreset]);
+  }, [isDesktop, preview, handleSelectPreset]);
 
   const handleEnterMap = useCallback(
     (target?: LandingMapTarget) => {
@@ -380,6 +420,8 @@ export const App: React.FC = () => {
     setSelectedUnitId(null);
     setHighlightedHouseId(null);
     setCityFocus(null);
+    setPreview(null);
+    setSidebarOpen(false);
     setView('landing');
   }, []);
 
@@ -445,13 +487,13 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !quizOpen && view === 'map' && !lightbox && !activeHouseVideo && selectedTower) {
-        handleCloseDrawer();
-      }
+      if (e.key !== 'Escape' || quizOpen || view !== 'map' || lightbox || activeHouseVideo || property) return;
+      if (selectedTower) handleCloseDrawer();
+      else if (sidebarOpen) setSidebarOpen(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [view, quizOpen, lightbox, activeHouseVideo, selectedTower, handleCloseDrawer]);
+  }, [view, quizOpen, lightbox, activeHouseVideo, property, sidebarOpen, selectedTower, handleCloseDrawer]);
 
   const copy = t(lang);
   const mapReady = sceneReady && !sceneFailed && (sceneWarm || !showProperties || view === 'map');
@@ -461,6 +503,7 @@ export const App: React.FC = () => {
       <main
         className="map-app"
         data-drawer={Boolean(selectedTower)}
+        data-pins={showProperties}
         data-view={view}
         data-printing-dossier={Boolean(printableProperty)}
       >
@@ -472,13 +515,13 @@ export const App: React.FC = () => {
                 <SanPedroSkyline
                   manifest={manifest}
                   extraOverlay={showProperties && !selectedTower && !tourActive && (
-                    <AmetriaListingsLayer3D filter={propertyFilter} showZones={layers.zones}
+                    <AmetriaListingsLayer3D filter={propertyFilter === 'caty' ? 'all' : propertyFilter} showZones={layers.zones}
                       onWarm={view === 'landing' && !sceneWarm ? handleSceneWarm : undefined}
                       onSelect={handleProperty} />
                   )}
                   timeOfDay={timeOfDay}
                   selectedTower={selectedTower}
-                  hoveredTower={hoveredTower}
+                  hoveredTower={hoveredTower ?? (preview && 'towerId' in preview ? preview.towerId : null)}
                   activeCamera={activeCamera}
                   layers={layers}
                   focus={cityFocus}
@@ -559,19 +602,37 @@ export const App: React.FC = () => {
             />
           )}
 
+          {showProperties && <PropertyPinFilter filter={propertyFilter} />}
+          {isDesktop && view === 'map' && sidebarOpen && !tourActive && (
+            <PropertySidebar
+              lang={lang}
+              filter={propertyFilter}
+              activeId={preview?.id}
+              onFilter={filter => {
+                setShowProperties(true);
+                setPropertyFilter(filter);
+                if (preview && !matchesFilter(preview, filter)) handleSelectPreset('municipio');
+              }}
+              onPreview={handlePreview}
+              onDetails={handleDetails}
+              onClose={() => setSidebarOpen(false)}
+            />
+          )}
           <ControlDock
             layers={layers}
             onToggleLayer={handleToggleLayer}
-            propertyCount={[...listings, ...LISTINGS].filter(item => propertyFilter === 'all' || item.operation === propertyFilter).length}
+            propertyCount={catalog.filter(item => matchesFilter(item, propertyFilter)).length}
+            sidebarOpen={sidebarOpen}
+            onToggleSidebar={() => {
+              if (!sidebarOpen) setShowProperties(true);
+              setSidebarOpen(open => !open);
+            }}
             showProperties={showProperties}
             onToggleProperties={() => setShowProperties(value => !value)}
-            propertyFilter={propertyFilter}
-            onPropertyFilter={setPropertyFilter}
             lang={lang}
             timeOfDay={timeOfDay}
             activePreset={activePreset}
             selectedTower={selectedTower}
-            hoveredTower={hoveredTower}
             showTraffic={showTraffic}
             tourActive={tourActive}
             hasGoogleTilesKey={Boolean(GOOGLE_MAPS_API_KEY)}
@@ -581,8 +642,6 @@ export const App: React.FC = () => {
               setTimeOfDay(mode);
             }}
             onSelectPreset={handleSelectPreset}
-            onSelectTower={handleMapTower}
-            onHoverTower={setHoveredTower}
             onToggleTraffic={() => setShowTraffic((v) => !v)}
             onToggleTour={handleToggleTour}
             onToggleGoogleTiles={() => setUseGoogleTiles((v) => !v)}

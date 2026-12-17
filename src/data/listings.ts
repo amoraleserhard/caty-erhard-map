@@ -285,7 +285,7 @@ export const LISTINGS: PropertyListing[] = [
       '/assets/listings/torre-arbol-penthouse/12.webp',
     ],
     hasVerifiedFloorPlan: false,
-    walkthroughVideoUrl: '/assets/walkthroughs/torre-arbol-penthouse.mp4',
+    walkthroughVideoUrl: 'https://github.com/amoraleserhard/caty-erhard-map/releases/download/walkthroughs-v1/torre-arbol-penthouse.mp4',
     walkthroughStops: [
       {
         image: '/assets/listings/torre-arbol-penthouse/03.webp',
@@ -399,7 +399,7 @@ export const LISTINGS: PropertyListing[] = [
       '/assets/listings/torre-dahlia/12.webp',
     ],
     hasVerifiedFloorPlan: false,
-    walkthroughVideoUrl: '/assets/walkthroughs/torre-dahlia-residence.mp4',
+    walkthroughVideoUrl: 'https://github.com/amoraleserhard/caty-erhard-map/releases/download/walkthroughs-v1/torre-dahlia-residence.mp4',
     walkthroughStops: [
       {
         image: '/assets/listings/torre-dahlia/01.webp',
@@ -515,7 +515,7 @@ export const LISTINGS: PropertyListing[] = [
       '/assets/listings/punto-central-ventum/12.webp',
     ],
     hasVerifiedFloorPlan: false,
-    walkthroughVideoUrl: '/assets/walkthroughs/punto-central-ventum.mp4',
+    walkthroughVideoUrl: 'https://github.com/amoraleserhard/caty-erhard-map/releases/download/walkthroughs-v1/punto-central-ventum.mp4',
     walkthroughStops: [
       {
         image: '/assets/listings/punto-central-ventum/01.webp',
@@ -621,7 +621,7 @@ export const LISTINGS: PropertyListing[] = [
       '/assets/listings/punto-central-218/06.webp',
     ],
     hasVerifiedFloorPlan: false,
-    walkthroughVideoUrl: '/assets/walkthroughs/punto-central-218.mp4',
+    walkthroughVideoUrl: 'https://github.com/amoraleserhard/caty-erhard-map/releases/download/walkthroughs-v1/punto-central-218.mp4',
     walkthroughStops: [
       {
         image: '/assets/listings/punto-central-218/01.webp',
@@ -721,7 +721,7 @@ export const LISTINGS: PropertyListing[] = [
       '/assets/listings/torre-dana-caty/06.webp',
     ],
     hasVerifiedFloorPlan: false,
-    walkthroughVideoUrl: '/assets/walkthroughs/torre-dana-caty.mp4',
+    walkthroughVideoUrl: 'https://github.com/amoraleserhard/caty-erhard-map/releases/download/walkthroughs-v1/torre-dana-caty.mp4',
     walkthroughStops: [
       {
         image: '/assets/listings/torre-dana-caty/01.webp',
@@ -819,7 +819,7 @@ export const LISTINGS: PropertyListing[] = [
       '/assets/listings/torre-dana-47/06.webp',
     ],
     hasVerifiedFloorPlan: false,
-    walkthroughVideoUrl: '/assets/walkthroughs/torre-dana-47.mp4',
+    walkthroughVideoUrl: 'https://github.com/amoraleserhard/caty-erhard-map/releases/download/walkthroughs-v1/torre-dana-47.mp4',
     walkthroughStops: [
       {
         image: '/assets/listings/torre-dana-47/01.webp',
@@ -919,7 +919,7 @@ export const LISTINGS: PropertyListing[] = [
       '/assets/listings/torre-la-nube-venta/06.webp',
     ],
     hasVerifiedFloorPlan: false,
-    walkthroughVideoUrl: '/assets/walkthroughs/torre-la-nube-venta.mp4',
+    walkthroughVideoUrl: 'https://github.com/amoraleserhard/caty-erhard-map/releases/download/walkthroughs-v1/torre-la-nube-venta.mp4',
     walkthroughStops: [
       {
         image: '/assets/listings/torre-la-nube-venta/01.webp',
@@ -1017,7 +1017,7 @@ export const LISTINGS: PropertyListing[] = [
       '/assets/listings/torre-la-nube-renta/06.webp',
     ],
     hasVerifiedFloorPlan: false,
-    walkthroughVideoUrl: '/assets/walkthroughs/torre-la-nube-renta.mp4',
+    walkthroughVideoUrl: 'https://github.com/amoraleserhard/caty-erhard-map/releases/download/walkthroughs-v1/torre-la-nube-renta.mp4',
     walkthroughStops: [
       {
         image: '/assets/listings/torre-la-nube-renta/01.webp',
@@ -1115,7 +1115,7 @@ export const LISTINGS: PropertyListing[] = [
       '/assets/listings/punto-central-430-venta/06.webp',
     ],
     hasVerifiedFloorPlan: false,
-    walkthroughVideoUrl: '/assets/walkthroughs/punto-central-430-venta.mp4',
+    walkthroughVideoUrl: 'https://github.com/amoraleserhard/caty-erhard-map/releases/download/walkthroughs-v1/punto-central-430-venta.mp4',
     walkthroughStops: [
       {
         image: '/assets/listings/punto-central-430-venta/01.webp',
@@ -1179,7 +1179,7 @@ export const SAN_PEDRO_HOUSES: CuratedHouseListing[] = [
       '/assets/listings/casa-palo-blanco/05.webp',
       '/assets/listings/casa-palo-blanco/06.webp',
     ],
-    walkthroughVideoUrl: '/assets/walkthroughs/casa-palo-blanco.mp4',
+    walkthroughVideoUrl: 'https://github.com/amoraleserhard/caty-erhard-map/releases/download/walkthroughs-v1/casa-palo-blanco.mp4',
     sourceUrl: 'https://www.ametria.mx/property/casa-en-venta-palo-blanco-a1361da4-126e-43a2-a62a-026191497f27',
   },
   {
@@ -1219,7 +1219,7 @@ export const SAN_PEDRO_HOUSES: CuratedHouseListing[] = [
       '/assets/listings/casa-olinala/05.webp',
       '/assets/listings/casa-olinala/06.webp',
     ],
-    walkthroughVideoUrl: '/assets/walkthroughs/casa-olinala.mp4',
+    walkthroughVideoUrl: 'https://github.com/amoraleserhard/caty-erhard-map/releases/download/walkthroughs-v1/casa-olinala.mp4',
     sourceUrl: 'https://www.ametria.mx/property/casa-en-venta-olinala-1a9c1b7d-748b-4103-acf9-c0d3c886cae4',
   },
 ];

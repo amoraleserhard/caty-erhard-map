@@ -8,34 +8,39 @@ interface WalkthroughPlayerProps {
   lang: Language;
 }
 
+const withBase = (p: string) => (/^https?:\/\//.test(p) ? p : `${import.meta.env.BASE_URL}${p.replace(/^\/+/, '')}`);
+
 export const WalkthroughPlayer: React.FC<WalkthroughPlayerProps> = ({ listing, lang }) => {
   const copy = t(lang);
   const stops = listing.walkthroughStops;
   const [index, setIndex] = useState(0);
+  const [videoFailed, setVideoFailed] = useState(false);
   const [playing, setPlaying] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const stop = stops[index];
   const next = () => setIndex((i) => (i + 1) % stops.length);
   const previous = () => setIndex((i) => (i + stops.length - 1) % stops.length);
+  const useVideo = Boolean(listing.walkthroughVideoUrl && !videoFailed);
 
   return (
     <section className="walkthrough">
       <div className="walkthrough-heading">
         <h3>{copy.walkthroughBadge}</h3>
-        <span>{listing.walkthroughVideoUrl ? copy.walkthroughVideoTag : `${index + 1} / ${stops.length}`}</span>
+        <span>{useVideo ? copy.walkthroughVideoTag : `${index + 1} / ${stops.length}`}</span>
       </div>
 
-      {listing.walkthroughVideoUrl ? (
+      {useVideo && listing.walkthroughVideoUrl ? (
         <video
           aria-label={listing.title[lang]}
           aria-describedby="walkthrough-note"
-          src={listing.walkthroughVideoUrl}
-          poster={listing.photos[0]}
+          src={withBase(listing.walkthroughVideoUrl)}
+          poster={listing.photos[0] ? withBase(listing.photos[0]) : undefined}
           preload="metadata"
           controls
           muted
           autoPlay={playing}
           loop
           playsInline
+          onError={() => setVideoFailed(true)}
         />
       ) : stop && (
         <>
@@ -43,7 +48,7 @@ export const WalkthroughPlayer: React.FC<WalkthroughPlayerProps> = ({ listing, l
             className="walkthrough-stage"
             style={{ animationPlayState: playing ? 'running' : 'paused', animationDuration: `${stop.durationMs}ms` }}
           >
-            <img key={stop.image} src={stop.image} alt={stop.caption[lang]} />
+            <img key={stop.image} src={withBase(stop.image)} alt={stop.caption[lang]} />
             <div className="walkthrough-controls">
               <button type="button" onClick={previous} aria-label={copy.prevStopAria}>
                 <ChevronLeft size={19} />
