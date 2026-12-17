@@ -73838,6 +73838,256 @@
         0,
         0
       ]
+    },
+    {
+      "id": "colegio-irlandes-batallon",
+      "name": "Instituto Irlandés (Campus Batallón)",
+      "category": "education",
+      "zone": 1,
+      "lat": 25.646955,
+      "lon": -100.33744,
+      "elevationUnits": 11.0,
+      "linkedTowerId": null,
+      "note": "Campus sobre Av. Batallón de San Patricio #110 (Residencial San Agustín).",
+      "px": [
+        0,
+        0
+      ],
+      "groundY": 0.168,
+      "worldPosition": [
+        332.64,
+        11.17,
+        49.9
+      ],
+      "aerialPx": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "colegio-irlandes-alfonso-reyes",
+      "name": "Instituto Irlandés (Campus San Patricio)",
+      "category": "education",
+      "zone": 2,
+      "lat": 25.639782,
+      "lon": -100.34199,
+      "elevationUnits": 11.0,
+      "linkedTowerId": null,
+      "note": "Campus First School sobre Av. Alfonso Reyes #400 Ote., Col. San Patricio.",
+      "px": [
+        0,
+        0
+      ],
+      "groundY": 4.178,
+      "worldPosition": [
+        241.24,
+        15.18,
+        209.33
+      ],
+      "aerialPx": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "colegio-san-roberto",
+      "name": "Instituto San Roberto",
+      "category": "education",
+      "zone": 2,
+      "lat": 25.645377,
+      "lon": -100.338532,
+      "elevationUnits": 11.0,
+      "linkedTowerId": null,
+      "note": "Colegio internacional bilingüe en San Agustín, a pasos de Valle Oriente.",
+      "px": [
+        0,
+        0
+      ],
+      "groundY": 0.767,
+      "worldPosition": [
+        310.7,
+        11.77,
+        84.97
+      ],
+      "aerialPx": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "colegio-ingles",
+      "name": "Colegio Inglés Monterrey",
+      "category": "education",
+      "zone": 2,
+      "lat": 25.63709,
+      "lon": -100.337176,
+      "elevationUnits": 11.0,
+      "linkedTowerId": null,
+      "note": "Colegio bilingüe sobre Antiguo Camino a San Agustín, en el corazón de la Zona 2.",
+      "px": [
+        0,
+        0
+      ],
+      "groundY": 2.405,
+      "worldPosition": [
+        337.94,
+        13.4,
+        269.16
+      ],
+      "aerialPx": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "colegio-aim-valle-oriente",
+      "name": "American Institute of Monterrey (AIM · Valle Oriente)",
+      "category": "education",
+      "zone": 1,
+      "lat": 25.650209,
+      "lon": -100.326995,
+      "elevationUnits": 11.0,
+      "linkedTowerId": null,
+      "note": "AIM Campus Valle Oriente sobre Av. Humberto Junco Voigt #2305.",
+      "px": [
+        0,
+        0
+      ],
+      "groundY": -0.242,
+      "worldPosition": [
+        542.45,
+        10.76,
+        -22.43
+      ],
+      "aerialPx": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "colegio-aim-san-pedro",
+      "name": "American Institute of Monterrey (AIM · San Pedro)",
+      "category": "education",
+      "zone": 8,
+      "lat": 25.635827,
+      "lon": -100.377132,
+      "elevationUnits": 11.0,
+      "linkedTowerId": null,
+      "note": "AIM Campus San Pedro / Chipinque junto a Balcones del Valle.",
+      "px": [
+        0,
+        0
+      ],
+      "groundY": 18.803,
+      "worldPosition": [
+        -464.65,
+        29.8,
+        297.24
+      ],
+      "aerialPx": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "colegio-brillamont",
+      "name": "Instituto Brillamont",
+      "category": "education",
+      "zone": 14,
+      "lat": 25.664173,
+      "lon": -100.409752,
+      "elevationUnits": 11.0,
+      "linkedTowerId": null,
+      "note": "Colegio bilingüe sobre Av. José Vasconcelos Pte. #701 y Lázaro Garza Ayala.",
+      "px": [
+        0,
+        0
+      ],
+      "groundY": 2.859,
+      "worldPosition": [
+        -1119.88,
+        13.86,
+        -332.8
+      ],
+      "aerialPx": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "colegio-himalaya",
+      "name": "Himalaya International School",
+      "category": "education",
+      "zone": 13,
+      "lat": 25.651571,
+      "lon": -100.411697,
+      "elevationUnits": 11.0,
+      "linkedTowerId": null,
+      "note": "Colegio internacional sobre Av. Las Sendas #100, Prados de la Sierra / Valle Poniente.",
+      "px": [
+        0,
+        0
+      ],
+      "groundY": 19.793,
+      "worldPosition": [
+        -1158.95,
+        30.79,
+        -52.7
+      ],
+      "aerialPx": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "colegio-asfm",
+      "name": "American School Foundation of Monterrey (ASFM)",
+      "category": "education",
+      "zone": 15,
+      "lat": 25.660166,
+      "lon": -100.446669,
+      "elevationUnits": 13.0,
+      "linkedTowerId": null,
+      "note": "Campus principal de ASFM en Valle Poniente / Autopista Monterrey–Saltillo.",
+      "px": [
+        0,
+        0
+      ],
+      "groundY": 8.633,
+      "worldPosition": [
+        -1861.43,
+        21.63,
+        -243.74
+      ],
+      "aerialPx": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "colegio-euroamericano",
+      "name": "Colegio Euroamericano (Campus Valle)",
+      "category": "education",
+      "zone": 7,
+      "lat": 25.673989,
+      "lon": -100.370231,
+      "elevationUnits": 11.0,
+      "linkedTowerId": null,
+      "note": "Campus Valle sobre Blvd. Gustavo Díaz Ordaz #250 Ote., acceso directo desde San Pedro.",
+      "px": [
+        0,
+        0
+      ],
+      "groundY": -5.106,
+      "worldPosition": [
+        -326.03,
+        5.89,
+        -550.97
+      ],
+      "aerialPx": [
+        0,
+        0
+      ]
     }
   ]
 }
