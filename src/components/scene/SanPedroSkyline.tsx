@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { drapeCitySurfaces, LivingCity3D } from './LivingCity3D';
 import { getApprovedFeaturedHomes3D } from '../../data/featuredHomes3D';
+import { addGroundDetail, addWindowInteriors } from './AaaShaders';
 import { InstancedTrees3D } from './InstancedTrees3D';
 import {
   HERO_TOWERS,
@@ -105,6 +106,8 @@ interface LightingConfig {
   hemiIntensity: number;
   urbanLightIntensity: number;
   exposure: number;
+  environmentIntensity: number;
+  nightFactor: number;
   cloud: THREE.Color;
   water: THREE.Color;
   halo: number;
@@ -130,15 +133,17 @@ const LIGHTING_PRESETS: Record<TimeOfDay, LightingConfig> = {
     fogColor: new THREE.Color('#c1d3e2'),
     fogDensity: 0.00076,
     sunPosition: new THREE.Vector3(300, 445, 145),
-    sunIntensity: 2.65,
+    sunIntensity: 3.25,
     sunColor: new THREE.Color('#fff4e6'),
     fillIntensity: 0.68,
     fillColor: new THREE.Color('#b8d0e8'),
     hemiSky: new THREE.Color('#deebfa'),
     hemiGround: new THREE.Color('#827769'),
-    hemiIntensity: 1.04,
+    hemiIntensity: 0.91,
     urbanLightIntensity: 0,
-    exposure: 1.0,
+    exposure: 1.16,
+    environmentIntensity: 0.58,
+    nightFactor: 0,
     cloud: new THREE.Color('#fffaf3'),
     water: new THREE.Color('#16899b'),
     halo: 0,
@@ -154,15 +159,17 @@ const LIGHTING_PRESETS: Record<TimeOfDay, LightingConfig> = {
     fogColor: new THREE.Color('#dfbba5'),
     fogDensity: 0.00088,
     sunPosition: new THREE.Vector3(-460, 85, 94),
-    sunIntensity: 3.15,
+    sunIntensity: 3.85,
     sunColor: new THREE.Color('#ffcb98'),
     fillIntensity: 0.83,
     fillColor: new THREE.Color('#a7bede'),
     hemiSky: new THREE.Color('#cbd8ed'),
     hemiGround: new THREE.Color('#80665a'),
-    hemiIntensity: 1.02,
+    hemiIntensity: 0.84,
     urbanLightIntensity: 10,
-    exposure: 1.04,
+    exposure: 1.36,
+    environmentIntensity: 0.54,
+    nightFactor: 0.32,
     cloud: new THREE.Color('#f6d5ba'),
     water: new THREE.Color('#177d90'),
     halo: 0.32,
@@ -178,15 +185,17 @@ const LIGHTING_PRESETS: Record<TimeOfDay, LightingConfig> = {
     fogColor: new THREE.Color('#354369'),
     fogDensity: 0.00072,
     sunPosition: new THREE.Vector3(-340, 110, -185),
-    sunIntensity: 0.88,
+    sunIntensity: 0.83,
     sunColor: new THREE.Color('#9bb6e2'),
     fillIntensity: 0.51,
     fillColor: new THREE.Color('#748fbe'),
     hemiSky: new THREE.Color('#788fbc'),
     hemiGround: new THREE.Color('#423d49'),
-    hemiIntensity: 0.84,
+    hemiIntensity: 0.78,
     urbanLightIntensity: 26,
-    exposure: 1.1,
+    exposure: 1.28,
+    environmentIntensity: 0.46,
+    nightFactor: 1,
     cloud: new THREE.Color('#8290af'),
     water: new THREE.Color('#12506c'),
     halo: 0.76,
@@ -212,6 +221,7 @@ function createAtmosphere(mode: TimeOfDay) {
     uSun: { value: cfg.sunPosition.clone().normalize() },
     uSunColor: { value: cfg.sunColor.clone() },
     uDisc: { value: SKY_BOUNCE[mode].disc },
+    uNightFactor: { value: cfg.nightFactor },
     uNight: { value: mode === 'evening' ? 1 : 0 },
   };
 }
@@ -338,7 +348,7 @@ function SkyEnvironment({ mode }: { mode: TimeOfDay }) {
   React.useLayoutEffect(() => {
     const previous = scene.environment;
     const previousIntensity = scene.environmentIntensity;
-    scene.environmentIntensity = 0.65;
+    scene.environmentIntensity = LIGHTING_PRESETS[mode].environmentIntensity;
     let target = maps.get(mode);
     if (!target) {
       const source = makeSkyTexture(mode);
@@ -387,7 +397,7 @@ function addValleyHaze(mat: THREE.MeshStandardMaterial, atmosphere: Atmosphere) 
   };
 }
 
-function cloneAndBucketScene(source: THREE.Object3D, receiveOnly: boolean, atmosphere: Atmosphere) {
+function cloneAndBucketScene(source: THREE.Object3D, receiveOnly: boolean, atmosphere: Atmosphere, url: string) {
   const scene = source.clone(true);
   const materials = new Map<THREE.Material, THREE.Material>();
   const reflective: THREE.MeshStandardMaterial[] = [];
@@ -411,7 +421,10 @@ function cloneAndBucketScene(source: THREE.Object3D, receiveOnly: boolean, atmos
     materials.set(original, mat);
     if (!(mat instanceof THREE.MeshStandardMaterial)) return mat;
 
-    if (/^(Sierra_|Chipinque$|Basin$)/.test(name)) addValleyHaze(mat, atmosphere);
+    const haze = /^(Sierra_|Chipinque$|Basin$)/.test(name);
+    if (haze) addValleyHaze(mat, atmosphere);
+    if (!water && (url === TERRAIN || url === ROADS)) addGroundDetail(mat, atmosphere, haze);
+    else if (!water && !haze) addWindowInteriors(mat, atmosphere);
     // At municipal scale roof equipment, railings and ornamental plantings
     // occupy fractions of a pixel, yet their separate draws dominate CPU time.
     if (mat.visible && /^(Fan|Louvers|Railing_Glass|Agave|Hedge|OakSpray|Bark)$/.test(name)) {
@@ -477,12 +490,12 @@ function useSceneModel({ url, timeOfDay, atmosphere }: ModelProps, receiveOnly: 
   const { scene } = useGLTF(assetUrl(url), assetUrl('draco/'), true, configureLoader);
   const gl = useThree(state => state.gl);
   const model = useMemo(
-    () => scene && cloneAndBucketScene(scene, receiveOnly, atmosphere),
-    [scene, receiveOnly, atmosphere]
+    () => scene && cloneAndBucketScene(scene, receiveOnly, atmosphere, url),
+    [scene, receiveOnly, atmosphere, url]
   );
   React.useLayoutEffect(() => {
     if (!model || receiveOnly) return;
-    // The shadow map is static, but layers arrive independently.
+    // A newly streamed caster invalidates the cached shadow even at rest.
     gl.shadowMap.needsUpdate = true;
     return () => { gl.shadowMap.needsUpdate = true; };
   }, [gl, model, receiveOnly]);
@@ -1333,6 +1346,10 @@ function LightingRig({ timeOfDay, atmosphere }: { timeOfDay: TimeOfDay; atmosphe
   const [initial] = useState(() => LIGHTING_PRESETS[timeOfDay]);
   const camera = useThree(state => state.camera);
   const [sunOffset] = useState(() => initial.sunPosition.clone());
+  const [shadow] = useState(() => ({
+    right: new THREE.Vector3(), up: new THREE.Vector3(), dir: new THREE.Vector3(),
+    center: new THREE.Vector3(), extent: 0,
+  }));
   const [initialDensity] = useState(() => fogAtAltitude(initial.fogDensity, camera.position.y));
 
   useFrame(({ scene, gl, clock, camera, controls }, delta) => {
@@ -1342,16 +1359,41 @@ function LightingRig({ timeOfDay, atmosphere }: { timeOfDay: TimeOfDay; atmosphe
     const fill = fillLight.current!;
     const hemi = hemiLight.current!;
     const urban = urbanLight.current!;
-    // Move both ends together so panning never rotates the sun. Leave a
-    // margin around the focal point to reuse the static map during orbit.
     const focus = controls && 'target' in controls ? controls.target : null;
     const moving = sunOffset.distanceToSquared(cfg.sunPosition) > 0.0001;
-    if (moving || (focus instanceof THREE.Vector3 && sun.target.position.distanceToSquared(focus) > 48 ** 2)) {
-      if (focus instanceof THREE.Vector3) sun.target.position.copy(focus);
-      sun.target.updateMatrixWorld();
-      sunOffset.lerp(cfg.sunPosition, k);
-      sun.position.addVectors(sun.target.position, sunOffset);
-      gl.shadowMap.needsUpdate = true;
+    if (moving) sunOffset.lerp(cfg.sunPosition, k);
+    if (focus instanceof THREE.Vector3) {
+      const { dir, right, up, center } = shadow;
+      dir.copy(sunOffset).normalize();
+      right.crossVectors(sun.shadow.camera.up, dir).normalize();
+      up.crossVectors(dir, right);
+
+      const goal = THREE.MathUtils.clamp(camera.position.distanceTo(focus) * .48, 75, 900);
+      // Settle at a fixed scale so tiny OrbitControls roundoff cannot cause a redraw.
+      const difference = Math.abs(shadow.extent - goal);
+      const d = difference < 1e-6 ? shadow.extent : !shadow.extent || difference < .001
+        ? goal : THREE.MathUtils.damp(shadow.extent, goal, 12, delta);
+      const texel = 2 * d / sun.shadow.mapSize.x;
+      // Snap in the shadow camera's basis, never on the world's XZ grid.
+      center.copy(right).multiplyScalar(Math.round(focus.dot(right) / texel) * texel)
+        .addScaledVector(up, Math.round(focus.dot(up) / texel) * texel)
+        .addScaledVector(dir, Math.round(focus.dot(dir)));
+      if (moving || d !== shadow.extent || !center.equals(sun.target.position)) {
+        const ortho = sun.shadow.camera;
+        const reach = d + 150;
+        sun.target.position.copy(center);
+        sun.target.updateMatrixWorld();
+        sun.position.copy(center).addScaledVector(dir, reach);
+        if (shadow.extent !== d) {
+          shadow.extent = d;
+          ortho.left = ortho.bottom = -d;
+          ortho.right = ortho.top = d;
+          ortho.far = 2 * reach;
+          ortho.updateProjectionMatrix();
+          sun.shadow.normalBias = .04 * Math.sqrt(d / 75);
+        }
+        gl.shadowMap.needsUpdate = true;
+      }
     }
     sun.color.lerp(cfg.sunColor, k);
     sun.intensity = THREE.MathUtils.lerp(sun.intensity, cfg.sunIntensity, k);
@@ -1370,6 +1412,7 @@ function LightingRig({ timeOfDay, atmosphere }: { timeOfDay: TimeOfDay; atmosphe
       ? cfg.texturedWindowEmissive
       : THREE.MathUtils.damp(windows.value, cfg.texturedWindowEmissive, 3.8, delta);
     atmosphere.uTime.value = clock.elapsedTime;
+    atmosphere.uNightFactor.value = THREE.MathUtils.lerp(atmosphere.uNightFactor.value, cfg.nightFactor, k);
     atmosphere.uSun.value.copy(sunOffset).normalize();
     atmosphere.uDisc.value = THREE.MathUtils.lerp(atmosphere.uDisc.value, SKY_BOUNCE[timeOfDay].disc, k);
     atmosphere.uSunColor.value.copy(sun.color);
@@ -1383,7 +1426,7 @@ function LightingRig({ timeOfDay, atmosphere }: { timeOfDay: TimeOfDay; atmosphe
       const density = fogAtAltitude(cfg.fogDensity, camera.position.y);
       scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, density, k);
     }
-  }, -2);
+  });
 
   return (
     <>
@@ -1406,8 +1449,8 @@ function LightingRig({ timeOfDay, atmosphere }: { timeOfDay: TimeOfDay; atmosphe
         shadow-camera-near={20}
         shadow-camera-far={950}
         shadow-radius={1.25}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.35}
+        shadow-bias={-0.00025}
+        shadow-normalBias={0.04}
       />
 
       <directionalLight
@@ -1743,6 +1786,30 @@ function CityGround(modelProps: Omit<ModelProps, 'url'>) {
   );
 }
 
+// These layers populate their groups asynchronously. Only their opaque
+// instanced geometry casts, never the additive lamp or headlight sprites.
+function StreetCasters({ children }: React.PropsWithChildren) {
+  const group = useRef<THREE.Group>(null);
+  useFrame(({ gl, camera, controls }) => {
+    const focus = controls && 'target' in controls ? controls.target : null;
+    const near = focus instanceof THREE.Vector3 && camera.position.distanceTo(focus) < 220;
+    group.current?.traverse(mesh => {
+      if (!(mesh instanceof THREE.InstancedMesh)) return;
+      const vehicle = /^(Sedans|SUVs|Coupes|Vans|Golf carts)$/.test(mesh.name);
+      const tree = mesh.parent === group.current && !mesh.material.transparent;
+      if (!tree && !vehicle) return;
+      const cast = near && mesh.visible && mesh.count > 0;
+      if (mesh.castShadow !== cast) {
+        mesh.castShadow = cast;
+        mesh.receiveShadow = true;
+        gl.shadowMap.needsUpdate = true;
+      }
+      if (cast && vehicle) gl.shadowMap.needsUpdate = true;
+    });
+  });
+  return <group ref={group}>{children}</group>;
+}
+
 // This component commits with the five base models in the same Suspense
 // boundary. Later requests each have their own boundary and cannot hide it.
 function CityStream({
@@ -1805,10 +1872,12 @@ function CityStream({
       </OptionalLayer>
       {!googleTilesActive && (
         <>
-          <OptionalLayer>
-            <InstancedTrees3D url={assetUrl('models/gta-trees-2026.json')} timeOfDay={timeOfDay} />
-          </OptionalLayer>
-          <LivingCity3D timeOfDay={timeOfDay} showTraffic={showTraffic} paused={paused} />
+          <StreetCasters>
+            <OptionalLayer>
+              <InstancedTrees3D url={assetUrl('models/gta-trees-2026.json')} timeOfDay={timeOfDay} />
+            </OptionalLayer>
+            <LivingCity3D timeOfDay={timeOfDay} showTraffic={showTraffic} paused={paused} />
+          </StreetCasters>
           {fabric.map(key => (
             <OptionalLayer key={key}>
               <DistrictModel url={`models/gta-fabric-${key}-2026.glb`} {...modelProps} castShadow={false} />
@@ -1952,8 +2021,8 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
       gl={{
         antialias: false,
         powerPreference: 'high-performance',
-        toneMapping: THREE.ACESFilmicToneMapping,
-        toneMappingExposure: 1.0,
+        toneMapping: THREE.AgXToneMapping,
+        toneMappingExposure: lighting.exposure,
       }}
       onCreated={({ gl }) => {
         const canvas = gl.domElement;
@@ -1965,7 +2034,6 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
       }}
       className="w-full h-full block"
     >
-      <LightingRig timeOfDay={timeOfDay} atmosphere={atmosphere} />
       <CameraRig
         manifest={manifest}
         activeCamera={activeCamera}
@@ -1974,6 +2042,7 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
         onTourStop={onTourStop}
         onTourTimeOfDay={onTourTimeOfDay}
       />
+      <LightingRig timeOfDay={timeOfDay} atmosphere={atmosphere} />
 
       <Suspense fallback={null}>
         {googleTilesActive && googleMapsApiKey ? (
@@ -2049,12 +2118,13 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
           aoSamples={6} denoiseSamples={4} color="#181f2c" />
         <Bloom
           intensity={lighting.bloomIntensity}
-          luminanceThreshold={1.08}
-          luminanceSmoothing={0.16}
+          luminanceThreshold={1.05}
+          luminanceSmoothing={0.12}
           mipmapBlur
         />
-        <HueSaturation saturation={0.06} />
-        <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+        <HueSaturation saturation={0.11} />
+        {/* The composer renders linear HDR and takes over tone mapping from WebGLRenderer. */}
+        <ToneMapping mode={ToneMappingMode.AGX} />
         <Vignette eskil={false} offset={0.23} darkness={timeOfDay === 'evening' ? 0.23 : 0.16} />
         <SMAA />
       </EffectComposer>

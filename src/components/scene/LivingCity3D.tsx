@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { streets } from '../../data/sanPedroZones';
 import type { TimeOfDay } from '../../data/listings';
@@ -173,7 +175,7 @@ function lanes(root: THREE.Object3D) {
   };
   const major = new Set([1, 4, 9, 10, 11, 13, 17, 18, 19, 27]);
   const routes: THREE.Vector3[][] = [];
-  const lamps: THREE.Vector3[] = [];
+  const lamps: { base: THREE.Vector3; yaw: number }[] = [];
   const accessRoutes: THREE.Vector3[][] = [];
   for (const street of [...streets, entrance]) {
     const local = street === entrance;
@@ -205,7 +207,7 @@ function lanes(root: THREE.Object3D) {
                 nextLamp += 7;
                 const lx = px - dz * 0.53 / length, lz = pz + dx * 0.53 / length;
                 const ly = asphalt(lx, lz);
-                if (ly !== undefined) lamps.push(new THREE.Vector3(lx, ly + 0.85, lz));
+                if (ly !== undefined) lamps.push({ base: new THREE.Vector3(lx, ly, lz), yaw: Math.atan2(dz, -dx) });
               }
             }
             // Validate the tire tracks too. Never join the two sides of a
@@ -394,56 +396,66 @@ const trails = [
 ];
 const thermals = [[-202,510], [177,120], [-190,-390], [520,102], [-457,720], [-862,603]];
 
-function vehicle(name: string, count: number, width: number, height: number, cabin: number, rear: number) {
-  const roof = height - .19;
-  return batch(name, count, [
-    part(0xffffff, width, .13, .9, 0, .122, 0),
-    part(0x506177, width * .89, roof, cabin, 0, .18 + roof / 2, rear),
-    part(0xffffff, width * .86, .023, cabin * .91, 0, height, rear),
-    part(0xffffff, width * .91, roof, .025, 0, .18 + roof / 2, rear - cabin * .12),
-    ...sides.flatMap(s => [
-      part(0x56697b, width * .83, roof * 1.08, .065, 0, .18 + roof / 2, rear + s * cabin / 2, false, 0, -s * .38),
-      ...sides.map(t => part(0x24262a, .067, .136, .15, s * (width / 2 - .022), .064, t * .28, true)),
-    ]),
-  ]);
+const withBase = (path: string) => import.meta.env.BASE_URL + path;
+
+// Export uses floating-point positions in metres and identity node transforms.
+// Keep one matrix buffer across the paint, trim and glass of each vehicle.
+function prop(name: string, count: number, material: THREE.MeshStandardMaterial,
+              parent?: THREE.InstancedMesh) {
+  const mesh = new THREE.InstancedMesh(new THREE.BufferGeometry(), material, count);
+  mesh.name = name;
+  mesh.frustumCulled = false;
+  if (parent) mesh.instanceMatrix = parent.instanceMatrix;
+  else mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  return mesh;
 }
 
-function golfCarts() {
-  return batch('Golf carts', 7, [
-    part(0xfaf9ef, .24, .091, .44, 0, .099, 0),
-    part(0x36433d, .21, .11, .05, 0, .195, -.12),
-    part(0xede6d7, .21, .04, .14, 0, .158, -.056),
-    part(0xfaf9ef, .26, .03, .39, 0, .352, 0),
-    part(0x425f69, .092, .105, .07, .045, .222, -.038),
-    part(0xc48b65, .06, .063, .06, .045, .301, -.038, true),
-    ...sides.flatMap(s => sides.flatMap(t => [
-      part(0x263234, .012, .21, .013, s * .104, .24, t * .152),
-      part(0x262b2f, .057, .116, .126, s * .106, .055, t * .142, true),
-    ])),
-  ]);
+function loadProps(parts: Map<string, THREE.InstancedMesh>, onReady: () => void) {
+  // Keep the independently animated groups alive during fetch or on failure.
+  let disposed = false;
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  loader.load(withBase('models/aaa-props-2026.glb'), ({ scene }) => {
+    scene.traverse(node => {
+      if (!(node instanceof THREE.Mesh)) return;
+      const target = parts.get(node.name);
+      if (!disposed && target) {
+        target.geometry.dispose();
+        target.geometry = node.geometry.scale(.2, .2, .2);
+      } else node.geometry.dispose();
+      node.material.dispose();
+    });
+    if (!disposed) onReady();
+  }, undefined, error => console.warn('Could not load living city models', error));
+  return () => { disposed = true; };
 }
 
-function aircraft() {
-  const hull = 0xf3f5f6, blue = 0x234368;
-  const plane = batch('Airliner', 1, [
-    paintGeometry(new THREE.CylinderGeometry(.44, .44, 6.2, 12).toNonIndexed().rotateX(Math.PI / 2), hull),
-    paintGeometry(new THREE.SphereGeometry(1, 12, 8).toNonIndexed().scale(.44, .44, 1.14).translate(0, 0, 3.08), hull),
-    part(blue, .78, .24, 1.14, 0, .21, 3.25, true),
-    part(hull, .94, .95, 3.25, 0, .08, -2.92, true, 0, .08),
-    part(blue, .13, 1.43, .82, 0, .84, -3.78, false, 0, -.39),
-    ...sides.flatMap(s => [
-      part(0xa6b5c1, .04, .115, 5.43, s * .425, .145, 0),
-      part(hull, 4.03, .105, 1.03, 0, 0, 0).rotateY(s * .42).translate(s * 2, -.12, -.47),
-      part(blue, 1.61, .081, .58, 0, 0, 0).rotateY(s * .37).translate(s * .82, .31, -3.75),
-      part(blue, .57, .57, 1.24, s * 1.52, -.41, .16, true),
-      part(0x27333e, .39, .4, .12, s * 1.52, -.41, .64, true),
-    ]),
-  ]);
-  const nav = glowBatch('Wingtip lights', 1, .52, [glowQuad(0xff130b, 3.86, -1.3), glowQuad(0x15ff7a, -3.86, -1.3)]);
-  const strobe = glowBatch('Flight beacon', 1, .77, [glowQuad(0xffffff, 0, -4, 1.46)]);
+function groundContacts(count: number) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext('2d')!;
+  const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  for (const [r, alpha] of [[0,.87],[.44,.72],[.67,.49],[.85,.13],[1,0]]) {
+    gradient.addColorStop(r, `rgba(0,0,0,${alpha})`);
+  }
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 64, 64);
+  const material = new THREE.MeshBasicMaterial({
+    map: new THREE.CanvasTexture(canvas), transparent: true, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+  });
+  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry().rotateX(-Math.PI / 2), material, count);
+  mesh.name = 'Ground contacts';
+  mesh.frustumCulled = false;
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  return mesh;
+}
+
+function aircraft(plane: ReturnType<typeof prop>) {
+  const nav = glowBatch('Wingtip lights', 1, .52, [glowQuad(0xff130b, 3.908, -1.836, 1.312), glowQuad(0x15ff7a, -3.908, -1.836, 1.312)]);
+  const strobe = glowBatch('Flight beacon', 1, .77, [glowQuad(0xffffff, 0, -4.08, 2.336)]);
   nav.instanceMatrix = strobe.instanceMatrix = plane.instanceMatrix;
   // A pair of soft ribbons in local space. Widen and dissipate downstream.
-  const ribbons = sides.map(s => new THREE.PlaneGeometry(1, 152).rotateX(Math.PI / 2).translate(s * 1.52, -.41, -76));
+  const ribbons = sides.map(s => new THREE.PlaneGeometry(1, 152).rotateX(Math.PI / 2).translate(s * 1.52, .284, -76.5));
   const trail = new THREE.InstancedMesh(mergeGeometries(ribbons), new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
     vertexShader: `
@@ -481,26 +493,45 @@ function aircraft() {
   return { meshes: [plane, nav, strobe, trail], update };
 }
 
-function createCity(root: THREE.Object3D) {
+function createCity(root: THREE.Scene, invalidate: () => void) {
   const ground = terrainHeight(root) ?? surface(root, 'Sierra_Limestone_Pine');
   const { cars, lamps } = lanes(root);
-  const streetlights = glowBatch('Avenue lamps', lamps.length, .64, [glowQuad(0xffca7a)]);
   const transform = new THREE.Matrix4();
-  lamps.forEach((point, i) => streetlights.setMatrixAt(i, transform.makeTranslation(point)));
-  const count = (model: number) => Math.floor((cars.length + 3 - model) / 4);
-  const fleet = [
-    vehicle('Sedans', count(0), .373, .283, .46, -.04),
-    vehicle('SUVs', count(1), .403, .359, .59, -.081),
-    vehicle('Coupes', count(2), .38, .247, .34, -.025),
-    vehicle('Vans', count(3), .405, .417, .694, -.062),
-  ];
-  const lights = glowBatch('Headlights and taillights', cars.length, .19, sides.flatMap(s => [
-    glowQuad(0xffedcc, s * .127, .46, .138),
-    glowQuad(0xff2010, s * .127, -.46, .138),
+  const parts = new Map<string, THREE.InstancedMesh>();
+  const paintMaterial = new THREE.MeshPhysicalMaterial({
+    metalness: .55, roughness: .22, clearcoat: 1, clearcoatRoughness: .08, envMapIntensity: 1.6,
+  });
+  const glass = new THREE.MeshStandardMaterial({
+    color: 0x163349, metalness: .15, roughness: .06, envMapIntensity: 2,
+  });
+  const trim = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .31, roughness: .33 });
+  const poles = prop('Avenue poles', lamps.length, trim);
+  parts.set('Streetlamp_Pole', poles);
+  const streetlights = glowBatch('Avenue lamps', lamps.length, .64, [glowQuad(0xffca7a, 0, .16, .849)]);
+  streetlights.instanceMatrix = poles.instanceMatrix;
+  poles.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+  lamps.forEach(({ base, yaw }, i) => poles.setMatrixAt(i, transform.makeRotationY(yaw).setPosition(base)));
+
+  const fleet = ['Sedan', 'SUV', 'Coupe', 'Van'].map((model, index) => {
+    const count = Math.floor((cars.length + 3 - index) / 4);
+    const body = prop(model + 's', count, paintMaterial);
+    const detail = prop(model + ' trim', count, trim, body);
+    const windows = prop(model + ' glass', count, glass, body);
+    parts.set(`Vehicle_${model}_Body`, body);
+    parts.set(`Vehicle_${model}_Detail`, detail);
+    parts.set(`Vehicle_${model}_Glass`, windows);
+    return [body, detail, windows];
+  });
+  const trafficMeshes = fleet.flat();
+  // The lamps sit .23 m below the belt in front, .13 m at the rear.
+  const belts = [.914, 1.072, .848, 1.139];
+  const lights = glowBatch('Headlights and taillights', cars.length, .138, sides.flatMap(s => [
+    glowQuad(0xffedcc, s * .132, .46, -.046),
+    glowQuad(0xff2010, s * .132, -.46, -.026),
   ]));
   const paint = [0xfff8ef, 0xbec5cf, 0x434850, 0x273b5a, 0xd7c3a6, 0x822c40];
   const tint = new THREE.Color();
-  cars.forEach((_, i) => fleet[i % 4].setColorAt(i >> 2, tint.setHex(paint[(i + (i >> 2)) % paint.length])));
+  cars.forEach((_, i) => fleet[i % 4][0].setColorAt(i >> 2, tint.setHex(paint[(i + (i >> 2)) % paint.length])));
 
   const walk = surface(root, 'Walk');
   const footpath = (x: number, z: number) => walk(x, z) ?? (ground(x, z) ?? 0) + .019;
@@ -546,8 +577,13 @@ function createCity(root: THREE.Object3D) {
     circuit(oval(508.39, 101.52, 2.78, .39), () => -3.944),
     circuit(oval(-159.2, -374.35, 2.09, 1.1, .52), () => -6.196),
   ];
-  const carts = golfCarts();
-  const flight = aircraft();
+  const carts = prop('Golf carts', 7, trim);
+  const windshields = prop('Cart windshields', carts.count, glass, carts);
+  const plane = prop('Airliner', 1, trim);
+  parts.set('GolfCart_Mesh', carts);
+  parts.set('GolfCart_Glass', windshields);
+  parts.set('Airliner_Mesh', plane);
+  const flight = aircraft(plane);
   const birds = batch('Hawks', 46, [part(0x493e39, .044, .042, .16, 0, 0, 0, true)]);
   const wings = batch('Wings', birds.count * 2, [part(0x403737, .24, .022, .092, .113, 0, 0, true)]);
   const ducks = batch('Ducks', 10, [
@@ -586,8 +622,30 @@ function createCity(root: THREE.Object3D) {
   ]);
   const clothes = [0x65768b, 0x9c7262, 0x738676, 0xd2b295, 0xbcc7ce, 0xf0eae1, 0x87778a];
   for (let i = 0; i < people.count; i++) people.setColorAt(i, tint.setHex(clothes[(i * 3) % clothes.length]));
-  const details = [people, legs, arms, golfers, clubs, carts, birds, wings, bears, coatis, paws, ducks];
-  const meshes = [...fleet, lights, ...details, streetlights, ...flight.meshes];
+  const details = [people, legs, arms, golfers, clubs, carts, windshields, birds, wings, bears, coatis, paws, ducks];
+  const walkers = people.count + golfers.count;
+  const contacts = groundContacts(walkers + carts.count + cars.length);
+  const meshes = [...trafficMeshes, lights, ...details, poles, streetlights, contacts, ...flight.meshes];
+  // Suppress floating light sprites and shadows until their models arrive.
+  let modelsReady = false;
+  const loadedMeshes = [...trafficMeshes, lights, carts, windshields, poles, streetlights, ...flight.meshes];
+  for (const mesh of loadedMeshes) mesh.layers.disableAll();
+  const cancelLoad = loadProps(parts, () => {
+    modelsReady = true;
+    for (const mesh of loadedMeshes) mesh.layers.enable(0);
+    invalidate();
+  });
+  function dispose() {
+    cancelLoad();
+    contacts.material.map?.dispose();
+    const materials = new Set<THREE.Material>();
+    for (const mesh of meshes) {
+      mesh.dispose();
+      mesh.geometry.dispose();
+      materials.add(mesh.material);
+    }
+    for (const material of materials) material.dispose();
+  }
   const pose = new THREE.Object3D();
   const joint = new THREE.Object3D();
   const tangent = new THREE.Vector3();
@@ -610,7 +668,18 @@ function createCity(root: THREE.Object3D) {
     joint.updateMatrix();
     mesh.setMatrixAt(index, transform.multiplyMatrices(pose.matrix, joint.matrix));
   }
+  // Apply the same heading and grade as the axle line, before walk bob.
+  function shadow(index: number, w: number, d: number) {
+    joint.position.set(0, .004, 0);
+    joint.rotation.set(0, 0, 0);
+    joint.scale.set(w, 1, d);
+    joint.updateMatrix();
+    contacts.setMatrixAt(index, transform.multiplyMatrices(pose.matrix, joint.matrix));
+    joint.scale.setScalar(1);
+  }
   function stride(mesh: THREE.InstancedMesh, i: number, phase: number, walkAmount: number, swing = 0) {
+    pose.updateMatrix();
+    shadow(mesh === people ? i : people.count + i, .24, .29);
     const step = Math.sin(phase) * walkAmount;
     pose.position.y += .007 * (1 - step * step);
     pose.rotation.z = step * .045;
@@ -628,26 +697,38 @@ function createCity(root: THREE.Object3D) {
   }
 
   const update = (time: number, mode: TimeOfDay, traffic: boolean, altitude = 0) => {
+    // An explicit PMREM preserves the per-material reflection strengths.
+    if (paintMaterial.envMap !== root.environment) {
+      paintMaterial.envMap = glass.envMap = root.environment;
+      paintMaterial.needsUpdate = glass.needsUpdate = true;
+    }
+    const nearby = altitude < 800;
+    poles.visible = nearby && lamps.length > 0;
+    contacts.visible = nearby;
+    contacts.count = modelsReady ? walkers + carts.count + (traffic ? cars.length : 0) : walkers;
     streetlights.visible = mode !== 'day' && lamps.length > 0;
     streetlights.material.uniforms.intensity.value = mode === 'evening' ? 4.6 : .78;
     lights.material.uniforms.intensity.value = mode === 'evening' ? 6 : mode === 'golden' ? 2 : .92;
-    for (const mesh of fleet) mesh.visible = traffic && mesh.count > 0;
+    for (const mesh of trafficMeshes) mesh.visible = nearby && traffic && mesh.count > 0;
     lights.visible = traffic && cars.length > 0;
     if (traffic) {
       for (let i = 0; i < cars.length; i++) {
         const { route, offset, speed } = cars[i];
         follow(route, (offset + speed * time) % (route.length - 1), true);
         pose.updateMatrix();
-        fleet[i % 4].setMatrixAt(i >> 2, pose.matrix);
-        lights.setMatrixAt(i, pose.matrix);
+        // At city scale only the moving light sprites resolve on screen.
+        if (nearby) {
+          fleet[i % 4][0].setMatrixAt(i >> 2, pose.matrix);
+          shadow(walkers + carts.count + i, .614, 1.31);
+        }
+        attach(lights, i, 0, belts[i % 4] * .2, 0, 0);
       }
-      for (const mesh of fleet) mesh.instanceMatrix.needsUpdate = true;
+      if (nearby) for (const [body] of fleet) body.instanceMatrix.needsUpdate = true;
       lights.instanceMatrix.needsUpdate = true;
     }
     flight.update(time, pose);
     // At the municipality scale even a cart is below a pixel. Skip its
     // draw and matrix work. Re-entry samples the same continuous city clock.
-    const nearby = altitude < 800;
     for (const mesh of details) mesh.visible = nearby;
     if (!nearby) return;
     for (let i = 0; i < people.count; i++) {
@@ -670,6 +751,7 @@ function createCity(root: THREE.Object3D) {
       cruise(paths[i % paths.length], (i * .317) % 1, time * (.81 + i * .043), true);
       pose.updateMatrix();
       carts.setMatrixAt(i, pose.matrix);
+      shadow(walkers + i, .395, .688);
     }
     for (let i = 0; i < ducks.count; i++) {
       cruise(ponds[i % 2], (i >> 1) / 5, time * (.09 + i % 2 * .022));
@@ -710,9 +792,10 @@ function createCity(root: THREE.Object3D) {
       }
       joint.scale.setScalar(1);
     }
+    contacts.instanceMatrix.needsUpdate = true;
     for (const mesh of details) mesh.instanceMatrix.needsUpdate = true;
   };
-  return { meshes, update };
+  return { meshes, update, dispose };
 }
 
 interface Props {
@@ -723,24 +806,21 @@ interface Props {
 
 export function LivingCity3D({ paused, showTraffic = true, timeOfDay }: Props) {
   const scene = useThree(state => state.scene);
+  const invalidate = useThree(state => state.invalidate);
   const group = useRef<THREE.Group>(null);
   const city = useRef<ReturnType<typeof createCity> | null>(null);
   const time = useRef(0);
   useLayoutEffect(() => {
     const parent = group.current!;
-    const layer = createCity(scene);
+    const layer = createCity(scene, invalidate);
     city.current = layer;
     parent.add(...layer.meshes);
     return () => {
       city.current = null;
       parent.remove(...layer.meshes);
-      for (const mesh of layer.meshes) {
-        mesh.dispose();
-        mesh.geometry.dispose();
-        mesh.material.dispose();
-      }
+      layer.dispose();
     };
-  }, [scene]);
+  }, [scene, invalidate]);
   useLayoutEffect(() => {
     city.current?.update(time.current, timeOfDay, showTraffic);
   }, [timeOfDay, showTraffic]);
