@@ -56,6 +56,7 @@ interface CatyLandingPageProps {
   onToggleShortlist: (id: string) => void;
   onClearHighlightedHouse?: () => void;
   onEnterMap: (target?: LandingMapTarget) => void;
+  onOpenQuiz: () => void;
   onOpenLightbox?: (photos: string[], index: number, title: string) => void;
   onOpenHouseVideo?: (house: CuratedHouseListing) => void;
   onPrintDossier?: (item: PrintableProperty) => void;
@@ -98,6 +99,7 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = ({
   onToggleShortlist,
   onClearHighlightedHouse,
   onEnterMap,
+  onOpenQuiz,
   onOpenLightbox,
   onOpenHouseVideo,
   onPrintDossier,
@@ -299,12 +301,15 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = ({
             </h1>
             <p className="landing-hero-lede">{copy.heroLede}</p>
             <div className="landing-hero-actions">
-              <button type="button" className="landing-btn desktop-only" onClick={() => onEnterMap({ preset: 'overview' })}>
+              <button type="button" className="landing-btn desktop-only" onClick={() => onEnterMap({ preset: 'municipio' })}>
                 <Layers aria-hidden="true" /> {copy.heroPrimary} <ArrowUpRight aria-hidden="true" />
               </button>
               <a className="landing-btn mobile-only" href="#residencias" onClick={scrollTo('residencias')}>
                 {copy.mobileBrowse} <ArrowDown aria-hidden="true" />
               </a>
+              <button type="button" className="quiz-trigger" lang="es-MX" aria-haspopup="dialog" onClick={onOpenQuiz}>
+                ¿Qué zona va contigo? <ArrowRight size={18} aria-hidden="true" />
+              </button>
               {mapStatus}
             </div>
           </div>
@@ -606,7 +611,7 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = ({
               <p>{copy.mapBandBody}</p>
             </div>
             <div className="landing-map-band-action">
-              <button type="button" className="landing-btn landing-btn-gold" onClick={() => onEnterMap({ preset: 'overview' })}>
+              <button type="button" className="landing-btn landing-btn-gold" onClick={() => onEnterMap({ preset: 'municipio' })}>
                 {copy.heroPrimary}
                 <ArrowRight aria-hidden="true" />
               </button>

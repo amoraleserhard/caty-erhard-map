@@ -2,7 +2,7 @@ import { Language } from './listings';
 
 export const COPY = {
   es: {
-    brandSubtitle: 'BIENES RAÍCES DE LUJO · SAN PEDRO GARZA GARCÍA',
+    brandSubtitle: 'ASESORÍA INMOBILIARIA · SAN PEDRO GARZA GARCÍA',
     affiliation: 'Afiliada a Ametría Inmobiliaria',
     agencyListingBadge: 'Inventario Ametría · asesoría Caty Erhard',
     catyDirectBadge: 'Propiedad gestionada por Caty Erhard',
@@ -24,16 +24,16 @@ export const COPY = {
     timeGolden: 'Atardecer',
     timeEvening: 'Noche',
     cameraLabel: 'Vistas',
-    camOverview: 'Panorama',
+    camOverview: 'Panorámica',
     camArboleda: 'Arboleda',
-    camSkyline: 'Sierra Madre',
+    camSkyline: 'Horizonte',
     trafficLabel: 'Tránsito',
     googleTilesLabel: 'Satélite 3D',
     tourStart: 'Tour',
     tourStop: 'Pausar tour',
     towersLabel: 'Torres disponibles',
-    clickHint: 'Arrastra para recorrer · Rueda para acercar · Clic en una torre para explorar residencias',
-    unitsCount: (n: number) => (n === 1 ? '1 residencia' : `${n} residencias`),
+    clickHint: 'Arrastra para recorrer · Rueda para acercar · Clic en una torre para explorar propiedades',
+    unitsCount: (n: number) => (n === 1 ? '1 propiedad' : `${n} propiedades`),
     levelsLabel: (n: number) => `${n} niveles`,
     forSale: 'En Venta',
     forRent: 'En Renta',
@@ -69,11 +69,11 @@ export const COPY = {
     backToSkyline: 'Volver al panorama',
     viewFullGallery: 'Ampliar fotografía',
     listingId: 'Clave',
-    selectUnit: 'Seleccionar residencia',
+    selectUnit: 'Seleccionar propiedad',
     discretionNote: 'Ubicación de referencia por discreción · Inventario sujeto a confirmación',
-    desktopNoticeTitle: 'Residencias en San Pedro',
+    desktopNoticeTitle: 'Propiedades en San Pedro',
     desktopNoticeBody:
-      'Elige una torre para ver sus residencias. Abre el mapa en una computadora para explorar la vista 3D.',
+      'Elige una torre para ver sus propiedades. Abre el mapa en una computadora para explorar la vista 3D.',
     close: 'Cerrar',
     photoCount: (i: number, total: number) => `Foto ${i} de ${total}`,
     homeLabel: 'Inicio',
@@ -96,7 +96,7 @@ export const COPY = {
     shortlistRemove: 'Quitar de selección',
   },
   en: {
-    brandSubtitle: 'LUXURY REAL ESTATE · SAN PEDRO GARZA GARCÍA',
+    brandSubtitle: 'REAL ESTATE ADVISORY · SAN PEDRO GARZA GARCÍA',
     affiliation: 'Affiliated with Ametría Inmobiliaria',
     agencyListingBadge: 'Ametría Portfolio · advisory by Caty Erhard',
     catyDirectBadge: 'Directly represented by Caty Erhard',
@@ -120,7 +120,7 @@ export const COPY = {
     cameraLabel: 'Views',
     camOverview: 'Overview',
     camArboleda: 'Arboleda',
-    camSkyline: 'Sierra Madre',
+    camSkyline: 'Skyline',
     trafficLabel: 'Traffic',
     googleTilesLabel: '3D Satellite',
     tourStart: 'Skyline Tour',
@@ -196,16 +196,16 @@ export function t(lang: Language) {
 }
 
 const LANDING_ES = {
-  docTitle: 'Caty Erhard | Bienes Raíces de Lujo — San Pedro Garza García',
+  docTitle: 'Caty Erhard | Asesoría Inmobiliaria — San Pedro Garza García',
   skipToContent: 'Ir al contenido',
   navAria: 'Navegación principal',
   navStory: 'Trayectoria',
   navAdvisory: 'Asesoría',
   navCommunities: 'Comunidades',
-  navResidences: 'Residencias',
+  navResidences: 'Propiedades',
   navContact: 'Contacto',
   menu: 'Menú',
-  heroEyebrow: 'Bienes raíces de lujo',
+  heroEyebrow: 'Asesoría inmobiliaria',
   heroTitleLead: 'Vivir en',
   heroTitleAccent: 'San Pedro.',
   heroLede: 'Más de 28 años de asesoría inmobiliaria y cuatro generaciones de historia familiar en San Pedro Garza García.',
@@ -214,7 +214,7 @@ const LANDING_ES = {
   mapReady: 'Vista 3D lista',
   mapPreparing: 'Preparando vista 3D',
   mapDesktop: 'Vista 3D en escritorio',
-  mobileBrowse: 'Ver residencias',
+  mobileBrowse: 'Ver propiedades',
   storyEyebrow: 'Trayectoria',
   storyTitle: 'Cuatro generaciones,',
   storyAccent: 'un mismo lugar.',
@@ -236,7 +236,7 @@ const LANDING_ES = {
   pillars: [
     {
       title: 'Familias y ejecutivos',
-      body: 'Residencias y departamentos en San Pedro Garza García y Monterrey.',
+      body: 'Casas y departamentos en San Pedro Garza García y Monterrey.',
     },
     {
       title: 'Inversionistas',
@@ -258,7 +258,7 @@ const LANDING_ES = {
   ],
   communityMapLink: 'Arboleda y Punto Central en 3D',
   residencesEyebrow: 'Valle del Campestre',
-  residencesTitle: 'Residencias',
+  residencesTitle: 'Propiedades',
   residencesBody:
     'Selecciona una torre en Arboleda o Punto Central para ver los detalles, las fotografías y el recorrido.',
   viewOnMap: 'Ver en el mapa 3D',
@@ -279,7 +279,7 @@ const LANDING_ES = {
   availabilityNote: 'Disponibilidad, precio y ubicación exacta sujetos a confirmación.',
   mapBandTitle: 'San Pedro, en tres dimensiones.',
   mapBandBody:
-    'Un recorrido arquitectónico interactivo por el corredor de Arboleda y Punto Central, con la Sierra Madre como telón de fondo.',
+    'Explora las 15 zonas de San Pedro según Caty Erhard y conoce las propiedades de Arboleda y Punto Central.',
   contactEyebrow: 'Contacto',
   contactTitle: 'Conversemos.',
   contactBody:
@@ -291,13 +291,13 @@ const LANDING_ES = {
   contactInstagramLabel: 'Instagram',
   contactLocationLabel: 'Ubicación',
   contactLocation: 'San Pedro Garza García, Nuevo León, México',
-  footerTagline: 'Bienes Raíces de Lujo',
+  footerTagline: 'Asesoría Inmobiliaria',
 };
 
 export type LandingCopy = typeof LANDING_ES;
 
 const LANDING_EN: LandingCopy = {
-  docTitle: 'Caty Erhard | Luxury Real Estate — San Pedro Garza García',
+  docTitle: 'Caty Erhard | Real Estate Advisory — San Pedro Garza García',
   skipToContent: 'Skip to content',
   navAria: 'Main navigation',
   navStory: 'Heritage',
@@ -306,7 +306,7 @@ const LANDING_EN: LandingCopy = {
   navResidences: 'Residences',
   navContact: 'Contact',
   menu: 'Menu',
-  heroEyebrow: 'Luxury real estate',
+  heroEyebrow: 'Real estate advisory',
   heroTitleLead: 'Living in',
   heroTitleAccent: 'San Pedro.',
   heroLede: 'More than 28 years advising buyers and sellers. Four generations of family history in San Pedro Garza García.',
@@ -380,7 +380,7 @@ const LANDING_EN: LandingCopy = {
   availabilityNote: 'Availability, pricing, and exact location subject to confirmation.',
   mapBandTitle: 'San Pedro, in three dimensions.',
   mapBandBody:
-    'An interactive architectural tour of the Arboleda and Punto Central corridor, set against the Sierra Madre.',
+    'Explore Caty Erhard’s 15 zones of San Pedro and discover properties in Arboleda and Punto Central.',
   contactEyebrow: 'Contact',
   contactTitle: 'Let’s talk.',
   contactBody:
@@ -392,7 +392,7 @@ const LANDING_EN: LandingCopy = {
   contactInstagramLabel: 'Instagram',
   contactLocationLabel: 'Location',
   contactLocation: 'San Pedro Garza García, Nuevo León, Mexico',
-  footerTagline: 'Luxury Real Estate',
+  footerTagline: 'Real Estate Advisory',
 };
 
 export const LANDING_COPY: Record<Language, LandingCopy> = { es: LANDING_ES, en: LANDING_EN };

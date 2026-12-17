@@ -13,6 +13,10 @@ import {
 } from '../../data/listings';
 import { t } from '../../data/i18n';
 import { CameraPreset, SceneManifest, Vec3 } from '../../types/scene';
+import { CityFocus, CityLayers, Landmark, municipio, zones } from '../../data/sanPedroZones';
+import { ZonesOverlay3D } from './ZonesOverlay3D';
+import { AvenuesOverlay3D } from './AvenuesOverlay3D';
+import { LandmarksLayer3D } from './LandmarksLayer3D';
 import { Google3DTilesLayer } from './Google3DTilesLayer';
 
 const HAS_GOOGLE_TILES_KEY = Boolean(
@@ -30,9 +34,11 @@ if (HAS_GOOGLE_TILES_KEY) {
   useGLTF.preload('/models/modern-corridor-2026.glb', DRACO_DECODER_PATH);
   useGLTF.preload('/models/corridor-landmarks-2026.glb', DRACO_DECODER_PATH);
   useGLTF.preload('/models/skyline-2026-perimeter.glb', DRACO_DECODER_PATH);
+  useGLTF.preload('/models/city-landmarks-2026.glb', DRACO_DECODER_PATH);
 } else {
   useGLTF.preload('/models/terrain-and-sierra.glb', DRACO_DECODER_PATH);
   useGLTF.preload('/models/surrounding-city.glb', DRACO_DECODER_PATH);
+  useGLTF.preload('/models/city-landmarks-2026.glb', DRACO_DECODER_PATH);
 }
 
 interface SanPedroSkylineProps {
@@ -41,6 +47,10 @@ interface SanPedroSkylineProps {
   selectedTower: TowerId | null;
   hoveredTower: TowerId | null;
   activeCamera: CameraPreset;
+  layers: CityLayers;
+  focus: CityFocus | null;
+  onFocusCity: (focus: CityFocus) => void;
+  onLandmark: (landmark: Landmark) => void;
   cameraTrigger: number;
   showTraffic: boolean;
   lang: Language;
@@ -395,8 +405,22 @@ class OptionalPerimeter extends React.Component<React.PropsWithChildren> {
   }
 }
 
-function DistrictModel(props: ModelProps) {
+const SUPERSEDED_PERIMETER_NODES = ['KOI', 'Club Campestre'];
+
+function DistrictModel({
+  excludeNodes,
+  ...props
+}: ModelProps & { excludeNodes?: string[] }) {
   const scene = useSceneModel(props, props.url === '/models/terrain-and-sierra.glb');
+  useEffect(() => {
+    if (!excludeNodes?.length) return;
+    const excluded = new Set(excludeNodes);
+    scene.traverse((obj) => {
+      if (excluded.has(obj.name)) {
+        obj.visible = false;
+      }
+    });
+  }, [scene, excludeNodes]);
   return <primitive object={scene} dispose={null} />;
 }
 
@@ -440,6 +464,12 @@ function HeroTowers({
 > & { atmosphere: Atmosphere }) {
   const { width, height } = useThree((state) => state.size);
   const pins = useMemo(() => overviewPins(manifest, width, height), [manifest, width, height]);
+  // Avoid a stack of five overlapping pins at municipal scale. Meshes stay clickable.
+  const [nearby, setNearby] = useState(false);
+  useFrame(({ camera }) => {
+    const next = camera.position.length() < (nearby ? 355 : 320);
+    if (next !== nearby) setNearby(next);
+  });
   return pins.map(({ id: towerId, stem }) => (
     <HeroTowerModel
       key={towerId}
@@ -450,7 +480,7 @@ function HeroTowers({
       timeOfDay={timeOfDay}
       isSelected={selectedTower === towerId}
       isHovered={hoveredTower === towerId}
-      showPin={!selectedTower && !tourActive}
+      showPin={nearby && !selectedTower && !tourActive}
       lang={lang}
       onSelect={() => onSelectTower(towerId)}
       onHover={(h) => onHoverTower(h ? towerId : null)}
@@ -1113,7 +1143,7 @@ function LightingRig({ timeOfDay, atmosphere }: { timeOfDay: TimeOfDay; atmosphe
   // Keep initial JSX props stable so React never snaps the lights to the next preset.
   const [initial] = useState(() => LIGHTING_PRESETS[timeOfDay]);
 
-  useFrame(({ scene, gl, clock }, delta) => {
+  useFrame(({ scene, gl, clock, camera }, delta) => {
     const cfg = LIGHTING_PRESETS[timeOfDay];
     const k = 1 - Math.exp(-2.65 * delta);
     const sun = dirLight.current!;
@@ -1146,7 +1176,9 @@ function LightingRig({ timeOfDay, atmosphere }: { timeOfDay: TimeOfDay; atmosphe
     atmosphere.uNight.value = THREE.MathUtils.lerp(atmosphere.uNight.value, timeOfDay === 'evening' ? 1 : 0, k);
     if (scene.fog instanceof THREE.FogExp2) {
       scene.fog.color.lerp(cfg.fogColor, k);
-      scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, cfg.fogDensity, k);
+      const altitude = THREE.MathUtils.smoothstep(camera.position.y, 70, 650);
+      const density = THREE.MathUtils.lerp(cfg.fogDensity, 0.000085, altitude);
+      scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, density, k);
     }
   }, -2);
 
@@ -1230,10 +1262,31 @@ type CameraRigProps = Pick<SanPedroSkylineProps,
   'manifest' | 'activeCamera' | 'cameraTrigger' | 'tourActive' | 'onTourStop' | 'onTourTimeOfDay'
 >;
 
+// Account for perspective foreshortening at the northern boundary and reserve
+// space for the masthead and controls on taller tablet screens.
+function cityZoom(width: number, height: number) {
+  const camera = new THREE.PerspectiveCamera(CAMERA_FOV, width / height);
+  camera.position.fromArray(municipio.position);
+  camera.lookAt(...municipio.target);
+  camera.updateMatrixWorld();
+  const point = new THREE.Vector3();
+  const verticalLimit = Math.max(0.45, 1 - 240 / height);
+  let zoom = 1;
+  for (const zone of zones) {
+    for (const [x, z] of zone.polygonWorld) {
+      point.set(x, 3, z).project(camera);
+      zoom = Math.min(zoom, 0.92 / Math.abs(point.x), verticalLimit / Math.abs(point.y));
+    }
+  }
+  return zoom;
+}
+
 function CameraRig({
   manifest, activeCamera, cameraTrigger, tourActive, onTourStop, onTourTimeOfDay,
 }: CameraRigProps) {
-  const { camera } = useThree();
+  const { camera, size } = useThree();
+  const fit = useMemo(() => cityZoom(size.width, size.height), [size.width, size.height]);
+  const [initialTarget] = useState(() => activeCamera.target);
   const controlsRef = useRef<React.ComponentRef<typeof OrbitControls>>(null);
   const tour = useMemo(() => createTour(manifest), [manifest]);
   const motion = useMemo(() => ({
@@ -1273,6 +1326,12 @@ function CameraRig({
   useFrame((_, delta) => {
     const controls = controlsRef.current;
     if (!controls) return;
+    const wide = THREE.MathUtils.smoothstep(camera.position.distanceTo(controls.target), 500, 2400);
+    const zoom = THREE.MathUtils.lerp(1, fit, wide);
+    if (Math.abs(camera.zoom - zoom) > 0.0001) {
+      camera.zoom = zoom;
+      camera.updateProjectionMatrix();
+    }
     if (motion.playing) {
       // Don't skip a shot when a background tab resumes.
       motion.elapsed += Math.min(delta, 0.1);
@@ -1315,7 +1374,8 @@ function CameraRig({
       enableDamping
       dampingFactor={0.06}
       minDistance={16}
-      maxDistance={580}
+      maxDistance={2600}
+      target={initialTarget}
       maxPolarAngle={ORBIT_CEILING}
       minPolarAngle={0.14}
       onStart={() => {
@@ -1345,6 +1405,10 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
   selectedTower,
   hoveredTower,
   activeCamera,
+  focus,
+  layers,
+  onFocusCity,
+  onLandmark,
   cameraTrigger,
   showTraffic,
   lang,
@@ -1359,6 +1423,7 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
   paused = false,
 }) => {
   const [atmosphere] = useState(() => createAtmosphere(timeOfDay));
+  const [initialPosition] = useState(() => activeCamera.position);
   const [contextLost, setContextLost] = useState(false);
   const [warmedUp, setWarmedUp] = useState(false);
   const terrain = useRef<THREE.Group>(null);
@@ -1381,12 +1446,12 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
     <Canvas
       frameloop={paused && warmedUp ? 'demand' : 'always'}
       shadows={{ type: THREE.PCFShadowMap, autoUpdate: false }}
-      dpr={[1, 1.5]}
+      dpr={[1, 1.25]}
       camera={{
-        position: manifest.cameraPresets.overview.position,
+        position: initialPosition,
         fov: CAMERA_FOV,
         near: 1.0,
-        far: 5500,
+        far: 16000,
       }}
       gl={{
         antialias: false,
@@ -1436,7 +1501,21 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
             />
             <OptionalPerimeter>
               <Suspense fallback={null}>
-                <DistrictModel url="/models/skyline-2026-perimeter.glb" timeOfDay={timeOfDay} atmosphere={atmosphere} />
+                <DistrictModel
+                  url="/models/skyline-2026-perimeter.glb"
+                  timeOfDay={timeOfDay}
+                  atmosphere={atmosphere}
+                  excludeNodes={SUPERSEDED_PERIMETER_NODES}
+                />
+              </Suspense>
+            </OptionalPerimeter>
+            <OptionalPerimeter>
+              <Suspense fallback={null}>
+                <DistrictModel
+                  url="/models/city-landmarks-2026.glb"
+                  timeOfDay={timeOfDay}
+                  atmosphere={atmosphere}
+                />
               </Suspense>
             </OptionalPerimeter>
           </>
@@ -1444,6 +1523,15 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
           <>
             <DistrictModel url="/models/terrain-and-sierra.glb" timeOfDay={timeOfDay} atmosphere={atmosphere} />
             <DistrictModel url="/models/surrounding-city.glb" timeOfDay={timeOfDay} atmosphere={atmosphere} />
+            <OptionalPerimeter>
+              <Suspense fallback={null}>
+                <DistrictModel
+                  url="/models/city-landmarks-2026.glb"
+                  timeOfDay={timeOfDay}
+                  atmosphere={atmosphere}
+                />
+              </Suspense>
+            </OptionalPerimeter>
           </>
         )}
 
@@ -1458,6 +1546,16 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
           onSelectTower={onSelectTower}
           onHoverTower={onHoverTower}
         />
+
+        {!tourActive && !selectedTower && (
+          <>
+            {layers.zones && <ZonesOverlay3D focus={focus} onFocusCity={onFocusCity} />}
+            {layers.avenues !== 'off' && (
+              <AvenuesOverlay3D all={layers.avenues === 'all'} focus={focus} onFocusCity={onFocusCity} />
+            )}
+            {layers.landmarks && <LandmarksLayer3D selected={focus?.landmark} onLandmark={onLandmark} />}
+          </>
+        )}
 
         <TrafficFlow
           paths={manifest.trafficPaths}
@@ -1475,7 +1573,7 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
         <SceneReadySignal onReady={onSceneReady} />
       </Suspense>
 
-      <EffectComposer multisampling={4}>
+      <EffectComposer multisampling={0}>
         <Bloom
           intensity={lighting.bloomIntensity}
           luminanceThreshold={lighting.bloomThreshold}

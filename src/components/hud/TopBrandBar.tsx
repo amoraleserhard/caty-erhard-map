@@ -7,17 +7,19 @@ interface TopBrandBarProps {
   lang: Language;
   onToggleLang: (lang: Language) => void;
   onReturnHome: () => void;
+  onOpenQuiz: () => void;
 }
 
 export const TopBrandBar: React.FC<TopBrandBarProps> = ({
   lang,
   onToggleLang,
   onReturnHome,
+  onOpenQuiz,
 }) => {
   const copy = t(lang);
 
   return (
-    <header className="masthead">
+    <header className="masthead" aria-label="Caty Erhard · San Pedro Garza García">
       <h1>
         <button type="button" className="brand" onClick={onReturnHome} title={copy.homeAria}>
           <span className="brand-line">
@@ -27,6 +29,9 @@ export const TopBrandBar: React.FC<TopBrandBarProps> = ({
         </button>
       </h1>
       <div className="masthead-right">
+        <button type="button" className="quiz-trigger" lang="es-MX" aria-haspopup="dialog" onClick={onOpenQuiz}>
+          ¿Qué zona va contigo?
+        </button>
         <button type="button" className="home-link" onClick={onReturnHome} aria-label={copy.homeAria}>
           <ArrowLeft aria-hidden="true" />
           {copy.homeLabel}

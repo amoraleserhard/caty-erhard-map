@@ -36,4 +36,4 @@ export interface SceneManifest {
   };
 }
 
-export type CameraPresetKey = keyof SceneManifest['cameraPresets'];
+export type CameraPresetKey = keyof SceneManifest['cameraPresets'] | 'municipio';

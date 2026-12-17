@@ -75,7 +75,7 @@ export const PhotoLightbox: React.FC<PhotoLightboxProps> = ({
         )}
       </div>
       {showNavigation && (
-        <div className="filmstrip luxury-scroll">
+        <div className="filmstrip editorial-scroll">
           {photos.map((src, index) => (
             <button
               key={src}

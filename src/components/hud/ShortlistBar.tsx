@@ -57,7 +57,7 @@ export const ShortlistBar: React.FC<ShortlistBarProps> = ({
               </button>
             </div>
           </header>
-          <ul className="shortlist-list luxury-scroll">
+          <ul className="shortlist-list editorial-scroll">
             {entries.map((entry) => (
               <li key={entry.id}>
                 <button

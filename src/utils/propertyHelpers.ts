@@ -65,7 +65,7 @@ export function downloadCatyVCard(): void {
     `EMAIL;TYPE=WORK,INTERNET:${CATY_CONTACT.email}`,
     `URL:${CATY_CONTACT.website}`,
     'ADR;TYPE=WORK:;;San Pedro Garza García;Nuevo León;;México',
-    'NOTE:Bienes Raíces de Lujo en San Pedro Garza García · Afiliada a Ametría Inmobiliaria · Instagram @catyerhard',
+    'NOTE:Asesoría Inmobiliaria en San Pedro Garza García · Afiliada a Ametría Inmobiliaria · Instagram @catyerhard',
     'END:VCARD',
   ];
   const blob = new Blob([lines.join('\r\n') + '\r\n'], {
@@ -82,6 +82,8 @@ export function downloadCatyVCard(): void {
 }
 
 export interface InitialDeepLink {
+  map?: boolean;
+  zone?: number;
   lang?: Language;
   towerId?: TowerId;
   unitId?: string;
@@ -116,8 +118,12 @@ export function parseInitialDeepLink(): InitialDeepLink {
   }
 
   const torreParam = params.get('torre') || params.get('tower');
-  if (torreParam && torreParam in HERO_TOWERS) {
+  if (torreParam && Object.hasOwn(HERO_TOWERS, torreParam)) {
     result.towerId = torreParam as TowerId;
+  } else {
+    const zone = params.get('zone');
+    if (zone && /^(?:[1-9]|1[0-5])$/.test(zone)) result.zone = Number(zone);
+    result.map = params.get('view') === 'map' || !!result.zone;
   }
 
   return result;
@@ -133,13 +139,19 @@ export function buildPropertyShareUrl(propertyId: string, lang: Language): strin
   return url.toString();
 }
 
-export function syncBrowserUrl(propertyId: string | null, lang: Language): void {
+export function syncBrowserUrl(propertyId: string | null, lang: Language, map: boolean, zone?: number): void {
   if (typeof window === 'undefined') return;
   try {
     const url = new URL(window.location.href);
     url.searchParams.delete('property');
     url.searchParams.delete('torre');
     url.searchParams.delete('tower');
+    url.searchParams.delete('zone');
+    url.searchParams.delete('view');
+    if (map && !propertyId) {
+      url.searchParams.set('view', 'map');
+      if (zone) url.searchParams.set('zone', String(zone));
+    }
     if (propertyId) {
       url.searchParams.set('propiedad', propertyId);
     } else {

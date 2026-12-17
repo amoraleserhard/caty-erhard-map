@@ -318,7 +318,7 @@ export const ListingDrawer: React.FC<ListingDrawerProps> = ({
         ))}
       </div>
 
-      <div key={listing.id + activeTab} className="sheet-body luxury-scroll" id="sheet-content">
+      <div key={listing.id + activeTab} className="sheet-body editorial-scroll" id="sheet-content">
         {activeTab === 'overview' && (
           <Details
             listing={listing}

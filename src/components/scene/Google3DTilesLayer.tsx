@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
@@ -39,15 +39,45 @@ const ATTRIBUTION_STYLE: React.CSSProperties = {
   pointerEvents: 'none',
 };
 
+function applyTileMood(root: THREE.Object3D, mood: TimeOfDay) {
+  const targetTint = TILE_MOOD_TINTS[mood];
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh || !mesh.material) return;
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const m of mats) {
+      if (m.userData.__tileMood === mood) continue;
+      const mat = m as THREE.MeshBasicMaterial | THREE.MeshStandardMaterial;
+      if (mat instanceof THREE.MeshStandardMaterial) {
+        mat.roughness = Math.max(mat.roughness, 0.86);
+        mat.metalness = Math.min(mat.metalness, 0.04);
+        if (mat instanceof THREE.MeshPhysicalMaterial) {
+          mat.specularIntensity = Math.min(mat.specularIntensity, 0.28);
+        }
+      }
+      if (mat.color && typeof mat.color.copy === 'function') {
+        mat.color.copy(targetTint);
+      }
+      if ('fog' in mat && !mat.fog) {
+        mat.fog = true;
+        mat.needsUpdate = true;
+      }
+      mat.userData.__tileMood = mood;
+    }
+  });
+}
+
 interface GoogleTilesCoreProps {
   apiKey: string;
+  tilesRef: React.MutableRefObject<ThreeTilesRenderer | null>;
+  timeRef: React.MutableRefObject<TimeOfDay>;
 }
 
 // Memoized so TilesRenderer and its plugins never tear down when timeOfDay changes
-const GoogleTilesCore = React.memo<GoogleTilesCoreProps>(({ apiKey }) => {
+const GoogleTilesCore = React.memo<GoogleTilesCoreProps>(({ apiKey, tilesRef, timeRef }) => {
   const dracoLoader = useMemo(() => {
     const loader = new DRACOLoader();
-    loader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
+    loader.setDecoderPath('/draco/');
     return loader;
   }, []);
 
@@ -80,17 +110,35 @@ const GoogleTilesCore = React.memo<GoogleTilesCoreProps>(({ apiKey }) => {
   );
 
   // Callback ref runs the instant 3d-tiles-renderer assigns the TilesRenderer instance
-  const handleTilesRef = useCallback((tiles: ThreeTilesRenderer | null) => {
-    if (!tiles) return;
-    tiles.errorTarget = 12;
-    tiles.loadSiblings = true;
-    tiles.lruCache.minSize = 900;
-    tiles.lruCache.maxSize = 1500;
-    tiles.lruCache.minBytesSize = 300 * 1024 * 1024;
-    tiles.lruCache.maxBytesSize = 700 * 1024 * 1024;
-    tiles.downloadQueue.maxJobsPerOrigin = 12;
-    tiles.parseQueue.maxJobs = 6;
-  }, []);
+  const handleTilesRef = useCallback(
+    (tiles: ThreeTilesRenderer | null) => {
+      const prev = tilesRef.current as (ThreeTilesRenderer & {
+        __moodListener?: (e: { scene: THREE.Object3D }) => void;
+      }) | null;
+      if (prev && prev.__moodListener) {
+        prev.removeEventListener('load-model', prev.__moodListener as never);
+        delete prev.__moodListener;
+      }
+      tilesRef.current = tiles;
+      if (!tiles) return;
+      // Start at city-scale friendly errorTarget; dynamically tightens on zoom-in
+      tiles.errorTarget = 32;
+      tiles.loadSiblings = false;
+      tiles.lruCache.minSize = 260;
+      tiles.lruCache.maxSize = 520;
+      tiles.lruCache.minBytesSize = 120 * 1024 * 1024;
+      tiles.lruCache.maxBytesSize = 260 * 1024 * 1024;
+      tiles.downloadQueue.maxJobsPerOrigin = 8;
+      tiles.parseQueue.maxJobs = 3;
+
+      const onLoadModel = (e: { scene?: THREE.Object3D }) => {
+        if (e?.scene) applyTileMood(e.scene, timeRef.current);
+      };
+      (tiles as ThreeTilesRenderer & { __moodListener?: typeof onLoadModel }).__moodListener = onLoadModel;
+      tiles.addEventListener('load-model', onLoadModel as never);
+    },
+    [tilesRef, timeRef]
+  );
 
   return (
     <TilesRenderer ref={handleTilesRef}>
@@ -115,52 +163,39 @@ export const Google3DTilesLayer: React.FC<Google3DTilesLayerProps> = ({
   scaleMetersPerUnit = 5,
 }) => {
   const groupRef = useRef<THREE.Group>(null);
+  const tilesRef = useRef<ThreeTilesRenderer | null>(null);
   const timeRef = useRef<TimeOfDay>(timeOfDay);
-  const lastSyncRef = useRef(0);
+  const lastLodCheckRef = useRef(0);
   timeRef.current = timeOfDay;
 
   const worldScale = 1 / scaleMetersPerUnit;
 
-  // Harmonize unlit photogrammetry tile textures with Day / Golden / Evening mood & horizon fog
-  useFrame((state) => {
-    const root = groupRef.current;
-    if (!root) return;
-    const now = state.clock.elapsedTime;
-    if (now - lastSyncRef.current < 0.05) return;
-    lastSyncRef.current = now;
+  // Re-tint loaded tiles ONLY when timeOfDay actually changes (zero per-frame traverse!)
+  useEffect(() => {
+    if (groupRef.current) {
+      applyTileMood(groupRef.current, timeOfDay);
+    }
+  }, [timeOfDay]);
 
-    const currentMood = timeRef.current;
-    const targetTint = TILE_MOOD_TINTS[currentMood];
-    root.traverse((obj) => {
-      const mesh = obj as THREE.Mesh;
-      if (!mesh.isMesh || !mesh.material) return;
-      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-      for (const m of mats) {
-        if (m.userData.__tileMood === currentMood) continue;
-        const mat = m as THREE.MeshBasicMaterial | THREE.MeshStandardMaterial;
-        // Most Google tiles are unlit. Suppress double highlights only on lit variants.
-        if (mat instanceof THREE.MeshStandardMaterial) {
-          mat.roughness = Math.max(mat.roughness, 0.86);
-          mat.metalness = Math.min(mat.metalness, 0.04);
-          if (mat instanceof THREE.MeshPhysicalMaterial) {
-            mat.specularIntensity = Math.min(mat.specularIntensity, 0.28);
-          }
-        }
-        if (mat.color && typeof mat.color.copy === 'function') {
-          mat.color.copy(targetTint);
-        }
-        if ('fog' in mat && !mat.fog) {
-          mat.fog = true;
-          mat.needsUpdate = true;
-        }
-        mat.userData.__tileMood = currentMood;
-      }
-    });
+  // Adapt tile errorTarget smoothly to camera altitude so citywide bird's-eye stays 60fps
+  // while zone/tower close-ups still stream crisp high-detail photogrammetry.
+  useFrame(({ camera, clock }) => {
+    const tiles = tilesRef.current;
+    if (!tiles) return;
+    const now = clock.elapsedTime;
+    if (now - lastLodCheckRef.current < 0.35) return;
+    lastLodCheckRef.current = now;
+
+    const altitude = camera.position.y;
+    const target = altitude > 260 ? 38 : altitude > 110 ? 24 : 16;
+    if (tiles.errorTarget !== target) {
+      tiles.errorTarget = target;
+    }
   });
 
   return (
     <group ref={groupRef} scale={[worldScale, worldScale, worldScale]}>
-      <GoogleTilesCore apiKey={apiKey} />
+      <GoogleTilesCore apiKey={apiKey} tilesRef={tilesRef} timeRef={timeRef} />
     </group>
   );
 };
