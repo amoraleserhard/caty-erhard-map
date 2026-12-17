@@ -1,147 +1,175 @@
-import React from 'react';
+import { useEffect, useRef } from 'react';
 import {
-  Building2, Car, Compass, Globe2, List, Map, MapPin, MapPinned, Minus, Moon, Mountain,
-  Pause, Play, Plus, RotateCcw, RotateCw, Route, Sun, Sunset,
+  Compass, Globe2, Layers, List, Minus, Moon, Pause, Play, Plus, RotateCcw, RotateCw, Sun, Sunset,
 } from 'lucide-react';
-import { Language, TimeOfDay, TowerId } from '../../data/listings';
+import { Language, TimeOfDay } from '../../data/listings';
 import { t } from '../../data/i18n';
 import { mapCredit } from './ZoneExplorerPanel';
-import { CityLayers } from '../../data/sanPedroZones';
-import { CameraPresetKey } from '../../types/scene';
+import { CityLayers, streets, zones } from '../../data/sanPedroZones';
+
+export type MapPanel = 'zones' | 'layers' | 'properties' | null;
 
 interface ControlDockProps {
   lang: Language;
   timeOfDay: TimeOfDay;
-  activePreset: CameraPresetKey | null;
-  selectedTower: TowerId | null;
   showTraffic: boolean;
   layers: CityLayers;
   propertyCount: number;
-  sidebarOpen: boolean;
-  onToggleSidebar: () => void;
+  panel: MapPanel;
+  onPanel: (panel: MapPanel) => void;
   showProperties: boolean;
   onToggleProperties: () => void;
   onToggleLayer: (layer: keyof CityLayers) => void;
   tourActive: boolean;
-  hasGoogleTilesKey?: boolean;
-  useGoogleTiles?: boolean;
+  hasGoogleTilesKey: boolean;
+  useGoogleTiles: boolean;
   onChangeTimeOfDay: (mode: TimeOfDay) => void;
-  onSelectPreset: (preset: CameraPresetKey) => void;
+  onReset: (northUp: boolean) => void;
   onToggleTraffic: () => void;
   onToggleTour: () => void;
-  onToggleGoogleTiles?: () => void;
+  onToggleGoogleTiles: () => void;
 }
 
-export const ControlDock: React.FC<ControlDockProps> = ({
-  lang, timeOfDay, activePreset, selectedTower, showTraffic, layers, onToggleLayer,
-  propertyCount, sidebarOpen, onToggleSidebar, showProperties, onToggleProperties,
-  tourActive, hasGoogleTilesKey = false, useGoogleTiles = false,
-  onChangeTimeOfDay, onSelectPreset, onToggleTraffic, onToggleTour, onToggleGoogleTiles,
-}) => {
+const nudges = [
+  ['zoomIn', 'Acercar', 'Zoom in', Plus],
+  ['zoomOut', 'Alejar', 'Zoom out', Minus],
+  ['rotateLeft', 'Girar izquierda', 'Rotate left', RotateCcw],
+  ['rotateRight', 'Girar derecha', 'Rotate right', RotateCw],
+] as const;
+
+export function ControlDock({
+  lang, timeOfDay, showTraffic, layers, onToggleLayer, propertyCount, panel, onPanel,
+  showProperties, onToggleProperties, tourActive, hasGoogleTilesKey, useGoogleTiles,
+  onChangeTimeOfDay, onReset, onToggleTraffic, onToggleTour, onToggleGoogleTiles,
+}: ControlDockProps) {
   const copy = t(lang);
   const es = lang === 'es';
   const timeModes = [
-    { id: 'day', label: copy.timeDay, Icon: Sun },
-    { id: 'golden', label: copy.timeGolden, Icon: Sunset },
-    { id: 'evening', label: copy.timeEvening, Icon: Moon },
+    ['day', copy.timeDay, Sun],
+    ['golden', copy.timeGolden, Sunset],
+    ['evening', copy.timeEvening, Moon],
   ] as const;
-  const avenueState = layers.avenues === 'zone' ? 'mixed' : layers.avenues === 'all';
-  const cityLayers = [
-    { id: 'zones', label: es ? '15 Zonas' : '15 zones', Icon: Map },
-    { id: 'avenues', label: es ? 'Avenidas' : 'Avenues', Icon: Route },
-    { id: 'landmarks', label: es ? 'Hitos' : 'Landmarks', Icon: MapPin },
-  ] as const;
-  const cameraModes = [
-    { id: 'municipio', label: es ? 'Todo San Pedro' : 'All San Pedro', Icon: Globe2 },
-    { id: 'overview', label: copy.camOverview, Icon: Compass },
-    { id: 'skylineLow', label: copy.camSkyline, Icon: Mountain },
-  ] as const;
-  const nudges = [
-    { action: 'zoomIn', label: es ? 'Acercar' : 'Zoom in', Icon: Plus },
-    { action: 'zoomOut', label: es ? 'Alejar' : 'Zoom out', Icon: Minus },
-    { action: 'rotateLeft', label: es ? 'Girar a la izquierda' : 'Rotate left', Icon: RotateCcw },
-    { action: 'rotateRight', label: es ? 'Girar a la derecha' : 'Rotate right', Icon: RotateCw },
-    { action: 'resetNorth', label: es ? 'Norte · Reiniciar vista' : 'Reset view to north', Icon: null },
+  const layerLabel = es ? 'Capas' : 'Layers';
+  const layerOpen = panel === 'layers';
+  const sidebarOpen = panel === 'properties';
+  const layerMenu = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!layerOpen) return;
+    const dismiss = (event: Event) => {
+      if (!layerMenu.current?.contains(event.target as Node)) onPanel(null);
+    };
+    document.addEventListener('pointerdown', dismiss, true);
+    document.addEventListener('focusin', dismiss);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss, true);
+      document.removeEventListener('focusin', dismiss);
+    };
+  }, [layerOpen, onPanel]);
+
+  const switches = [
+    [`${es ? 'Zonas' : 'Zones'} (${zones.length})`,
+      es ? 'Mostrar divisiones de San Pedro' : 'Show zone boundaries in San Pedro',
+      layers.zones, () => onToggleLayer('zones')],
+    [es ? 'Colegios y lugares' : 'Schools and places',
+      es ? 'Colegios, parques, plazas y hospitales' : 'Schools, parks, shopping centers and hospitals',
+      layers.landmarks, () => onToggleLayer('landmarks')],
+    [es ? 'Calles destacadas' : 'Highlighted streets',
+      es ? `Resaltar las ${streets.length} calles clave` : `Highlight ${streets.length} key streets`,
+      layers.avenues === 'all', () => onToggleLayer('avenues')],
+    [es ? 'Propiedades en el mapa' : 'Properties on the map',
+      es ? 'Mostrar marcadores de casas y depas' : 'Show markers for houses and apartments',
+      showProperties, onToggleProperties],
+    [es ? 'Tráfico y movimiento' : 'City activity',
+      es ? 'Autos, peatones y vida en la ciudad' : 'Cars, pedestrians and city life',
+      showTraffic, onToggleTraffic],
   ] as const;
   const tourLabel = tourActive ? copy.tourStop : copy.tourStart;
-  const trafficLabel = es ? 'Tráfico' : copy.trafficLabel;
-  const pinsLabel = es ? 'Marcadores de propiedades' : 'Property pins';
+  const centerLabel = es ? 'Centrar' : 'Center';
 
   return (
     <>
-      {!tourActive && !selectedTower && (
-        <div role="group" aria-label={es ? 'Capas del mapa' : 'Map layers'} className="city-layers map-tools">
-          {cityLayers.map(({ id, label, Icon }) => (
-            <button type="button" key={id} aria-pressed={id === 'avenues' ? avenueState : layers[id]}
-              aria-label={label} onClick={() => onToggleLayer(id)}
-              title={id === 'avenues' && layers.avenues === 'zone' ? (es ? 'Mostrar las 38 avenidas' : 'Show all 38 avenues') : label}>
-              <Icon aria-hidden="true" /><span>{label}</span>
+      {!tourActive && (
+        <div className="map-tools">
+          <div ref={layerMenu}>
+            <button type="button" id="layer-toggle" aria-expanded={layerOpen}
+              aria-controls={layerOpen ? 'layer-menu' : undefined} onClick={() => onPanel(layerOpen ? null : 'layers')}>
+              <Layers aria-hidden="true" />{layerLabel}
             </button>
-          ))}
-          {hasGoogleTilesKey && onToggleGoogleTiles && (
-            <>
-              <button type="button" aria-pressed={!useGoogleTiles} aria-label={es ? 'Ciudad 3D' : '3D city'} title={es ? 'Ciudad 3D' : '3D city'}
-                onClick={() => useGoogleTiles && onToggleGoogleTiles()}>
-                <Building2 aria-hidden="true" /><span>{es ? 'Ciudad 3D' : '3D city'}</span>
-              </button>
-              <button type="button" aria-pressed={useGoogleTiles} aria-label={es ? 'Satélite 3D' : '3D satellite'} title={es ? 'Satélite 3D' : '3D satellite'}
-                onClick={() => !useGoogleTiles && onToggleGoogleTiles()}>
-                <Globe2 aria-hidden="true" /><span>{es ? 'Satélite 3D' : '3D satellite'}</span>
-              </button>
-            </>
-          )}
-          <button type="button" aria-label={pinsLabel} title={pinsLabel} aria-pressed={showProperties} onClick={onToggleProperties}>
-            <MapPinned aria-hidden="true" /><span>{es ? 'Pines' : 'Pins'}</span>
-          </button>
-          <button type="button" id="property-toggle" aria-expanded={sidebarOpen} aria-controls={sidebarOpen ? 'property-sidebar' : undefined} onClick={onToggleSidebar}>
+            {layerOpen && (
+              <section id="layer-menu" aria-label={layerLabel}>
+                {switches.map(([label, hint, checked, toggle], index) => (
+                  <button type="button" role="switch" key={label} aria-checked={checked} aria-label={label}
+                    aria-describedby={`layer-hint-${index}`} onClick={toggle}>
+                    <span>{label}<small id={`layer-hint-${index}`}>{hint}</small></span>
+                    <span className="layer-switch" aria-hidden="true" />
+                  </button>
+                ))}
+                {hasGoogleTilesKey && (
+                  <fieldset>
+                    <legend>{es ? 'Estilo del mapa' : 'Map style'}</legend>
+                    <div className="map-segment">
+                      <button type="button" aria-pressed={!useGoogleTiles} onClick={() => useGoogleTiles && onToggleGoogleTiles()}>
+                        {es ? 'Mapa 3D' : '3D map'}
+                      </button>
+                      <button type="button" aria-pressed={useGoogleTiles} onClick={() => !useGoogleTiles && onToggleGoogleTiles()}>
+                        {copy.googleTilesLabel}
+                      </button>
+                    </div>
+                  </fieldset>
+                )}
+              </section>
+            )}
+          </div>
+          <button type="button" id="property-toggle" aria-expanded={sidebarOpen}
+            aria-controls={sidebarOpen ? 'property-sidebar' : undefined}
+            onClick={() => onPanel(sidebarOpen ? null : 'properties')}>
             <List aria-hidden="true" />{es ? 'Propiedades' : 'Properties'} ({propertyCount})
           </button>
         </div>
       )}
+
       <footer className="map-footer">
-        <div className="rail map-controls">
-          <div className="rail-time" role="group" aria-label={copy.timeOfDayLabel}>
-            {timeModes.map(({ id, label, Icon }) => (
-              <button key={id} type="button" aria-label={label} title={label}
-                aria-pressed={timeOfDay === id} onClick={() => onChangeTimeOfDay(id)}>
-                <Icon aria-hidden="true" /><span>{label}</span>
-              </button>
-            ))}
-          </div>
-          <div className="rail-views" role="group" aria-label={copy.cameraLabel}>
-            {cameraModes.map(({ id, label, Icon }) => (
-              <button key={id} type="button" aria-label={label} title={label}
-                aria-pressed={activePreset === id} onClick={() => onSelectPreset(id)}>
-                <Icon aria-hidden="true" /><span>{label}</span>
-              </button>
-            ))}
-          </div>
-          <div className="camera-nudges" role="group" aria-label={es ? 'Mover cámara' : 'Move camera'}>
-            {nudges.map(({ action, label, Icon }) => (
-              <button key={action} type="button" aria-label={label} title={label}
-                onClick={() => window.dispatchEvent(new CustomEvent('sanpedro:camera-nudge', { detail: { action } }))}>
-                {Icon ? <Icon aria-hidden="true" /> : 'N'}
-              </button>
-            ))}
-          </div>
-          <div className="rail-city">
-            <button type="button" aria-label={trafficLabel} title={trafficLabel} aria-pressed={showTraffic} onClick={onToggleTraffic}>
-              <Car aria-hidden="true" /><span>{trafficLabel}</span>
-            </button>
-            <button type="button" className="rail-tour" aria-label={tourLabel} title={tourLabel}
-              aria-pressed={tourActive} onClick={onToggleTour}>
-              {tourActive ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}<span>{tourLabel}</span>
+        {!sidebarOpen && (
+          <div className="camera-nudges" role="group" aria-label={es ? 'Mover el mapa' : 'Move map'}>
+            {nudges.map(([action, spanish, english, Icon]) => {
+              const label = es ? spanish : english;
+              return (
+                <button key={action} type="button" aria-label={label} title={label}
+                  onClick={() => window.dispatchEvent(new CustomEvent('sanpedro:camera-nudge', { detail: { action } }))}>
+                  <Icon aria-hidden="true" />
+                </button>
+              );
+            })}
+            <button type="button" onClick={() => onReset(true)} title={es ? 'Centrar con el norte arriba' : 'Center with north up'}>
+              <Compass aria-hidden="true" />{centerLabel}
             </button>
           </div>
+        )}
+        <div className="map-controls">
+          <div className="map-segment" role="group" aria-label={copy.timeOfDayLabel}>
+            {timeModes.map(([id, label, Icon]) => (
+              <button key={id} type="button" aria-pressed={timeOfDay === id} onClick={() => onChangeTimeOfDay(id)}>
+                <Icon aria-hidden="true" />{label}
+              </button>
+            ))}
+          </div>
+          <button type="button" aria-label={copy.camOverview} title={copy.camOverview} onClick={() => onReset(false)}>
+            <Globe2 aria-hidden="true" />{es ? 'Ver todo' : 'View all'}
+          </button>
+          <button type="button" aria-label={tourLabel} title={tourLabel} aria-pressed={tourActive} onClick={onToggleTour}>
+            {tourActive ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
+            {tourActive ? tourLabel : es ? 'Recorrido' : 'Tour'}
+          </button>
         </div>
-        {!selectedTower && !tourActive && (
-          <p className="camera-hint">{es
-            ? 'Arrastra para mover · Clic derecho para girar · WASD / flechas + E/Q para volar · Rueda para acercar'
-            : 'Drag to pan · Right-drag to rotate · WASD / arrows + E/Q to fly · Scroll to zoom'}</p>
+        {!tourActive && (
+          <p className="camera-hint">
+            <span>{copy.clickHint}</span>
+            <span>{copy.touchHint}</span>
+          </p>
         )}
         <p className="city-credit">{mapCredit(lang)}</p>
         <p className="discretion">{copy.discretionNote}</p>
       </footer>
     </>
   );
-};
+}

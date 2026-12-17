@@ -19,7 +19,7 @@ import {
   catalog, matchesFilter, PropertyPinFilter, PropertySidebar, type CatalogFilter, type MapProperty,
 } from './components/hud/PropertySidebar';
 import { loadContact, ZoneMatchModal } from './components/quiz/ZoneMatchModal';
-import { ControlDock } from './components/hud/ControlDock';
+import { ControlDock, type MapPanel } from './components/hud/ControlDock';
 import { ShortlistBar } from './components/hud/ShortlistBar';
 import { CatyLandingPage, LandingMapTarget } from './components/landing/CatyLandingPage';
 import { PrintableDossier, PrintableProperty } from './components/print/PrintableDossier';
@@ -110,6 +110,13 @@ const portraitCity: CameraPreset = {
   target: [-490, 0, -40],
 };
 
+// World north is -Z. Keep the full-city distance so the scene's viewport
+// fitting still applies when the user asks to put north at the top.
+const northUpCity: CameraPreset = {
+  position: [-600, 2050, 1450],
+  target: municipio.target,
+};
+
 function initialMapLink() {
   const link = parseInitialDeepLink();
   if (link.towerId || link.houseId || link.zone) return link;
@@ -138,11 +145,18 @@ export const App: React.FC = () => {
   const [quizOpen, setQuizOpen] = useState(false);
   const [visitorName, setVisitorName] = useState(() => loadContact().name);
   const [showProperties, setShowProperties] = useState(true);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [panel, setPanel] = useState<MapPanel>(initialLink.zone ? 'zones' : null);
+  const handlePanel = useCallback((next: MapPanel) => {
+    if (next === 'properties') setShowProperties(true);
+    setPanel(next);
+  }, []);
   const [preview, setPreview] = useState<MapProperty | null>(null);
   const [propertyFilter, setPropertyFilter] = useState<CatalogFilter>('all');
   const [property, setProperty] = useState<AmetriaListing | null>(null);
-  const openQuiz = () => setQuizOpen(true);
+  const openQuiz = () => {
+    setPanel(null);
+    setQuizOpen(true);
+  };
   const [manifest, setManifest] = useState<SceneManifest | null>(null);
   const [sceneReady, setSceneReady] = useState(false);
   const [sceneWarm, setSceneWarm] = useState(false);
@@ -170,10 +184,10 @@ export const App: React.FC = () => {
   const [layers, setLayers] = useState<CityLayers>({
     zones: !initialLink.towerId,
     avenues: 'off',
-    landmarks: Boolean(initialLink.zone),
+    landmarks: false,
   });
   const [hoveredTower, setHoveredTower] = useState<TowerId | null>(null);
-  const [activePreset, setActivePreset] = useState<CameraPresetKey | null>(() =>
+  const [activePreset, setActivePreset] = useState<CameraPresetKey | 'north' | null>(() =>
     initialLink.towerId || initialLink.zone ? null : 'municipio'
   );
   const [portraitQuery] = useState(() => window.matchMedia('(max-width: 767px) and (max-aspect-ratio: 3/5)'));
@@ -197,6 +211,7 @@ export const App: React.FC = () => {
       return { position: anchor.cameraPosition, target: anchor.cameraTarget };
     }
     if (cityFocus) return focusCamera(cityFocus);
+    if (activePreset === 'north') return northUpCity;
     return activePreset === 'municipio' ? cityCamera : scene.cameraPresets[activePreset ?? 'overview'];
   }, [manifest, selectedTower, cityFocus, activePreset, property, preview, cityCamera]);
   const [cameraTrigger, setCameraTrigger] = useState(0);
@@ -276,6 +291,7 @@ export const App: React.FC = () => {
 
   const handleSelectTower = useCallback(
     (towerId: TowerId, unitId?: string, fromSidebar: PropertyListing | null = null) => {
+      if (!fromSidebar) setPanel(null);
       setPreview(fromSidebar);
       setCityFocus(null);
       setLayers({ zones: false, avenues: 'off', landmarks: false });
@@ -292,10 +308,10 @@ export const App: React.FC = () => {
   );
 
   const handleSelectPreset = useCallback(
-    (preset: CameraPresetKey) => {
+    (preset: CameraPresetKey | 'north') => {
       setPreview(null);
       setCityFocus(null);
-      setLayers({ zones: preset === 'municipio', avenues: 'off', landmarks: false });
+      setLayers({ zones: preset === 'municipio' || preset === 'north', avenues: 'off', landmarks: false });
       setHoveredTower(null);
       setTourActive(false);
       setSelectedTower(null);
@@ -308,7 +324,7 @@ export const App: React.FC = () => {
 
   const handleFocus = useCallback((focus: CityFocus) => {
     setPreview(null);
-    if (window.innerWidth < 1180) setSidebarOpen(false);
+    setPanel('zones');
     setTourActive(false);
     setSelectedTower(null);
     setSelectedUnitId(null);
@@ -317,7 +333,8 @@ export const App: React.FC = () => {
     setCityFocus(focus);
     setLayers(prev => ({
       zones: prev.zones || (!focus.avenue && !focus.landmark),
-      avenues: prev.avenues,
+      // Selecting one street shows its zone's routes without enabling all 38.
+      avenues: prev.avenues === 'all' ? 'all' : focus.avenue ? 'zone' : 'off',
       landmarks: !!focus.landmark || prev.landmarks,
     }));
     setCameraTrigger(n => n + 1);
@@ -326,6 +343,7 @@ export const App: React.FC = () => {
   const handleProperty = useCallback((listing: AmetriaListing) => {
     const zone = zones.find(item => item.zone === listing.zoneId);
     if (zone) handleFocus({ zone });
+    setPanel(null);
     setProperty(listing);
   }, [handleFocus]);
 
@@ -372,13 +390,13 @@ export const App: React.FC = () => {
     setLayers(prev => {
       if (layer !== 'avenues') return { ...prev, [layer]: !prev[layer] };
       if (prev.avenues === 'all') return { ...prev, avenues: 'off' };
-      if (prev.avenues === 'off' && cityFocus) return { ...prev, avenues: 'zone' };
       return { ...prev, avenues: 'all' };
     });
   };
 
   const handleToggleTour = () => {
     if (!tourActive) {
+      setPanel(null);
       setPreview(null);
       setCityFocus(null);
       setLayers({ zones: false, avenues: 'off', landmarks: false });
@@ -428,7 +446,7 @@ export const App: React.FC = () => {
     setHighlightedHouseId(null);
     setCityFocus(null);
     setPreview(null);
-    setSidebarOpen(false);
+    setPanel(null);
     setView('landing');
   }, []);
 
@@ -496,11 +514,16 @@ export const App: React.FC = () => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || quizOpen || view !== 'map' || lightbox || activeHouseVideo || property) return;
       if (selectedTower) handleCloseDrawer();
-      else if (sidebarOpen) setSidebarOpen(false);
+      else if (panel) {
+        setPanel(null);
+        if (panel !== 'properties') {
+          document.getElementById(panel === 'layers' ? 'layer-toggle' : 'zone-toggle')?.focus();
+        }
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [view, quizOpen, lightbox, activeHouseVideo, property, sidebarOpen, selectedTower, handleCloseDrawer]);
+  }, [view, quizOpen, lightbox, activeHouseVideo, property, panel, selectedTower, handleCloseDrawer]);
 
   const mapReady = sceneReady && !sceneFailed && (sceneWarm || !showProperties || view === 'map');
 
@@ -510,6 +533,7 @@ export const App: React.FC = () => {
         className="map-app"
         data-drawer={Boolean(selectedTower)}
         data-pins={showProperties}
+        data-north-up={activePreset === 'north'}
         data-view={view}
         data-printing-dossier={Boolean(printableProperty)}
       >
@@ -559,7 +583,10 @@ export const App: React.FC = () => {
         )}
 
         {/* Map chrome stays out of the tab order while the landing page is showing */}
-        <div className="map-chrome" inert={view === 'landing'}>
+        <div className="map-chrome" inert={view === 'landing'} onKeyDown={event => {
+          // Leave Space available for native button activation in the HUD.
+          if (event.code === 'Space' && event.target instanceof HTMLButtonElement) event.stopPropagation();
+        }}>
           {/* Top Editorial Header */}
           <TopBrandBar
             lang={lang}
@@ -575,14 +602,15 @@ export const App: React.FC = () => {
               lang={lang}
               onOpenQuiz={openQuiz}
               onFocusCity={handleFocus}
-              onReset={() => handleSelectPreset('municipio')}
+              open={panel === 'zones'}
+              onToggle={() => setPanel(panel === 'zones' ? null : 'zones')}
               onTower={handleSelectTower}
               onLandmark={handleLandmark}
             />
           )}
 
           {showProperties && <PropertyPinFilter filter={propertyFilter} />}
-          {view === 'map' && sidebarOpen && !tourActive && (
+          {view === 'map' && panel === 'properties' && !tourActive && (
             <PropertySidebar
               lang={lang}
               filter={propertyFilter}
@@ -594,37 +622,37 @@ export const App: React.FC = () => {
               }}
               onPreview={handlePreview}
               onDetails={handleDetails}
-              onClose={() => setSidebarOpen(false)}
+              onClose={() => setPanel(null)}
             />
           )}
-          <ControlDock
-            layers={layers}
-            onToggleLayer={handleToggleLayer}
-            propertyCount={catalog.filter(item => matchesFilter(item, propertyFilter)).length}
-            sidebarOpen={sidebarOpen}
-            onToggleSidebar={() => {
-              if (!sidebarOpen) setShowProperties(true);
-              setSidebarOpen(open => !open);
-            }}
-            showProperties={showProperties}
-            onToggleProperties={() => setShowProperties(value => !value)}
-            lang={lang}
-            timeOfDay={timeOfDay}
-            activePreset={activePreset}
-            selectedTower={selectedTower}
-            showTraffic={showTraffic}
-            tourActive={tourActive}
-            hasGoogleTilesKey={Boolean(GOOGLE_MAPS_API_KEY)}
-            useGoogleTiles={useGoogleTiles}
-            onChangeTimeOfDay={(mode) => {
-              setTourActive(false);
-              setTimeOfDay(mode);
-            }}
-            onSelectPreset={handleSelectPreset}
-            onToggleTraffic={() => setShowTraffic((v) => !v)}
-            onToggleTour={handleToggleTour}
-            onToggleGoogleTiles={() => setUseGoogleTiles((v) => !v)}
-          />
+          {view === 'map' && !selectedTower && (
+            <ControlDock
+              layers={layers}
+              onToggleLayer={handleToggleLayer}
+              propertyCount={catalog.filter(item => matchesFilter(item, propertyFilter)).length}
+              panel={panel}
+              onPanel={handlePanel}
+              showProperties={showProperties}
+              onToggleProperties={() => setShowProperties(value => !value)}
+              lang={lang}
+              timeOfDay={timeOfDay}
+              showTraffic={showTraffic}
+              tourActive={tourActive}
+              hasGoogleTilesKey={Boolean(GOOGLE_MAPS_API_KEY)}
+              useGoogleTiles={useGoogleTiles}
+              onChangeTimeOfDay={(mode) => {
+                setTourActive(false);
+                setTimeOfDay(mode);
+              }}
+              onReset={northUp => {
+                setPanel(null);
+                handleSelectPreset(northUp ? 'north' : 'municipio');
+              }}
+              onToggleTraffic={() => setShowTraffic((v) => !v)}
+              onToggleTour={handleToggleTour}
+              onToggleGoogleTiles={() => setUseGoogleTiles((v) => !v)}
+            />
+          )}
 
           {/* Right Listing Drawer (full-screen residence sheet on mobile) */}
           {selectedTower && (

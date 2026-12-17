@@ -19,6 +19,7 @@ import {
 import { t } from '../../data/i18n';
 import { CameraPreset, SceneManifest, Vec3 } from '../../types/scene';
 import { CityFocus, CityLayers, Landmark, municipio, zones } from '../../data/sanPedroZones';
+import { StreetLabels3D } from './StreetLabels3D';
 import { ZonesOverlay3D } from './ZonesOverlay3D';
 import { AvenuesOverlay3D } from './AvenuesOverlay3D';
 import { LandmarksLayer3D } from './LandmarksLayer3D';
@@ -1555,6 +1556,11 @@ function CameraRig({
   const tour = useMemo(() => createTour(manifest), [manifest]);
   const motion = useMemo(() => ({
     preset: true,
+    nudging: false,
+    duration: 0,
+    from: new THREE.Spherical(),
+    to: new THREE.Spherical(),
+    orbit: new THREE.Spherical(),
     playing: false,
     elapsed: 0,
     mode: null as TimeOfDay | null,
@@ -1575,53 +1581,94 @@ function CameraRig({
       controls.enableDamping = true;
       motion.elapsed = 0;
       motion.mode = null;
+      motion.nudging = false;
       motion.preset = false;
     }
     motion.playing = !!tourActive;
   }, [camera, motion, tourActive]);
 
+  // The dock's Centrar button selects a city preset directly. Use the same
+  // shortest-arc glide as reset-city, including when already facing south.
+  const glideToCity = React.useCallback((preset: CameraPreset) => {
+    const controls = controlsRef.current!;
+    const { from, to, startTarget, target } = motion;
+    startTarget.copy(controls.target);
+    from.setFromVector3(camera.position.clone().sub(startTarget));
+    target.fromArray(preset.target);
+    to.setFromVector3(new THREE.Vector3(...preset.position).sub(target));
+    to.theta += Math.round((from.theta - to.theta) / (2 * Math.PI)) * 2 * Math.PI;
+    motion.orbit.copy(from);
+    motion.elapsed = 0;
+    motion.duration = 1;
+    motion.preset = false;
+    motion.nudging = true;
+  }, [camera, motion]);
+
   React.useLayoutEffect(() => {
     if (motion.playing) return;
+    if (activeCamera.target.every((value, i) => value === municipio.target[i])) {
+      glideToCity(activeCamera);
+      return;
+    }
+    motion.nudging = false;
     motion.position.fromArray(activeCamera.position);
     motion.target.fromArray(activeCamera.target);
     motion.preset = true;
-  }, [motion, activeCamera, cameraTrigger]);
+  }, [motion, activeCamera, cameraTrigger, glideToCity]);
 
   useEffect(() => {
     const onNudge = (ev: Event) => {
       const controls = controlsRef.current;
       if (!controls) return;
-      const action = (ev as CustomEvent<{ action?: string }>).detail?.action;
-      if (!action) return;
+      const detail = (ev as CustomEvent<{ action?: string } | string>).detail;
+      const raw = typeof detail === 'string' ? detail : detail?.action;
+      if (typeof raw !== 'string') return;
+      const action = raw.replace(/-/g, '').toLowerCase();
+      if (!['zoomin', 'zoomout', 'rotateleft', 'rotateright', 'resetnorth', 'resetcity'].includes(action)) return;
       if (motion.playing) {
         motion.playing = false;
         onTourStop?.();
       }
-      const target = controls.target.clone();
-      const offset = camera.position.clone().sub(target);
-      const spherical = new THREE.Spherical().setFromVector3(offset);
-      if (action === 'zoomIn') {
-        spherical.radius = Math.max(18, spherical.radius * 0.72);
-      } else if (action === 'zoomOut') {
-        spherical.radius = Math.min(3200, spherical.radius * 1.38);
-      } else if (action === 'rotateLeft') {
-        spherical.theta += Math.PI / 6;
-      } else if (action === 'rotateRight') {
-        spherical.theta -= Math.PI / 6;
-      } else if (action === 'resetNorth') {
-        spherical.theta = 0;
-        spherical.phi = Math.min(Math.max(spherical.phi, 0.45), 1.08);
-      } else {
+
+      if (action === 'resetcity') {
+        glideToCity(municipio);
         return;
       }
-      offset.setFromSpherical(spherical);
-      motion.target.copy(target);
-      motion.position.copy(target).add(offset);
-      motion.preset = true;
+
+      // Start from the rendered view but accumulate rapid clicks on the destination.
+      // Interpolate the orbit itself so a half turn never cuts through its target.
+      const { from, to, startTarget, target } = motion;
+      startTarget.copy(controls.target);
+      from.setFromVector3(camera.position.clone().sub(startTarget));
+      if (!motion.nudging) {
+        target.copy(startTarget);
+        to.copy(from);
+      }
+      switch (action) {
+        case 'zoomin': to.radius = Math.max(controls.minDistance, to.radius * 0.72); break;
+        case 'zoomout': to.radius = Math.min(controls.maxDistance, to.radius * 1.38); break;
+        case 'rotateleft': to.theta += Math.PI / 6; break;
+        case 'rotateright': to.theta -= Math.PI / 6; break;
+        case 'resetnorth':
+          to.theta = 0;
+          to.phi = THREE.MathUtils.clamp(to.phi, 0.45, 1.08);
+          break;
+      }
+      if (action === 'resetnorth') {
+        to.theta += Math.round((from.theta - to.theta) / (2 * Math.PI)) * 2 * Math.PI;
+      } else if (motion.nudging) {
+        // Keep the requested direction as OrbitControls wraps across ±π.
+        from.theta += Math.round((motion.orbit.theta - from.theta) / (2 * Math.PI)) * 2 * Math.PI;
+      }
+      motion.orbit.copy(from);
+      motion.elapsed = 0;
+      motion.duration = 0.36 + Math.abs(to.theta - from.theta) * 0.12;
+      motion.preset = false;
+      motion.nudging = true;
     };
     window.addEventListener('sanpedro:camera-nudge', onNudge);
     return () => window.removeEventListener('sanpedro:camera-nudge', onNudge);
-  }, [camera, motion, onTourStop]);
+  }, [camera, motion, onTourStop, glideToCity]);
 
   // Minecraft Creative Mode / Google Maps style smooth keyboard gliding:
   // WASD / Arrow keys pan horizontally relative to camera heading,
@@ -1665,6 +1712,7 @@ function CameraRig({
     const keys = keysRef.current;
     if (keys.size > 0) {
       motion.preset = false;
+      motion.nudging = false;
       if (motion.playing) {
         motion.playing = false;
         onTourStop?.();
@@ -1724,6 +1772,21 @@ function CameraRig({
     // Preserve an upward-looking shot on interruption. Restore the usual orbit
     // limit as the user looks back down, without pushing the camera at handoff.
     controls.maxPolarAngle = Math.max(ORBIT_CEILING, controls.getPolarAngle());
+    if (motion.nudging) {
+      motion.elapsed += Math.min(delta, 0.08);
+      const t = THREE.MathUtils.smoothstep(motion.elapsed, 0, motion.duration);
+      const { from, to, orbit } = motion;
+      orbit.set(
+        from.radius * Math.pow(to.radius / from.radius, t),
+        THREE.MathUtils.lerp(from.phi, to.phi, t),
+        THREE.MathUtils.lerp(from.theta, to.theta, t),
+      );
+      controls.target.lerpVectors(motion.startTarget, motion.target, t);
+      camera.position.setFromSpherical(orbit).add(controls.target);
+      controls.update();
+      motion.nudging = t < 1;
+      return;
+    }
     if (!motion.preset) return;
     const k = 1 - Math.exp(-3.4 * delta);
     camera.position.lerp(motion.position, k);
@@ -1745,7 +1808,9 @@ function CameraRig({
       panSpeed={1.25}
       zoomSpeed={1.15}
       rotateSpeed={0.85}
+      enableRotate
       mouseButtons={{
+        // OrbitControls swaps PAN to ROTATE on Shift + primary pointer down.
         LEFT: THREE.MOUSE.PAN,
         MIDDLE: THREE.MOUSE.DOLLY,
         RIGHT: THREE.MOUSE.ROTATE,
@@ -1757,6 +1822,7 @@ function CameraRig({
       minPolarAngle={0.14}
       onStart={() => {
         motion.preset = false;
+        motion.nudging = false;
         if (!motion.playing) return;
         motion.playing = false;
         onTourStop?.();
@@ -2074,6 +2140,7 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
 
         {!tourActive && !selectedTower && (
           <>
+            <StreetLabels3D key={String(googleTilesActive)} showZones={layers.zones} showProperties={!!extraOverlay} />
             {layers.zones && (
               <ZonesOverlay3D terrain={googleTilesActive ? terrain : undefined} focus={focus} onFocusCity={onFocusCity} />
             )}

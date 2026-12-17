@@ -70,9 +70,12 @@ export function PropertySidebar({ lang, filter, activeId, onFilter, onPreview, o
   useLayoutEffect(() => {
     const toggle = document.getElementById('property-toggle');
     panel.current?.querySelector('button')?.focus({ preventScroll: true });
-    panel.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' });
     return () => toggle?.focus({ preventScroll: true });
   }, []);
+  // On a phone, the list gets shorter after selection to reveal the map.
+  useLayoutEffect(() => {
+    panel.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [activeId]);
   const sale = es ? 'Venta' : 'Sale';
   const rent = es ? 'Renta' : 'Rent';
   const filters = [

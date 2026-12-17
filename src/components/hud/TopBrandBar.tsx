@@ -30,7 +30,7 @@ export const TopBrandBar: React.FC<TopBrandBarProps> = ({
         <button type="button" className="quiz-trigger" aria-haspopup="dialog" onClick={onOpenQuiz}>
           {landingT(lang).openQuiz}
         </button>
-        <button type="button" className="home-link" onClick={onReturnHome} aria-label={copy.homeAria}>
+        <button type="button" className="home-link" onClick={onReturnHome} title={copy.homeAria}>
           <ArrowLeft aria-hidden="true" />
           {copy.homeLabel}
         </button>
@@ -40,6 +40,7 @@ export const TopBrandBar: React.FC<TopBrandBarProps> = ({
               key={code}
               type="button"
               lang={code}
+              aria-label={code === 'es' ? 'Español' : 'English'}
               onClick={() => onToggleLang(code)}
               aria-pressed={lang === code}
             >

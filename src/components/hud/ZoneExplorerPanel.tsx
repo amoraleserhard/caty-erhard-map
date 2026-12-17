@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react';
 import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Link2, Map, X } from 'lucide-react';
 import { HERO_TOWERS, Language, TowerId } from '../../data/listings';
 import { landingT } from '../../data/i18n';
-import { cityCredit, CityFocus, Landmark, landmarks, Zone, zoneAvenues, zones } from '../../data/sanPedroZones';
+import { CityFocus, Landmark, landmarks, Zone, zoneAvenues, zones } from '../../data/sanPedroZones';
 
 interface PanelProps {
   focus: CityFocus | null;
   onFocusCity: (focus: CityFocus) => void;
-  onReset: () => void;
+  open: boolean;
+  onToggle: () => void;
   onTower: (tower: TowerId) => void;
   onLandmark: (landmark: Landmark) => void;
   lang: Language;
@@ -16,7 +17,7 @@ interface PanelProps {
 
 export function mapCredit(lang: Language) {
   const copy = landingT(lang);
-  return lang === 'es' ? cityCredit : `Caty Erhard · ${copy.advisor} · ${copy.credit}`;
+  return `Caty Erhard · ${copy.advisor} · ${copy.credit}`;
 }
 
 function ShareZone({ zone, lang }: { zone: Zone; lang: Language }) {
@@ -97,15 +98,13 @@ const englishLandmarks: Record<string, string> = {
   'consulado-eeuu': 'Consular offices on Prolongación Alfonso Reyes in Valle Poniente.',
 };
 
-export function ZoneExplorerPanel({ focus, onFocusCity, onReset, onTower, onLandmark, lang, onOpenQuiz }: PanelProps) {
+export function ZoneExplorerPanel({ focus, onFocusCity, open, onToggle, onTower, onLandmark, lang, onOpenQuiz }: PanelProps) {
   const es = lang === 'es';
   const copy = landingT(lang);
-  const [open, setOpen] = useState(!!focus);
   const [listing, setListing] = useState(!focus);
   // A quiz result can refocus the current zone while its details are collapsed.
   useEffect(() => {
     if (focus && !focus.avenue && !focus.landmark) {
-      setOpen(true);
       setListing(false);
     }
   }, [focus]);
@@ -115,6 +114,10 @@ export function ZoneExplorerPanel({ focus, onFocusCity, onReset, onTower, onLand
     englishHighlights[zone.zone] ?? zone.highlights.map(text => text.replace(' y ', ' and '));
   const localLandmarks = landmarks.filter(l => l.zone === zone?.zone);
   const showList = listing || !zone;
+  const selectedZone = zone && !showList ? zone : null;
+  const title = selectedZone
+    ? `${copy.zone} ${selectedZone.zone} · ${selectedZone.shortName.split(' / ')[0]}`
+    : `${es ? 'Zonas' : 'Zones'} (${zones.length})`;
   const quizLink = (
     <button type="button" className="zone-quiz-link" aria-haspopup="dialog" onClick={onOpenQuiz}>
       {copy.openQuiz} <ChevronRight size={18} />
@@ -123,14 +126,14 @@ export function ZoneExplorerPanel({ focus, onFocusCity, onReset, onTower, onLand
 
   return (
     <aside className="zone-panel" aria-label={es ? 'Explorar San Pedro' : 'Explore San Pedro'} data-open={open}>
-      <button type="button" className="zone-panel-toggle" aria-expanded={open}
-        aria-controls="zone-panel-content" onClick={() => setOpen(!open)}>
+      <button type="button" className="zone-panel-toggle" id="zone-toggle" aria-expanded={open}
+        aria-controls="zone-panel-content" onClick={onToggle} title={title} aria-label={title}>
         <Map size={19} aria-hidden="true" />
-        {open || !zone ? (es ? 'Explorar 15 zonas' : 'Explore 15 zones') : `${copy.zone} ${zone.zone} · ${es ? 'Ver detalles' : 'Details'}`}
-        {open ? <X size={18} /> : <ChevronRight size={18} />}
+        <span className={selectedZone ? 'zone-full-title' : undefined}>{title}</span>
+        {selectedZone && <span className="zone-number">{copy.zone} {selectedZone.zone}</span>}
+        {open ? <X size={18} aria-hidden="true" /> : <ChevronRight size={18} aria-hidden="true" />}
       </button>
       <div id="zone-panel-content" hidden={!open}>
-        <button type="button" className="zone-reset" onClick={() => { setOpen(false); onReset(); }}>{es ? 'Todo San Pedro (15 zonas)' : 'All San Pedro (15 zones)'}</button>
         {showList ? (
           <ol>
             {zones.map(z => (
@@ -169,7 +172,7 @@ export function ZoneExplorerPanel({ focus, onFocusCity, onReset, onTower, onLand
             {!zone.summary.includes('pendiente') && <p>{es ? zone.summary : englishSummaries[zone.zone]}</p>}
             <ul>{highlights.map(item => <li key={item}>{item}</li>)}</ul>
             <section>
-              <h3>{es ? 'Avenidas principales' : 'Main avenues'}</h3>
+              <h3>{es ? 'Calles principales' : 'Main streets'}</h3>
               {zoneAvenues(zone).map(({ avenue, label }) => (
                 <button type="button" key={avenue.number} aria-pressed={focus?.avenue === avenue}
                   onClick={() => onFocusCity(focus?.avenue === avenue ? { zone } : { zone, avenue })}>
@@ -179,7 +182,7 @@ export function ZoneExplorerPanel({ focus, onFocusCity, onReset, onTower, onLand
             </section>
             {localLandmarks.length > 0 && (
               <section>
-                <h3>{es ? 'Hitos' : 'Landmarks'}</h3>
+                <h3>{es ? 'Colegios y lugares' : 'Schools and places'}</h3>
                 {localLandmarks.map(l => (
                   <button type="button" key={l.id} aria-pressed={landmark === l} onClick={() => onLandmark(l)}>
                     {l.name}<ChevronRight size={16} />
