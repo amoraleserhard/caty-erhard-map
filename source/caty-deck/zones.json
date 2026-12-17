@@ -1,0 +1,77 @@
+[
+ {
+  "zone": 1,
+  "name": "Valle Oriente",
+  "confirmed_by": "deck numbering on p3; zones 1-3 corroborated by Episode 1 script"
+ },
+ {
+  "zone": 2,
+  "name": "Campestre - Antiguo Camino San Agustín",
+  "confirmed_by": "deck numbering on p3; zones 1-3 corroborated by Episode 1 script"
+ },
+ {
+  "zone": 3,
+  "name": "Arboleda Veredalta",
+  "confirmed_by": "deck numbering on p3; zones 1-3 corroborated by Episode 1 script"
+ },
+ {
+  "zone": 4,
+  "name": "Chipinque / Valle de San Ángel",
+  "confirmed_by": "deck numbering on p3; zones 1-3 corroborated by Episode 1 script"
+ },
+ {
+  "zone": 5,
+  "name": "Carrizalejo Jerónimo Siller",
+  "confirmed_by": "deck numbering on p3; zones 1-3 corroborated by Episode 1 script"
+ },
+ {
+  "zone": 6,
+  "name": "Sta. Engracia - Centrito - Fuentes del Valle",
+  "confirmed_by": "deck numbering on p3; zones 1-3 corroborated by Episode 1 script"
+ },
+ {
+  "zone": 7,
+  "name": "Del Valle Los Ríos",
+  "confirmed_by": "deck numbering on p3; zones 1-3 corroborated by Episode 1 script"
+ },
+ {
+  "zone": 8,
+  "name": "Bosques Lomas del Valle",
+  "confirmed_by": "deck numbering on p3; zones 1-3 corroborated by Episode 1 script"
+ },
+ {
+  "zone": 9,
+  "name": "Pedregal El Rosario",
+  "confirmed_by": "deck numbering on p3; zones 1-3 corroborated by Episode 1 script"
+ },
+ {
+  "zone": 10,
+  "name": "Mirasierra Palo Blanco",
+  "confirmed_by": "deck numbering on p3; zones 1-3 corroborated by Episode 1 script"
+ },
+ {
+  "zone": 11,
+  "name": "La Cima Villamontaña",
+  "confirmed_by": "deck numbering on p3; zones 1-3 corroborated by Episode 1 script"
+ },
+ {
+  "zone": 12,
+  "name": "Callejones Casco Urbano",
+  "confirmed_by": "deck numbering on p3; zones 1-3 corroborated by Episode 1 script"
+ },
+ {
+  "zone": 13,
+  "name": "Valle Poniente Jiménez",
+  "confirmed_by": "deck numbering on p3; zones 1-3 corroborated by Episode 1 script"
+ },
+ {
+  "zone": 14,
+  "name": "San Pedro Poniente",
+  "confirmed_by": "deck numbering on p3; zones 1-3 corroborated by Episode 1 script"
+ },
+ {
+  "zone": 15,
+  "name": "Santa Catarina Valle Poniente",
+  "confirmed_by": "deck numbering on p3; zones 1-3 corroborated by Episode 1 script"
+ }
+]

@@ -1,0 +1,76 @@
+{
+  "masks": [
+    {
+      "name": "Hotel Chipinque",
+      "minX": -60.707,
+      "maxX": -44.892,
+      "minZ": 902.77,
+      "maxZ": 915.14,
+      "groundY": 136.182
+    },
+    {
+      "name": "Túnel de la Loma Larga · sur",
+      "minX": 325.1,
+      "maxX": 338.293,
+      "minZ": -151.295,
+      "maxZ": -142.592,
+      "groundY": 1.945
+    },
+    {
+      "name": "Paseo de los Duendes",
+      "minX": -340.54,
+      "maxX": -314.86,
+      "minZ": -192.84,
+      "maxZ": -167.16,
+      "groundY": -2.946
+    },
+    {
+      "name": "Hospital Ángeles Valle Oriente",
+      "minX": 663.699,
+      "maxX": 693.087,
+      "minZ": 68.033,
+      "maxZ": 105.839,
+      "groundY": -5.758
+    },
+    {
+      "name": "Rectoría · UDEM",
+      "minX": -1334.269,
+      "maxX": -1316.971,
+      "minZ": -306.681,
+      "maxZ": -294.909,
+      "groundY": 5.203
+    },
+    {
+      "name": "Biblioteca Central · UDEM",
+      "minX": -1323.326,
+      "maxX": -1311.957,
+      "minZ": -273.303,
+      "maxZ": -255.707,
+      "groundY": 7.993
+    },
+    {
+      "name": "PrepaTec Santa Catarina",
+      "minX": -1547.089,
+      "maxX": -1529.041,
+      "minZ": -247.819,
+      "maxZ": -238.951,
+      "groundY": 10.039
+    },
+    {
+      "name": "Consulado General de EE. UU.",
+      "minX": -1819.01,
+      "maxX": -1800.616,
+      "minZ": -255.915,
+      "maxZ": -236.324,
+      "groundY": 8.452
+    },
+    {
+      "name": "Museo El Centenario",
+      "minX": -963.62,
+      "maxX": -956.872,
+      "minZ": -343.528,
+      "maxZ": -335.4,
+      "groundY": 2.083
+    }
+  ]
+}

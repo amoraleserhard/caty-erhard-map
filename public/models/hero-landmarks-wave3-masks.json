@@ -1,0 +1,12 @@
+{
+  "masks": [
+    {
+      "name": "Galerías Valle Oriente",
+      "minX": 773.746,
+      "maxX": 832.366,
+      "minZ": 218.861,
+      "maxZ": 269.124,
+      "groundY": -6.2882274502610915
+    }
+  ]
+}
