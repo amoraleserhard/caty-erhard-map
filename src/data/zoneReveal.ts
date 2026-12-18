@@ -34,7 +34,9 @@ export interface ZoneRevealState {
 
 /**
  * Returns the streets of a zone in the exact order Caty names them in her script.
- * Zones without a finalized script fall back to their canonical `streetNumbers` list.
+ * Zones without a finalized script follow the authoritative slide-by-slide street
+ * reveal order extracted from Caty's Canva deck (`deckStreetOrder`, falling back
+ * to `streetNumbers`).
  */
 export function getZoneRevealStreets(zone: Zone): RevealStreetItem[] {
   const hasScript = zone.scriptAvenueOrder.length > 0;
@@ -55,7 +57,8 @@ export function getZoneRevealStreets(zone: Zone): RevealStreetItem[] {
       .filter((item): item is RevealStreetItem => item !== null);
   }
 
-  return zone.streetNumbers
+  const deckOrder = zone.deckStreetOrder?.length ? zone.deckStreetOrder : zone.streetNumbers;
+  return deckOrder
     .map((streetNumber, orderIndex) => {
       const avenue = streets.find((s) => s.number === streetNumber);
       if (!avenue) return null;

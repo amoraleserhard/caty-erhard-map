@@ -275,10 +275,14 @@ export const ZoneRevealPlayer: React.FC<ZoneRevealPlayerProps> = ({
             </p>
           )}
           {!step.activeStreet.fromScript && (
-            <p className="reveal-label-approx">
-              {es
-                ? 'Orden base de calles (se ajustará al orden del guion de Caty para esta zona).'
-                : 'Base street order (updates automatically once Caty’s script for this zone is added).'}
+            <p className="reveal-label-note">
+              {zone.deckCanvaSlides?.length === 2 && zone.deckPdfSlides?.length === 2
+                ? es
+                  ? `Orden del deck de Caty · Canva ${zone.deckCanvaSlides[0]}–${zone.deckCanvaSlides[1]} (PDF ${zone.deckPdfSlides[0]}–${zone.deckPdfSlides[1]}; se ajustará si cambia en su guion).`
+                  : `Caty’s deck order · Canva slides ${zone.deckCanvaSlides[0]}–${zone.deckCanvaSlides[1]} (PDF ${zone.deckPdfSlides[0]}–${zone.deckPdfSlides[1]}; updates if her script changes).`
+                : es
+                  ? 'Orden base de calles (se ajustará al orden del guion de Caty para esta zona).'
+                  : 'Base street order (updates automatically once Caty’s script for this zone is added).'}
             </p>
           )}
         </aside>
