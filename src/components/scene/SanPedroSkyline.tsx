@@ -25,6 +25,8 @@ import { ZonesOverlay3D } from './ZonesOverlay3D';
 import { AvenuesOverlay3D } from './AvenuesOverlay3D';
 import { LandmarksLayer3D } from './LandmarksLayer3D';
 import { RoundaboutsLayer3D } from './RoundaboutsLayer3D';
+import { ZoneRevealOverlay3D } from './ZoneRevealOverlay3D';
+import type { ZoneRevealState } from '../../data/zoneTalkingPoints';
 import type { FootprintMask } from './Google3DTilesLayer';
 
 function assetUrl(relPath: string) {
@@ -93,6 +95,8 @@ interface SanPedroSkylineProps {
   useGoogleTiles?: boolean;
   googleMapsApiKey?: string;
   paused?: boolean;
+  zoneReveal?: ZoneRevealState | null;
+  onSelectRevealStep?: (stepIndex: number) => void;
 }
 
 interface LightingConfig {
@@ -2051,6 +2055,8 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
   useGoogleTiles = false,
   googleMapsApiKey,
   paused = false,
+  zoneReveal = null,
+  onSelectRevealStep,
 }) => {
   const [atmosphere] = useState(() => createAtmosphere(timeOfDay));
   const [initialPosition] = useState(() => activeCamera.position);
@@ -2144,17 +2150,19 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
 
         {!tourActive && !selectedTower && (
           <>
-            <StreetLabels3D
-              key={String(googleTilesActive)}
-              showZones={layers.zones}
-              showProperties={!!extraOverlay}
-              showAllStreets={layers.avenues === 'all'}
-              focusZone={focus?.zone.zone}
-            />
+            {!zoneReveal && (
+              <StreetLabels3D
+                key={String(googleTilesActive)}
+                showZones={layers.zones}
+                showProperties={!!extraOverlay}
+                showAllStreets={layers.avenues === 'all'}
+                focusZone={focus?.zone.zone}
+              />
+            )}
             {layers.zones && (
               <ZonesOverlay3D terrain={googleTilesActive ? terrain : undefined} focus={focus} onFocusCity={onFocusCity} />
             )}
-            {layers.crossings && (
+            {layers.crossings && !zoneReveal && (
               <RoundaboutsLayer3D
                 lang={lang}
                 selectedId={focus?.crossing?.id}
@@ -2168,10 +2176,14 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
                 }}
               />
             )}
-            {layers.avenues !== 'off' && (
-              <AvenuesOverlay3D showZones={layers.zones} all={layers.avenues === 'all'} focus={focus} onFocusCity={onFocusCity} />
+            {zoneReveal ? (
+              <ZoneRevealOverlay3D reveal={zoneReveal} onSelectStep={onSelectRevealStep} />
+            ) : (
+              layers.avenues !== 'off' && (
+                <AvenuesOverlay3D showZones={layers.zones} all={layers.avenues === 'all'} focus={focus} onFocusCity={onFocusCity} />
+              )
             )}
-            {layers.landmarks && <LandmarksLayer3D selected={focus?.landmark} onLandmark={onLandmark} />}
+            {layers.landmarks && !zoneReveal && <LandmarksLayer3D selected={focus?.landmark} onLandmark={onLandmark} />}
           </>
         )}
 

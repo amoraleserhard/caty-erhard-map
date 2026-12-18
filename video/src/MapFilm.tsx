@@ -6,12 +6,17 @@ import {
   cues,
   cueStart,
   getZone,
+  getZoneTalkingPoints,
   meta,
   overviewSchema,
   pad,
+  streetLabelDelayFrames,
+  talkingPointCategories,
+  talkingPointMeta,
   zoneSchema,
   zoomStart,
   type Cue,
+  type Zone,
 } from './model';
 import { ink, linen, paper, ramp, rise, rule, Seal, Sheet } from './theme';
 
@@ -71,7 +76,8 @@ function Avenue({
   frame: number;
   tall: boolean;
 }) {
-  const progress = rise(frame);
+  const labelFrame = Math.max(0, frame - Math.floor(streetLabelDelayFrames / 2));
+  const progress = rise(labelFrame);
   return (
     <div
       style={{
@@ -80,7 +86,7 @@ function Avenue({
         top: tall ? 811 : '50%',
         transform: `translate(${(1 - progress) * -24}px,${tall ? '0' : '-50%'})`,
         opacity:
-          ramp(frame, 0, 8) * (index === total - 1 ? 1 : 1 - ramp(frame, cueFrames - 6, cueFrames)),
+          ramp(labelFrame, 0, 10) * (1 - ramp(frame, cueFrames - 6, cueFrames)),
         width: tall ? 1008 : 612,
         background: glass,
         borderTop: rule,
@@ -136,14 +142,161 @@ function Avenue({
   );
 }
 
+/**
+ * Post-streets Zone Talking Points / Fact Cards overlay:
+ * Appears after all streets of the zone are revealed so Caty can talk through
+ * schools, commercial centers, approximate house price ranges, construction era,
+ * and today's family profile. Empty slots stay explicitly marked for verification.
+ */
+function ZoneFactsCard({
+  zone,
+  frame,
+  tall,
+}: {
+  zone: Zone;
+  frame: number;
+  tall: boolean;
+}) {
+  const progress = rise(frame);
+  const slots = getZoneTalkingPoints(zone.zone);
+  const verifiedCount = talkingPointCategories.filter(
+    (cat) => slots[cat.id].status === 'verified' && slots[cat.id].items.length > 0,
+  ).length;
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left: tall ? 36 : 68,
+        top: tall ? 224 : 148,
+        width: tall ? 1008 : 1400,
+        maxHeight: tall ? 818 : 736,
+        overflow: 'hidden',
+        background: 'rgba(31, 42, 68, 0.95)',
+        borderTop: '3px solid #A88B5C',
+        borderRadius: 16,
+        boxShadow: '0 18px 54px rgba(16, 26, 50, 0.5)',
+        color: paper,
+        padding: tall ? '22px 26px 24px' : '28px 34px 30px',
+        boxSizing: 'border-box',
+        opacity: ramp(frame, 0, 12),
+        transform: `translateY(${(1 - progress) * 20}px)`,
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 16,
+          marginBottom: tall ? 14 : 20,
+        }}
+      >
+        <div
+          style={{
+            fontSize: tall ? 32 : 38,
+            fontWeight: 600,
+            letterSpacing: '-.015em',
+          }}
+        >
+          DATOS DE LA ZONA · {zone.shortName.toLocaleUpperCase('es-MX')}
+        </div>
+        <div
+          style={{
+            padding: tall ? '6px 14px' : '8px 18px',
+            borderRadius: 999,
+            border: rule,
+            background: 'rgba(230, 217, 198, 0.14)',
+            color: linen,
+            fontSize: tall ? 20 : 22,
+            fontWeight: 600,
+            letterSpacing: '.04em',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {verifiedCount === talkingPointCategories.length
+            ? 'VERIFICADO POR CATY'
+            : `${talkingPointMeta.pendingLabelEs.toLocaleUpperCase('es-MX')} (${verifiedCount}/${talkingPointCategories.length})`}
+        </div>
+      </div>
+
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: tall ? '1fr' : '1fr 1fr',
+          gap: tall ? 11 : 16,
+        }}
+      >
+        {talkingPointCategories.map((cat, idx) => {
+          const slot = slots[cat.id];
+          const isVerified = slot.status === 'verified' && slot.items.length > 0;
+          const isFullRow = !tall && idx === talkingPointCategories.length - 1;
+          return (
+            <div
+              key={cat.id}
+              style={{
+                gridColumn: isFullRow ? '1 / -1' : undefined,
+                padding: tall ? '13px 18px' : '18px 22px',
+                borderRadius: 12,
+                background: 'rgba(247, 243, 236, 0.08)',
+                borderLeft: '3px solid #A88B5C',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  marginBottom: tall ? 4 : 8,
+                }}
+              >
+                <span style={{ fontSize: tall ? 28 : 30, fontWeight: 600, color: paper }}>
+                  {cat.labelEs}
+                </span>
+                <span
+                  style={{
+                    fontSize: tall ? 20 : 22,
+                    fontWeight: 600,
+                    color: linen,
+                    opacity: 0.9,
+                    letterSpacing: '.03em',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {isVerified ? 'Verificado' : '[POR VERIFICAR]'}
+                </span>
+              </div>
+              <div
+                style={{
+                  fontSize: tall ? 24 : 26,
+                  fontWeight: 400,
+                  lineHeight: 1.24,
+                  color: linen,
+                  opacity: isVerified ? 1 : 0.86,
+                }}
+              >
+                {isVerified
+                  ? slot.items.join(' · ')
+                  : 'Espacio reservado para datos confirmados por Caty Erhard.'}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function MapFilm({
   zoneId,
   episode,
   showSafeZone,
+  includeFacts = true,
 }: {
   zoneId?: number;
   episode: number;
   showSafeZone?: boolean;
+  includeFacts?: boolean;
 }) {
   const frame = useCurrentFrame();
   const { width, height } = useVideoConfig();
@@ -151,9 +304,13 @@ function MapFilm({
   const zone = zoneId ? getZone(zoneId) : undefined;
   const focus = zone ? easeCamera(ramp(frame, zoomStart, cueStart)) : 0;
   const list = zone ? cues(zone) : [];
-  const index = Math.floor((frame - cueStart) / cueFrames);
-  const cueFrame = frame - cueStart - index * cueFrames;
-  const cue = list[index];
+  const rawIndex = frame < cueStart ? -1 : Math.floor((frame - cueStart) / cueFrames);
+  const factsStart = cueStart + cueFrames * list.length;
+  const showFacts = Boolean(zone && includeFacts && frame >= factsStart);
+  const activeIndex = showFacts ? list.length : rawIndex;
+  const cueFrame = rawIndex >= 0 ? frame - cueStart - rawIndex * cueFrames : 0;
+  const cue = rawIndex >= 0 && rawIndex < list.length ? list[rawIndex] : undefined;
+  const factsFrame = showFacts ? frame - factsStart : 0;
   const title = zone
     ? 'ZONA ' +
       pad(zone.zone) +
@@ -171,7 +328,7 @@ function MapFilm({
   };
   return (
     <Sheet>
-      <Atlas {...{ width, height, zone, frame, focus, episode, cue, cueFrame }} />
+      <Atlas {...{ width, height, zone, frame, focus, episode, list, activeIndex, cueFrame }} />
       <div
         style={{
           position: 'absolute',
@@ -269,7 +426,8 @@ function MapFilm({
           )}
         </div>
       </div>
-      {cue && <Avenue {...{ cue, index, frame: cueFrame, total: list.length, tall }} />}
+      {cue && <Avenue {...{ cue, index: rawIndex, frame: cueFrame, total: list.length, tall }} />}
+      {zone && showFacts && <ZoneFactsCard zone={zone} frame={factsFrame} tall={tall} />}
       <Credit tall={tall} />
       {showSafeZone && (
         <div

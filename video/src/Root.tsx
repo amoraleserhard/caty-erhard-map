@@ -27,11 +27,14 @@ export function Root() {
             schema={zoneSchema}
             {...dimensions}
             fps={fps}
-            durationInFrames={duration(1)}
-            defaultProps={{ zoneId: 1, showSafeZone: false }}
-            calculateMetadata={({ props }) => ({
-              durationInFrames: duration(zoneSchema.parse(props).zoneId),
-            })}
+            durationInFrames={duration(1, true)}
+            defaultProps={{ zoneId: 1, showSafeZone: false, includeFacts: true }}
+            calculateMetadata={({ props }) => {
+              const parsed = zoneSchema.parse(props);
+              return {
+                durationInFrames: duration(parsed.zoneId, parsed.includeFacts ?? true),
+              };
+            }}
           />
         );
       })}

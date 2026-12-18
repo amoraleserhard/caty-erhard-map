@@ -12,9 +12,11 @@ import { CameraPreset, CameraPresetKey, SceneManifest } from './types/scene';
 import { SceneErrorBoundary } from './components/scene/SceneErrorBoundary';
 import { TopBrandBar } from './components/hud/TopBrandBar';
 import { MapWatermark } from './components/hud/MapWatermark';
-import { CityFocus, CityLayers, focusCamera, Landmark, municipio, zones } from './data/sanPedroZones';
+import { CityFocus, CityLayers, focusCamera, Landmark, municipio, Zone, zones } from './data/sanPedroZones';
+import { getZoneStreetSequence, ZoneRevealState } from './data/zoneTalkingPoints';
 import type { SanPedroCrossing } from './data/sanPedroCrossings';
 import { ZoneExplorerPanel } from './components/hud/ZoneExplorerPanel';
+import { ZoneRevealHUD } from './components/hud/ZoneRevealHUD';
 import { AmetriaPropertyModal } from './components/drawer/AmetriaPropertyModal';
 import type { AmetriaListing } from './components/scene/AmetriaListingsLayer3D';
 import {
@@ -148,7 +150,11 @@ export const App: React.FC = () => {
   const [quizOpen, setQuizOpen] = useState(false);
   const [visitorName, setVisitorName] = useState(() => loadContact().name);
   const [showProperties, setShowProperties] = useState(true);
-  const [panel, setPanel] = useState<MapPanel>(initialLink.zone ? 'zones' : null);
+  const [panel, setPanel] = useState<MapPanel>(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('reveal') === '1' && initialLink.zone) return null;
+    return initialLink.zone ? 'zones' : null;
+  });
   const handlePanel = useCallback((next: MapPanel) => {
     if (next === 'properties') setShowProperties(true);
     setPanel(next);
@@ -184,6 +190,24 @@ export const App: React.FC = () => {
   const [cityFocus, setCityFocus] = useState<CityFocus | null>(() => {
     const zone = zones.find(z => z.zone === initialLink.zone);
     return zone ? { zone } : null;
+  });
+  const [zoneReveal, setZoneReveal] = useState<ZoneRevealState | null>(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('reveal') !== '1') return null;
+    const zone = zones.find(z => z.zone === initialLink.zone);
+    if (!zone) return null;
+    const steps = getZoneStreetSequence(zone);
+    const stepParam = params.get('step');
+    let stepIndex = -1;
+    if (stepParam === 'facts') {
+      stepIndex = steps.length;
+    } else if (stepParam !== null && stepParam !== '') {
+      const parsed = Number(stepParam);
+      if (Number.isInteger(parsed)) {
+        stepIndex = Math.max(-1, Math.min(steps.length, parsed));
+      }
+    }
+    return { zone, stepIndex, playing: stepIndex < steps.length && params.get('autoplay') === '1' };
   });
   const [layers, setLayers] = useState<CityLayers>({
     zones: !initialLink.towerId,
@@ -298,6 +322,7 @@ export const App: React.FC = () => {
     (towerId: TowerId, unitId?: string, fromSidebar: PropertyListing | null = null) => {
       if (!fromSidebar) setPanel(null);
       setPreview(fromSidebar);
+      setZoneReveal(null);
       setCityFocus(null);
       setLayers({ zones: false, avenues: 'off', landmarks: false, crossings: false });
       const defaultUnit = unitId ?? getListingsForTower(towerId)[0]?.id ?? null;
@@ -315,6 +340,7 @@ export const App: React.FC = () => {
   const handleSelectPreset = useCallback(
     (preset: CameraPresetKey | 'north') => {
       setPreview(null);
+      setZoneReveal(null);
       setCityFocus(null);
       setLayers({
         zones: preset === 'municipio' || preset === 'north',
@@ -334,6 +360,7 @@ export const App: React.FC = () => {
 
   const handleFocus = useCallback((focus: CityFocus) => {
     setPreview(null);
+    setZoneReveal(null);
     setPanel('zones');
     setTourActive(false);
     setSelectedTower(null);
@@ -349,6 +376,59 @@ export const App: React.FC = () => {
       crossings: !!focus.crossing || prev.crossings,
     }));
     setCameraTrigger(n => n + 1);
+  }, []);
+
+  const handleStartReveal = useCallback((zone: Zone, initialStep = -1) => {
+    const steps = getZoneStreetSequence(zone);
+    const clampedStep = Math.max(-1, Math.min(steps.length, initialStep));
+    setPreview(null);
+    setPanel(null);
+    setTourActive(false);
+    setSelectedTower(null);
+    setSelectedUnitId(null);
+    setHoveredTower(null);
+    setActivePreset(null);
+    setCityFocus({ zone });
+    setLayers((prev) => ({
+      ...prev,
+      zones: true,
+      avenues: 'off',
+    }));
+    setZoneReveal({
+      zone,
+      stepIndex: clampedStep,
+      playing: clampedStep < steps.length,
+    });
+    setCameraTrigger((n) => n + 1);
+  }, []);
+
+  const handleStepReveal = useCallback((nextStep: number) => {
+    setZoneReveal((prev) => {
+      if (!prev) return null;
+      const maxStep = getZoneStreetSequence(prev.zone).length;
+      const clamped = Math.max(-1, Math.min(maxStep, nextStep));
+      return {
+        ...prev,
+        stepIndex: clamped,
+        playing: clamped >= maxStep ? false : prev.playing,
+      };
+    });
+  }, []);
+
+  const handleToggleRevealPlay = useCallback(() => {
+    setZoneReveal((prev) => {
+      if (!prev) return null;
+      const maxStep = getZoneStreetSequence(prev.zone).length;
+      if (prev.stepIndex >= maxStep) {
+        return { ...prev, stepIndex: -1, playing: true };
+      }
+      return { ...prev, playing: !prev.playing };
+    });
+  }, []);
+
+  const handleCloseReveal = useCallback(() => {
+    setZoneReveal(null);
+    setPanel('zones');
   }, []);
 
   const handleProperty = useCallback((listing: AmetriaListing) => {
@@ -414,6 +494,7 @@ export const App: React.FC = () => {
     if (!tourActive) {
       setPanel(null);
       setPreview(null);
+      setZoneReveal(null);
       setCityFocus(null);
       setLayers({ zones: false, avenues: 'off', landmarks: false, crossings: false });
       setSelectedTower(null);
@@ -469,6 +550,7 @@ export const App: React.FC = () => {
     setSelectedUnitId(null);
     setHighlightedHouseId(null);
     setCityFocus(null);
+    setZoneReveal(null);
     setPreview(null);
     setPanel(null);
     setView('landing');
@@ -483,6 +565,7 @@ export const App: React.FC = () => {
     setSelectedUnitId(null);
     setHighlightedHouseId(null);
     setCityFocus(null);
+    setZoneReveal(null);
     setPreview(null);
     setPanel(null);
     setProperty(null);
@@ -588,7 +671,7 @@ export const App: React.FC = () => {
               <Suspense fallback={null}>
                 <SanPedroSkyline
                   manifest={manifest}
-                  extraOverlay={showProperties && !selectedTower && !tourActive && (
+                  extraOverlay={showProperties && !selectedTower && !tourActive && !zoneReveal && (
                     <AmetriaListingsLayer3D filter={propertyFilter === 'caty' ? 'all' : propertyFilter} showZones={layers.zones}
                       onWarm={view === 'landing' && !sceneWarm ? handleSceneWarm : undefined}
                       onSelect={handleProperty} />
@@ -614,6 +697,8 @@ export const App: React.FC = () => {
                   onSceneReady={handleSceneReady}
                   onTourStop={handleTourStop}
                   onTourTimeOfDay={setTimeOfDay}
+                  zoneReveal={zoneReveal}
+                  onSelectRevealStep={handleStepReveal}
                 />
               </Suspense>
             )}
@@ -643,7 +728,7 @@ export const App: React.FC = () => {
             onOpenQuiz={openQuiz}
           />
 
-          {view === 'map' && !selectedTower && !tourActive && (
+          {view === 'map' && !selectedTower && !tourActive && !zoneReveal && (
             <ZoneExplorerPanel
               key={cityFocus?.crossing?.id ?? cityFocus?.landmark?.id ?? cityFocus?.zone.zone ?? 'city'}
               focus={cityFocus}
@@ -654,6 +739,17 @@ export const App: React.FC = () => {
               onToggle={() => setPanel(panel === 'zones' ? null : 'zones')}
               onTower={handleSelectTower}
               onLandmark={handleLandmark}
+              onStartReveal={handleStartReveal}
+            />
+          )}
+
+          {view === 'map' && !selectedTower && !tourActive && zoneReveal && (
+            <ZoneRevealHUD
+              reveal={zoneReveal}
+              lang={lang}
+              onStep={handleStepReveal}
+              onTogglePlay={handleToggleRevealPlay}
+              onClose={handleCloseReveal}
             />
           )}
 
@@ -673,7 +769,7 @@ export const App: React.FC = () => {
               onClose={() => setPanel(null)}
             />
           )}
-          {view === 'map' && !selectedTower && (
+          {view === 'map' && !selectedTower && !zoneReveal && (
             <ControlDock
               layers={layers}
               onToggleLayer={handleToggleLayer}

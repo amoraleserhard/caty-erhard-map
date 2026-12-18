@@ -1,7 +1,16 @@
 import { Img, staticFile, spring } from 'remotion';
-import { cueFrames, fps, meta, zones, type Cue, type Zone } from './model';
+import {
+  fps,
+  meta,
+  pad,
+  streetLabelDelayFrames,
+  streetLineFrames,
+  zones,
+  type Cue,
+  type Zone,
+} from './model';
 import { localPaths, pen, points } from './geometry';
-import { ink, paper, ramp } from './theme';
+import { ink, linen, paper, ramp } from './theme';
 
 const [w, h] = meta.aerialSizePx;
 export const easeCamera = (progress: number) =>
@@ -148,17 +157,7 @@ function Labels({
     </svg>
   );
 }
-function Trace({
-  zone,
-  cue,
-  frame,
-  scale,
-}: {
-  zone: Zone;
-  cue: Cue;
-  frame: number;
-  scale: number;
-}) {
+function streetRuns(zone: Zone, cue: Cue, scale: number) {
   // The north and south ends meet the title and credit bars. Limit
   // overscan there. Keep only road branches that enter the zone crop.
   const box = zone.bboxAerialPx;
@@ -178,36 +177,203 @@ function Trace({
     0,
   );
   if (!runs.length) throw new Error('Trazo fuera de la zona: ' + cue.name);
-  const progress = ramp(frame, 0, 57);
-  const [cx, cy] = pen(runs[0], progress);
-  const pulse = (frame % 29) / 29;
+  return runs;
+}
+
+function StreetNameTag({
+  x,
+  y,
+  index,
+  name,
+  scale,
+  active,
+  opacity,
+}: {
+  x: number;
+  y: number;
+  index: number;
+  name: string;
+  scale: number;
+  active: boolean;
+  opacity: number;
+}) {
+  if (opacity <= 0.01) return null;
+  const compact = name.split(' / ')[0].replace('Calzada ', 'Calz. ');
+  const fontSize = active ? 32 : 25;
+  const approxWidth = Math.max(170, compact.length * (active ? 19.5 : 15.5) + 84);
+  const height = active ? 58 : 44;
+  const badgeR = active ? 20 : 16;
+  const riseY = (1 - opacity) * 10;
   return (
     <g
-      fill="none"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      opacity={ramp(frame, 0, 5) * (1 - ramp(frame, cueFrames - 5, cueFrames))}
+      transform={`translate(${x} ${y}) scale(${1 / scale}) translate(0 ${riseY - (active ? 34 : 26)})`}
+      opacity={opacity}
     >
-      {[
-        [27, 0.25, paper],
-        [16, 0.8, ink],
-        [9, 1, paper],
-      ].map(([width, opacity, color]) => (
-        <g key={width} stroke={String(color)} strokeWidth={Number(width) / scale} opacity={opacity}>
-          {runs.map(({ path, total }, i) => (
-            <polyline
-              key={i}
-              points={points(path)}
-              strokeDasharray={total}
-              strokeDashoffset={total * (1 - progress)}
+      <rect
+        x={-approxWidth / 2}
+        y={-height / 2}
+        width={approxWidth}
+        height={height}
+        rx={height / 2}
+        fill={ink}
+        fillOpacity={active ? 0.96 : 0.88}
+        stroke={active ? '#E2C382' : linen}
+        strokeWidth={active ? 3 : 1.8}
+      />
+      <circle
+        cx={-approxWidth / 2 + badgeR + 10}
+        cy={0}
+        r={badgeR}
+        fill={active ? '#E2C382' : paper}
+      />
+      <text
+        x={-approxWidth / 2 + badgeR + 10}
+        y={active ? 10 : 8}
+        textAnchor="middle"
+        fontSize={active ? 22 : 18}
+        fontWeight={700}
+        fill={ink}
+      >
+        {pad(index + 1)}
+      </text>
+      <text
+        x={18}
+        y={active ? 11 : 9}
+        textAnchor="middle"
+        fontSize={fontSize}
+        fontWeight={active ? 600 : 500}
+        fill={paper}
+        letterSpacing="-.015em"
+      >
+        {compact}
+      </text>
+    </g>
+  );
+}
+
+function labelAnchor(run: ReturnType<typeof localPaths>[number], zone: Zone) {
+  // Prefer the point along the traced street closest to the zone's visual center
+  // (stays comfortably away from the bottom-right camera circle in 16:9).
+  const [zx, zy] = zone.centerAerialPx;
+  let best = pen(run, 0.5);
+  let bestDist = Infinity;
+  for (let t = 0.2; t <= 0.78; t += 0.06) {
+    const [px, py] = pen(run, t);
+    const d = Math.hypot(px - zx, py - zy);
+    if (d < bestDist) {
+      bestDist = d;
+      best = [px, py];
+    }
+  }
+  return best;
+}
+
+/**
+ * Paired street-line + immediate on-map street label reveal:
+ * Each street draws onto the map and immediately shows its name pill on the street,
+ * then stays subtly visible with its label while the next street + label reveals.
+ * Never two-phase (no unlabeled-streets pass followed by a labels pass).
+ */
+function StreetRevealLayer({
+  zone,
+  list,
+  activeIndex,
+  cueFrame,
+  scale,
+}: {
+  zone: Zone;
+  list: Cue[];
+  activeIndex: number;
+  cueFrame: number;
+  scale: number;
+}) {
+  if (activeIndex < 0) return null;
+  const showingFacts = activeIndex >= list.length;
+  const visibleCount = Math.min(list.length, activeIndex + 1);
+  const items = list.slice(0, visibleCount).map((cue, idx) => ({
+    cue,
+    idx,
+    isActive: idx === activeIndex && !showingFacts,
+    runs: streetRuns(zone, cue, scale),
+  }));
+
+  return (
+    <g>
+      {items.map(({ cue, idx, isActive, runs }) => {
+        const progress = isActive ? ramp(cueFrame, 0, streetLineFrames) : 1;
+        const [cx, cy] = pen(runs[0], progress);
+        const pulse = (cueFrame % 29) / 29;
+        const lineOpacity = isActive ? ramp(cueFrame, 0, 5) : 0.68;
+        return (
+          <g
+            key={`line-${cue.streetNumber}-${idx}`}
+            fill="none"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            opacity={lineOpacity}
+          >
+            {(isActive
+              ? [
+                  [27, 0.25, '#E2C382'],
+                  [16, 0.85, ink],
+                  [9, 1, paper],
+                ]
+              : [
+                  [14, 0.72, ink],
+                  [6.5, 0.9, paper],
+                ]
+            ).map(([width, opacity, color]) => (
+              <g
+                key={String(width)}
+                stroke={String(color)}
+                strokeWidth={Number(width) / scale}
+                opacity={Number(opacity)}
+              >
+                {runs.map(({ path, total }, i) => (
+                  <polyline
+                    key={i}
+                    points={points(path)}
+                    strokeDasharray={total}
+                    strokeDashoffset={total * (1 - progress)}
+                  />
+                ))}
+              </g>
+            ))}
+            {isActive && progress < 0.99 && (
+              <g transform={`translate(${cx} ${cy}) scale(${1 / scale})`}>
+                <circle
+                  r={15 + pulse * 25}
+                  stroke={paper}
+                  strokeWidth={4}
+                  opacity={1 - pulse}
+                />
+                <circle r={14} stroke={ink} strokeWidth={5} fill={paper} />
+              </g>
+            )}
+          </g>
+        );
+      })}
+
+      {/* Labels render above all polylines while streets are revealing, and step aside when ZoneFactsCard opens. */}
+      {!showingFacts &&
+        items.map(({ cue, idx, isActive, runs }) => {
+          const [lx, ly] = labelAnchor(runs[0], zone);
+          const labelOpacity = isActive
+            ? ramp(cueFrame, streetLabelDelayFrames, streetLabelDelayFrames + 12)
+            : 0.86;
+          return (
+            <StreetNameTag
+              key={`label-${cue.streetNumber}-${idx}`}
+              x={lx}
+              y={ly}
+              index={idx}
+              name={cue.name}
+              scale={scale}
+              active={isActive}
+              opacity={labelOpacity}
             />
-          ))}
-        </g>
-      ))}
-      <g transform={`translate(${cx} ${cy}) scale(${1 / scale})`}>
-        <circle r={15 + pulse * 25} stroke={paper} strokeWidth={4} opacity={1 - pulse} />
-        <circle r={14} stroke={ink} strokeWidth={5} fill={paper} />
-      </g>
+          );
+        })}
     </g>
   );
 }
@@ -219,7 +385,8 @@ export function Atlas({
   frame,
   focus,
   episode,
-  cue,
+  list,
+  activeIndex,
   cueFrame,
 }: {
   width: number;
@@ -228,7 +395,8 @@ export function Atlas({
   frame: number;
   focus: number;
   episode: number;
-  cue?: Cue;
+  list: Cue[];
+  activeIndex: number;
   cueFrame: number;
 }) {
   const tall = height > width;
@@ -332,7 +500,15 @@ export function Atlas({
                 );
               })}
           </g>
-          {zone && cue && <Trace zone={zone} cue={cue} frame={cueFrame} scale={scale} />}
+          {zone && list.length > 0 && (
+            <StreetRevealLayer
+              zone={zone}
+              list={list}
+              activeIndex={activeIndex}
+              cueFrame={cueFrame}
+              scale={scale}
+            />
+          )}
         </svg>
       </div>
       <div

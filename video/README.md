@@ -24,7 +24,7 @@ Sin `--format` se generan las dos proporciones. El mapa general solo se genera e
 ## Montaje
 
 - En Studio, activa `showSafeZone` solo para revisar el espacio de la cámara. En horizontal, usa un círculo de hasta 372 px a 24 px de los bordes inferior y derecho. En vertical, queda libre el tercio inferior de cada mapa.
-- El mapa general dura 10 s. Cada zona abre con 2 s de contexto y 2.5 s de acercamiento. A partir de 4.5 s se dibuja una calle cada 2.8 s. Los cierres duran 6 s.
+- El mapa general dura 10 s. Cada zona abre con 2 s de contexto y 2.5 s de acercamiento. A partir de 4.5 s aparece una calle cada 2.8 s en el orden del guion: primero se traza la línea de la calle y de inmediato aparece su letrero sobre el mapa (una calle + su nombre a la vez, nunca en dos fases separadas). Al terminar las calles, se muestra durante 5 s la tarjeta de datos de la zona (colegios, centros comerciales, rango aproximado de precios, época de construcción y perfil de familias), cargada desde `../data/zone-talking-points.json` y marcada como pendiente hasta verificarse con Caty. Los cierres duran 6 s.
 - Para ajustar los episodios siguientes, completa `scriptAvenueOrder` en los datos canónicos. Si está vacío, se usa la lista `streetNumbers` de la zona. Revisa el orden con el guion antes de publicar.
 
 ## Fuentes

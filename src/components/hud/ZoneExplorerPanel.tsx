@@ -1,8 +1,14 @@
 import { useEffect, useState } from 'react';
-import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Link2, Map, X } from 'lucide-react';
+import { ArrowUpRight, Check, ChevronLeft, ChevronRight, ClipboardCheck, Link2, Map, Play, X } from 'lucide-react';
 import { HERO_TOWERS, Language, TowerId } from '../../data/listings';
 import { landingT } from '../../data/i18n';
 import { CityFocus, Landmark, landmarks, Zone, zoneAvenues, zones } from '../../data/sanPedroZones';
+import {
+  countVerifiedTalkingPoints,
+  getZoneStreetSequence,
+  getZoneTalkingPoints,
+  TALKING_POINT_CATEGORIES,
+} from '../../data/zoneTalkingPoints';
 
 interface PanelProps {
   focus: CityFocus | null;
@@ -13,6 +19,7 @@ interface PanelProps {
   onLandmark: (landmark: Landmark) => void;
   lang: Language;
   onOpenQuiz: () => void;
+  onStartReveal?: (zone: Zone, initialStep?: number) => void;
 }
 
 export function mapCredit(lang: Language) {
@@ -98,7 +105,7 @@ const englishLandmarks: Record<string, string> = {
   'consulado-eeuu': 'Consular offices on Prolongación Alfonso Reyes in Valle Poniente.',
 };
 
-export function ZoneExplorerPanel({ focus, onFocusCity, open, onToggle, onTower, onLandmark, lang, onOpenQuiz }: PanelProps) {
+export function ZoneExplorerPanel({ focus, onFocusCity, open, onToggle, onTower, onLandmark, lang, onOpenQuiz, onStartReveal }: PanelProps) {
   const es = lang === 'es';
   const copy = landingT(lang);
   const [listing, setListing] = useState(!focus);
@@ -155,6 +162,23 @@ export function ZoneExplorerPanel({ focus, onFocusCity, open, onToggle, onTower,
             </button>
             <h2><small>{copy.zone} {String(zone.zone).padStart(2, '0')}</small>{zone.name}</h2>
             <ShareZone zone={zone} lang={lang} />
+            {onStartReveal && (
+              <div className="zone-reveal-launch">
+                <button
+                  type="button"
+                  className="zone-reveal-start-btn"
+                  onClick={() => onStartReveal(zone, -1)}
+                >
+                  <Play size={16} aria-hidden="true" />
+                  <span>{es ? 'Presentar zona paso a paso' : 'Step-by-step zone presentation'}</span>
+                </button>
+                <p className="zone-reveal-launch-hint">
+                  {es
+                    ? 'Cada calle aparece junto con su letrero en orden del guion, y al final los datos de la zona.'
+                    : 'Each street appears together with its label in script order, followed by the zone talking points.'}
+                </p>
+              </div>
+            )}
             {crossing && (
               <article>
                 <h3>{crossing.name}</h3>
@@ -199,6 +223,55 @@ export function ZoneExplorerPanel({ focus, onFocusCity, open, onToggle, onTower,
                 ))}
               </section>
             )}
+            {(() => {
+              const slots = getZoneTalkingPoints(zone.zone);
+              const { verified, total } = countVerifiedTalkingPoints(zone.zone);
+              const streetCount = getZoneStreetSequence(zone).length;
+              return (
+                <section className="zone-talking-points-section" aria-label={es ? 'Datos de la zona por verificar' : 'Zone talking points pending verification'}>
+                  <div className="zone-tp-head">
+                    <h3>{es ? 'Datos de la zona' : 'Zone talking points'}</h3>
+                    <span className="zone-tp-count">
+                      <ClipboardCheck size={14} aria-hidden="true" />
+                      {verified === total
+                        ? (es ? 'Verificados' : 'Verified')
+                        : (es ? `Por verificar (${verified}/${total})` : `Pending (${verified}/${total})`)}
+                    </span>
+                  </div>
+                  <p className="zone-tp-note">
+                    {es
+                      ? 'Se completan únicamente con datos confirmados por Caty Erhard.'
+                      : 'Filled only with facts verified by Caty Erhard.'}
+                  </p>
+                  <ul className="zone-tp-list">
+                    {TALKING_POINT_CATEGORIES.map((category) => {
+                      const slot = slots[category.id];
+                      const isVerified = slot.status === 'verified' && slot.items.length > 0;
+                      return (
+                        <li key={category.id} data-status={slot.status}>
+                          <strong>{es ? category.labelEs : category.labelEn}</strong>
+                          <span>
+                            {isVerified
+                              ? slot.items.join(' · ')
+                              : (es ? 'Por verificar con Caty' : 'Pending Caty verification')}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  {onStartReveal && (
+                    <button
+                      type="button"
+                      className="zone-tp-open-btn"
+                      onClick={() => onStartReveal(zone, streetCount)}
+                    >
+                      {es ? 'Abrir tarjetas de datos de la zona' : 'Open zone talking-point cards'}
+                      <ChevronRight size={16} aria-hidden="true" />
+                    </button>
+                  )}
+                </section>
+              );
+            })()}
           </div>
         )}
         <footer>{quizLink}{mapCredit(lang)}</footer>
