@@ -2,7 +2,15 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Html, Line } from '@react-three/drei';
 import { Vector3 } from 'three';
-import { Avenue, avenuePoint, CityFocus, ROAD_LIFT, streets, zones } from '../../data/sanPedroZones';
+import {
+  Avenue,
+  avenuePoint,
+  CityFocus,
+  ROAD_LIFT,
+  ROUNDABOUT_AND_CROSSING_EXCLUSIONS,
+  streets,
+  zones,
+} from '../../data/sanPedroZones';
 import type { Vec3 } from '../../types/scene';
 import { terrainHeight } from './LivingCity3D';
 
@@ -48,23 +56,27 @@ function AvenuePath({ label, focus, onFocusCity, ground }: AvenueProps & {
   return (
     <group>
       {paths.map((points, i) => (
-        <Line key={i} points={points} lineWidth={active ? 2 : 1.5}
-          color={active ? '#A88B5C' : '#F7F3EC'} opacity={active ? 0.95 : 0.64}
+        <Line key={i} points={points} lineWidth={active ? 2.4 : 1.5}
+          color={active ? '#A88B5C' : '#F7F3EC'} opacity={active ? 0.96 : 0.64}
           transparent depthWrite={false} depthTest fog={false} renderOrder={active ? 7 : 5} />
       ))}
       <Html center position={anchor} zIndexRange={active ? [19, 18] : [6, 5]}>
         <button type="button" ref={el => { label.button = el; }}
-          className="avenue-marker" aria-label={avenue.name} aria-pressed={selected}
+          className="avenue-marker" aria-label={`${avenue.number}. ${avenue.name}`} aria-pressed={selected}
           onPointerEnter={() => setHovered(true)} onPointerLeave={() => setHovered(false)}
           onClick={() => onFocusCity({ zone, avenue })}>
-          <span>{avenue.name}</span>
+          <span><b className="avenue-marker-num">{avenue.number}</b>{avenue.name}</span>
         </button>
       </Html>
     </group>
   );
 }
 
-export function AvenuesOverlay3D({ all, showZones, ...props }: AvenueProps & { all: boolean; showZones: boolean }) {
+export function AvenuesOverlay3D({
+  mode,
+  showZones,
+  ...props
+}: AvenueProps & { mode: 'selected' | 'zone' | 'all'; showZones: boolean }) {
   const { focus } = props;
   const scene = useThree(state => state.scene);
   const [ground, setGround] = useState<Ground>();
@@ -73,19 +85,29 @@ export function AvenuesOverlay3D({ all, showZones, ...props }: AvenueProps & { a
     setGround(() => sample);
   }, [scene]);
   const labels = useMemo(() => streets
-    .filter(s => all || focus?.zone.streetNumbers.includes(s.number))
+    .filter(s => {
+      if (mode === 'all') return true;
+      if (mode === 'selected') return focus?.avenue?.number === s.number;
+      return focus?.zone.streetNumbers.includes(s.number);
+    })
     .map(s => labelFor(s, focus))
     .sort((a, b) => Number(b.avenue === focus?.avenue) - Number(a.avenue === focus?.avenue)
-      || Number(!!b.local) - Number(!!a.local)), [all, focus]);
+      || Number(!!b.local) - Number(!!a.local)), [mode, focus]);
   const point = useMemo(() => new Vector3(), []);
   const lastCheck = useRef(-1);
 
-  // Reserve screen space for every visible medallion before placing labels.
-  // Project into CSS pixels to keep the same spacing at any device pixel ratio.
+  // Reserve screen space for every visible zone medallion and iconic roundabout/crossing
+  // before placing street pills, keeping pills close to their street.
   useFrame(({ camera, size, clock }) => {
     if (clock.elapsedTime - lastCheck.current < 0.08) return;
     lastCheck.current = clock.elapsedTime;
     const occupied: { x: number; y: number; w: number; h: number }[] = [];
+    for (const crossing of ROUNDABOUT_AND_CROSSING_EXCLUSIONS) {
+      point.fromArray(crossing.position).project(camera);
+      if (Math.abs(point.z) > 1) continue;
+      const x = point.x * size.width / 2, y = -point.y * size.height / 2;
+      occupied.push({ x, y, w: crossing.screenRadius, h: crossing.screenRadius });
+    }
     if (showZones) for (const zone of zones) {
       point.fromArray(zone.centerWorld3D).project(camera);
       if (Math.abs(point.z) > 1) continue;
@@ -101,10 +123,10 @@ export function AvenuesOverlay3D({ all, showZones, ...props }: AvenueProps & { a
       const fits = (w: number, h: number, dy = 0) => !occupied.some(other =>
         Math.abs(other.x - x) < w + other.w && Math.abs(other.y - y - dy) < h + other.h);
       const selected = label.avenue === focus?.avenue;
-      const dy = selected ? [0, 62, -62, 124, -124].find(offset => fits(100, 34, offset)) ?? 0 : 0;
-      const expanded = selected || fits(100, 34);
+      const dy = selected ? [0, -28, 28, -52, 52].find(offset => fits(100, 26, offset)) ?? 0 : 0;
+      const expanded = selected || fits(100, 30);
       const visible = Math.abs(point.z) <= 1 && (expanded || fits(10, 10));
-      if (visible) occupied.push({ x, y: y + dy, w: expanded ? 100 : 10, h: expanded ? 34 : 10 });
+      if (visible) occupied.push({ x, y: y + dy, w: expanded ? 100 : 10, h: expanded ? 30 : 10 });
       const visibility = visible ? 'visible' : 'hidden';
       if (button.style.visibility !== visibility) button.style.visibility = visibility;
       const offset = dy ? `translateY(${dy}px)` : '';

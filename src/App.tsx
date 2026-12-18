@@ -11,7 +11,18 @@ import { landingT, t } from './data/i18n';
 import { CameraPreset, CameraPresetKey, SceneManifest } from './types/scene';
 import { SceneErrorBoundary } from './components/scene/SceneErrorBoundary';
 import { TopBrandBar } from './components/hud/TopBrandBar';
-import { CityFocus, CityLayers, focusCamera, Landmark, municipio, zones } from './data/sanPedroZones';
+import { MapWatermark } from './components/hud/MapWatermark';
+import { StreetLegendPanel } from './components/hud/StreetLegendPanel';
+import {
+  Avenue,
+  CityFocus,
+  CityLayers,
+  focusCamera,
+  Landmark,
+  municipio,
+  primaryZoneForStreet,
+  zones,
+} from './data/sanPedroZones';
 import { ZoneExplorerPanel } from './components/hud/ZoneExplorerPanel';
 import { AmetriaPropertyModal } from './components/drawer/AmetriaPropertyModal';
 import type { AmetriaListing } from './components/scene/AmetriaListingsLayer3D';
@@ -335,9 +346,33 @@ export const App: React.FC = () => {
     setCityFocus(focus);
     setLayers(prev => ({
       zones: prev.zones || (!focus.avenue && !focus.landmark),
-      // Selecting one street shows its zone's routes without enabling all 38.
-      avenues: prev.avenues === 'all' ? 'all' : focus.avenue ? 'zone' : 'off',
+      // Selecting one street shows its route cleanly without enabling all 38.
+      avenues: prev.avenues === 'all' ? 'all' : focus.avenue ? 'selected' : 'off',
       landmarks: !!focus.landmark || prev.landmarks,
+    }));
+    setCameraTrigger(n => n + 1);
+  }, []);
+
+  const handleSelectStreet = useCallback((avenue: Avenue | null) => {
+    setPreview(null);
+    setTourActive(false);
+    setSelectedTower(null);
+    setSelectedUnitId(null);
+    setHoveredTower(null);
+    if (!avenue) {
+      setCityFocus(prev => (prev ? { zone: prev.zone } : null));
+      setLayers(prev => ({
+        ...prev,
+        avenues: prev.avenues === 'all' ? 'all' : 'off',
+      }));
+      return;
+    }
+    const zone = primaryZoneForStreet(avenue.number);
+    setActivePreset(null);
+    setCityFocus({ zone, avenue });
+    setLayers(prev => ({
+      ...prev,
+      avenues: prev.avenues === 'all' ? 'all' : 'selected',
     }));
     setCameraTrigger(n => n + 1);
   }, []);
@@ -547,7 +582,12 @@ export const App: React.FC = () => {
       else if (panel) {
         setPanel(null);
         if (panel !== 'properties') {
-          document.getElementById(panel === 'layers' ? 'layer-toggle' : 'zone-toggle')?.focus();
+          const toggleId = panel === 'layers'
+            ? 'layer-toggle'
+            : panel === 'streets'
+              ? 'street-legend-toggle'
+              : 'zone-toggle';
+          document.getElementById(toggleId)?.focus();
         }
       }
     };
@@ -626,18 +666,31 @@ export const App: React.FC = () => {
             onOpenQuiz={openQuiz}
           />
 
+          {view === 'map' && sceneReady && !sceneFailed && (
+            <MapWatermark timeOfDay={timeOfDay} />
+          )}
+
           {view === 'map' && !selectedTower && !tourActive && (
-            <ZoneExplorerPanel
-              key={cityFocus?.landmark?.id ?? cityFocus?.zone.zone ?? 'city'}
-              focus={cityFocus}
-              lang={lang}
-              onOpenQuiz={openQuiz}
-              onFocusCity={handleFocus}
-              open={panel === 'zones'}
-              onToggle={() => setPanel(panel === 'zones' ? null : 'zones')}
-              onTower={handleSelectTower}
-              onLandmark={handleLandmark}
-            />
+            <div className="map-left-panels">
+              <ZoneExplorerPanel
+                key={cityFocus?.landmark?.id ?? cityFocus?.zone.zone ?? 'city'}
+                focus={cityFocus}
+                lang={lang}
+                onOpenQuiz={openQuiz}
+                onFocusCity={handleFocus}
+                open={panel === 'zones'}
+                onToggle={() => setPanel(panel === 'zones' ? null : 'zones')}
+                onTower={handleSelectTower}
+                onLandmark={handleLandmark}
+              />
+              <StreetLegendPanel
+                lang={lang}
+                open={panel === 'streets'}
+                onToggle={() => setPanel(panel === 'streets' ? null : 'streets')}
+                selectedStreetNumber={cityFocus?.avenue?.number}
+                onSelectStreet={handleSelectStreet}
+              />
+            </div>
           )}
 
           {showProperties && <PropertyPinFilter filter={propertyFilter} />}

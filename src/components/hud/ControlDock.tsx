@@ -7,7 +7,7 @@ import { t } from '../../data/i18n';
 import { mapCredit } from './ZoneExplorerPanel';
 import { CityLayers, streets, zones } from '../../data/sanPedroZones';
 
-export type MapPanel = 'zones' | 'layers' | 'properties' | null;
+export type MapPanel = 'zones' | 'streets' | 'layers' | 'properties' | null;
 
 interface ControlDockProps {
   lang: Language;
