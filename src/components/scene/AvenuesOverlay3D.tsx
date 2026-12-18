@@ -2,7 +2,16 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Html, Line } from '@react-three/drei';
 import { Vector3 } from 'three';
-import { Avenue, avenuePoint, BADGE_LIFT, CityFocus, ROAD_LIFT, streets, zones } from '../../data/sanPedroZones';
+import {
+  Avenue,
+  avenuePoint,
+  BADGE_LIFT,
+  CityFocus,
+  ROAD_LIFT,
+  ROUNDABOUT_AND_CROSSING_EXCLUSIONS,
+  streets,
+  zones,
+} from '../../data/sanPedroZones';
 import { sanPedroCrossings } from '../../data/sanPedroCrossings';
 import type { Vec3 } from '../../types/scene';
 import { terrainHeight } from './LivingCity3D';
@@ -18,35 +27,10 @@ function compactAvenueName(avenue: Avenue) {
   return avenue.name.split(' / ')[0].replace('Calzada ', 'Calz. ');
 }
 
-function isNearRoundabout(x: number, z: number) {
-  return sanPedroCrossings.some(
-    c => c.kind === 'roundabout' && Math.hypot(x - c.worldPos[0], z - c.worldPos[2]) < c.radius + 20
-  );
-}
-
-function clearAvenueAnchor(avenue: Avenue, zone?: typeof zones[number]): Vec3 {
-  const initial = avenuePoint(avenue, zone);
-  if (!isNearRoundabout(initial[0], initial[2])) return initial;
-  // Pick the nearest vertex along the avenue that is safely outside every roundabout.
-  let best = initial;
-  let bestDist = Infinity;
-  for (const path of avenue.pathsWorld3D) {
-    for (const pt of path) {
-      if (isNearRoundabout(pt[0], pt[2])) continue;
-      const d = Math.hypot(pt[0] - initial[0], pt[2] - initial[2]);
-      if (d < bestDist) {
-        bestDist = d;
-        best = pt;
-      }
-    }
-  }
-  return best;
-}
-
 function labelFor(avenue: Avenue, focus: CityFocus | null, ground: Ground) {
   const local = focus?.zone.streetNumbers.includes(avenue.number);
   const zone = local && focus ? focus.zone : zones.find(z => z.streetNumbers.includes(avenue.number))!;
-  const [x, y, z] = clearAvenueAnchor(avenue, local ? zone : undefined);
+  const [x, y, z] = avenuePoint(avenue, local ? zone : undefined);
   const roadY = (ground ? ground(x, z) : y - ROAD_LIFT) + 0.24;
   return { avenue, zone, local, anchor: new Vector3(x, roadY, z), button: null as HTMLButtonElement | null };
 }
@@ -111,20 +95,27 @@ function AvenuePath({ label, focus, onFocusCity, ground }: AvenueProps & {
           type="button"
           ref={el => { label.button = el; }}
           className="avenue-marker"
-          aria-label={avenue.name}
+          aria-label={`${avenue.number}. ${avenue.name}`}
           aria-pressed={selected}
           onPointerEnter={() => setHovered(true)}
           onPointerLeave={() => setHovered(false)}
           onClick={() => onFocusCity({ zone, avenue })}
         >
-          <span>{selected ? avenue.name : compactAvenueName(avenue)}</span>
+          <span>
+            <b className="avenue-marker-num">{avenue.number}</b>
+            {selected ? avenue.name : compactAvenueName(avenue)}
+          </span>
         </button>
       </Html>
     </group>
   );
 }
 
-export function AvenuesOverlay3D({ all, showZones, ...props }: AvenueProps & { all: boolean; showZones: boolean }) {
+export function AvenuesOverlay3D({
+  mode,
+  showZones,
+  ...props
+}: AvenueProps & { mode: 'selected' | 'zone' | 'all'; showZones: boolean }) {
   const { focus } = props;
   const scene = useThree(state => state.scene);
   const [ground, setGround] = useState<Ground>();
@@ -133,34 +124,43 @@ export function AvenuesOverlay3D({ all, showZones, ...props }: AvenueProps & { a
     setGround(() => sample);
   }, [scene]);
   const labels = useMemo(() => streets
-    .filter(s => all || focus?.zone.streetNumbers.includes(s.number))
+    .filter(s => {
+      if (mode === 'all') return true;
+      if (mode === 'selected') return focus?.avenue?.number === s.number;
+      return focus?.zone.streetNumbers.includes(s.number);
+    })
     .map(s => labelFor(s, focus, ground))
     .sort((a, b) => Number(b.avenue === focus?.avenue) - Number(a.avenue === focus?.avenue)
-      || Number(!!b.local) - Number(!!a.local)), [all, focus, ground]);
+      || Number(!!b.local) - Number(!!a.local)), [mode, focus, ground]);
   const point = useMemo(() => new Vector3(), []);
   const lastCheck = useRef(-1);
 
-  // Keep street labels anchored directly onto their road line with only tiny local
-  // collision nudges so they never drift visually away from the street.
+  // Reserve screen space for every visible zone pill, rendered 3D roundabout, and iconic crossing
+  // before placing street pills, keeping pills close to their street.
   useFrame(({ camera, size, clock }) => {
     if (clock.elapsedTime - lastCheck.current < 0.08) return;
     lastCheck.current = clock.elapsedTime;
     const occupied: { x: number; y: number; w: number; h: number }[] = [];
-    // Never place an avenue marker on top of a roundabout or iconic crossing.
     for (const crossing of sanPedroCrossings) {
       point.fromArray(crossing.worldPos).project(camera);
       if (Math.abs(point.z) > 1) continue;
       const x = point.x * size.width / 2, y = -point.y * size.height / 2;
-      const pad = crossing.kind === 'roundabout' ? (crossing.featured ? 56 : 34) : 22;
+      const pad = crossing.kind === 'roundabout' ? 24 : 18;
       occupied.push({ x, y, w: pad, h: pad });
+    }
+    for (const crossing of ROUNDABOUT_AND_CROSSING_EXCLUSIONS) {
+      point.fromArray(crossing.position).project(camera);
+      if (Math.abs(point.z) > 1) continue;
+      const x = point.x * size.width / 2, y = -point.y * size.height / 2;
+      occupied.push({ x, y, w: crossing.screenRadius, h: crossing.screenRadius });
     }
     if (showZones) for (const zone of zones) {
       const [zx, zy, zz] = zone.centerWorld3D;
-      const badgeY = (ground ? ground(zx, zz) : zy - BADGE_LIFT) + BADGE_LIFT + 1.5;
-      point.set(zx, badgeY, zz).project(camera);
+      point.set(zx, zy - BADGE_LIFT + 2.4, zz).project(camera);
       if (Math.abs(point.z) > 1) continue;
       const x = point.x * size.width / 2, y = -point.y * size.height / 2;
-      occupied.push({ x, y, w: 60, h: 19 });
+      occupied.push({ x, y, w: 64, h: 16 });
+      if (zone === focus?.zone) occupied.push({ x, y: y - 34, w: 126, h: 24 });
     }
     for (const label of labels) {
       const button = label.button;
@@ -170,13 +170,10 @@ export function AvenuesOverlay3D({ all, showZones, ...props }: AvenueProps & { a
       const fits = (w: number, h: number, dy = 0) => !occupied.some(other =>
         Math.abs(other.x - x) < w + other.w && Math.abs(other.y - y - dy) < h + other.h);
       const selected = label.avenue === focus?.avenue;
-      const inFrame = Math.abs(point.z) <= 1
-        && Math.abs(x) < size.width / 2 - 86
-        && Math.abs(y) < size.height / 2 - 115;
-      const dy = selected ? [0, -18, 18].find(offset => fits(76, 18, offset)) ?? 0 : 0;
-      const expanded = inFrame && (selected || fits(76, 18));
-      const visible = Math.abs(point.z) <= 1 && (expanded || (inFrame && fits(8, 8)));
-      if (visible) occupied.push({ x, y: y + dy, w: expanded ? 76 : 8, h: expanded ? 18 : 8 });
+      const dy = selected ? [0, -24, 24, -44, 44].find(offset => fits(95, 22, offset)) ?? 0 : 0;
+      const expanded = selected || fits(85, 22);
+      const visible = Math.abs(point.z) <= 1 && (expanded || fits(10, 10));
+      if (visible) occupied.push({ x, y: y + dy, w: expanded ? 85 : 10, h: expanded ? 22 : 10 });
       const visibility = visible ? 'visible' : 'hidden';
       if (button.style.visibility !== visibility) button.style.visibility = visibility;
       const offset = dy ? `translateY(${dy}px)` : '';

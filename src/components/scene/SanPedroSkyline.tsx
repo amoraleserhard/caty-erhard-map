@@ -2148,8 +2148,8 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
               key={String(googleTilesActive)}
               showZones={layers.zones}
               showProperties={!!extraOverlay}
+              selectedStreetNumber={focus?.avenue?.number}
               showAllStreets={layers.avenues === 'all'}
-              focusZone={focus?.zone.zone}
             />
             {layers.zones && (
               <ZonesOverlay3D terrain={googleTilesActive ? terrain : undefined} focus={focus} onFocusCity={onFocusCity} />
@@ -2169,7 +2169,12 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
               />
             )}
             {layers.avenues !== 'off' && (
-              <AvenuesOverlay3D showZones={layers.zones} all={layers.avenues === 'all'} focus={focus} onFocusCity={onFocusCity} />
+              <AvenuesOverlay3D
+                showZones={layers.zones}
+                mode={layers.avenues}
+                focus={focus}
+                onFocusCity={onFocusCity}
+              />
             )}
             {layers.landmarks && <LandmarksLayer3D selected={focus?.landmark} onLandmark={onLandmark} />}
           </>

@@ -8,7 +8,7 @@ import { mapCredit } from './ZoneExplorerPanel';
 import { CityLayers, streets, zones } from '../../data/sanPedroZones';
 import { PRIMARY_AVENUE_NUMBERS } from '../../data/sanPedroCrossings';
 
-export type MapPanel = 'zones' | 'layers' | 'properties' | null;
+export type MapPanel = 'zones' | 'streets' | 'layers' | 'properties' | null;
 
 interface ControlDockProps {
   lang: Language;
