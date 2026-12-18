@@ -20,7 +20,9 @@ import {
   getListingsForTower,
 } from '../../data/listings';
 import { t } from '../../data/i18n';
+import { getTour3DForListing } from '../../data/penthouseTour3d';
 import { WalkthroughPlayer } from './WalkthroughPlayer';
+import { PenthouseTour3D } from './PenthouseTour3D';
 import { PrintableProperty } from '../print/PrintableDossier';
 import {
   Currency,
@@ -30,7 +32,7 @@ import {
   formatPricePerM2,
 } from '../../utils/propertyHelpers';
 
-type DrawerTab = 'overview' | 'gallery' | 'walkthrough' | 'floorplan';
+type DrawerTab = 'overview' | 'tour3d' | 'gallery' | 'walkthrough' | 'floorplan';
 
 interface ListingDrawerProps {
   towerId: TowerId;
@@ -41,6 +43,7 @@ interface ListingDrawerProps {
   onToggleCurrency: (currency: Currency) => void;
   onToggleShortlist: (id: string) => void;
   onUnitChange?: (unitId: string) => void;
+  onTour3DActiveChange?: (active: boolean) => void;
   onPrintDossier: (item: PrintableProperty) => void;
   onClose: () => void;
   onOpenLightbox: (photos: string[], index: number, title: string) => void;
@@ -175,6 +178,7 @@ export const ListingDrawer: React.FC<ListingDrawerProps> = ({
   onToggleCurrency,
   onToggleShortlist,
   onUnitChange,
+  onTour3DActiveChange,
   onPrintDossier,
   onClose,
   onOpenLightbox,
@@ -224,10 +228,22 @@ export const ListingDrawer: React.FC<ListingDrawerProps> = ({
   }, []);
 
   const listing = units[unitIndex] ?? units[0];
+  const tour3dConfig = listing ? getTour3DForListing(listing.id) : undefined;
 
   useEffect(() => {
     setCopied(false);
-  }, [listing?.id]);
+    if (activeTab === 'tour3d' && !tour3dConfig) {
+      setActiveTab('overview');
+    }
+  }, [listing?.id, activeTab, tour3dConfig]);
+
+  useEffect(() => {
+    const active = activeTab === 'tour3d' && Boolean(tour3dConfig);
+    onTour3DActiveChange?.(active);
+    return () => {
+      onTour3DActiveChange?.(false);
+    };
+  }, [activeTab, tour3dConfig, onTour3DActiveChange]);
 
   if (!listing) return null;
 
@@ -255,18 +271,19 @@ export const ListingDrawer: React.FC<ListingDrawerProps> = ({
     }
   };
 
-  const tabs = [
+  const tabs: ReadonlyArray<readonly [DrawerTab, string]> = [
     ['overview', copy.tabOverview],
+    ...(tour3dConfig ? ([['tour3d', copy.tabTour3D]] as const) : []),
     ['gallery', copy.tabGallery],
     ['walkthrough', copy.tabWalkthrough],
     ['floorplan', copy.tabFloorPlan],
-  ] as const;
+  ];
 
   return (
     <aside
       className="property-sheet"
       aria-labelledby="tower-name"
-      data-media={activeTab === 'gallery' || activeTab === 'walkthrough'}
+      data-media={activeTab === 'gallery' || activeTab === 'walkthrough' || activeTab === 'tour3d'}
     >
       <header className="sheet-cover">
         <button
@@ -332,6 +349,14 @@ export const ListingDrawer: React.FC<ListingDrawerProps> = ({
             onToggleShortlist={() => onToggleShortlist(listing.id)}
             onCopyLink={handleCopyLink}
             onPrint={() => onPrintDossier({ kind: 'unit', listing })}
+          />
+        )}
+        {activeTab === 'tour3d' && tour3dConfig && (
+          <PenthouseTour3D
+            listing={listing}
+            config={tour3dConfig}
+            lang={lang}
+            onOpenLightbox={onOpenLightbox}
           />
         )}
         {activeTab === 'gallery' && (

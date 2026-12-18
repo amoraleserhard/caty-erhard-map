@@ -240,17 +240,24 @@ dialog:not(.lightbox) { border-radius: var(--ce-radius-lg); box-shadow: var(--ce
   flex: none;
   display: flex;
   justify-content: space-between;
+  gap: 8px;
   padding-inline: var(--pad);
   border-bottom: 1px solid var(--ce-line);
   color: var(--ce-muted);
   font-size: 12px;
   font-weight: 500;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
+
+.sheet-tabs::-webkit-scrollbar, .unit-selector::-webkit-scrollbar { display: none; }
 
 .sheet-tabs button, .unit-selector button {
   position: relative;
   min-height: 50px;
   padding: 0 2px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .sheet-tabs button:hover, .unit-selector button:hover { color: var(--ce-navy); }
@@ -479,6 +486,490 @@ dialog:not(.lightbox) { border-radius: var(--ce-radius-lg); box-shadow: var(--ce
 }
 .walkthrough footer::before { content: ""; order: 1; flex: 1; height: 1px; background: var(--ce-line); }
 .walkthrough footer span { order: 2; }
+
+/* Interactive 3D Residence Tour */
+.tour3d-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tour3d-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.tour3d-heading .eyebrow {
+  display: block;
+  color: var(--ce-gold);
+}
+
+.tour3d-heading h3 {
+  margin: 4px 0 0;
+  font: 600 20px/1.2 var(--ce-font);
+  color: var(--ce-navy);
+}
+
+.tour3d-counter {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .16em;
+  color: var(--ce-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tour3d-main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tour3d-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  min-height: 248px;
+  border-radius: var(--ce-radius-md);
+  overflow: hidden;
+  background: #162038;
+  border: 1px solid rgb(168 139 92 / 28%);
+  box-shadow: var(--ce-shadow-card);
+  touch-action: none;
+}
+
+.tour3d-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.tour3d-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(180deg, rgb(22 32 56 / 92%), rgb(15 22 38 / 95%));
+  color: var(--ce-sand);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.tour3d-scene-tools {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tour3d-scene-tools button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 9px;
+  border-radius: var(--ce-radius-pill);
+  background: rgb(18 25 42 / 82%);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgb(200 169 126 / 32%);
+  color: var(--ce-ivory);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: .06em;
+}
+
+.tour3d-scene-tools button:hover,
+.tour3d-scene-tools button[aria-pressed="true"] {
+  background: rgb(31 42 68 / 96%);
+  border-color: var(--ce-gold);
+  color: var(--ce-sand);
+}
+
+.tour3d-nav-overlay {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--ce-radius-pill);
+  background: rgb(18 25 42 / 86%);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgb(200 169 126 / 34%);
+  box-shadow: 0 8px 24px rgb(10 15 28 / 38%);
+}
+
+.tour3d-icon-btn {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--ce-radius-pill);
+  color: var(--ce-ivory);
+}
+
+.tour3d-icon-btn:hover {
+  background: rgb(247 243 236 / 14%);
+}
+
+.tour3d-guided-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--ce-radius-pill);
+  background: rgb(168 139 92 / 22%);
+  color: var(--ce-ivory);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.tour3d-guided-btn[aria-pressed="true"] {
+  background: var(--ce-gold);
+  color: #131a2b;
+}
+
+.tour3d-guided-btn:hover:not(:disabled) {
+  background: var(--ce-gold);
+  color: #131a2b;
+}
+
+.tour3d-guided-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* 3D projected room pins */
+.tour3d-hotspots-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.tour3d-pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px 4px 6px;
+  border-radius: var(--ce-radius-pill);
+  background: rgb(18 25 42 / 86%);
+  border: 1px solid rgb(200 169 126 / 52%);
+  color: var(--ce-ivory);
+  font: 500 10px/1 var(--ce-font);
+  letter-spacing: .04em;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgb(10 15 28 / 42%);
+  will-change: transform;
+  transition: opacity 160ms ease, background-color 180ms ease, border-color 180ms ease;
+}
+
+.tour3d-pin:hover,
+.tour3d-pin[data-active="true"] {
+  background: var(--ce-gold);
+  border-color: var(--ce-ivory);
+  color: #131a2b;
+  z-index: 2;
+}
+
+.tour3d-pin-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--ce-radius-pill);
+  background: var(--ce-gold);
+  flex: none;
+}
+
+.tour3d-pin:hover .tour3d-pin-dot,
+.tour3d-pin[data-active="true"] .tour3d-pin-dot {
+  background: #131a2b;
+}
+
+.tour3d-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tour3d-hint {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--ce-muted);
+}
+
+.tour3d-rooms {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.tour3d-rooms::-webkit-scrollbar { display: none; }
+
+.tour3d-rooms button {
+  flex: none;
+  min-height: 32px;
+  padding: 0 11px;
+  border-radius: var(--ce-radius-pill);
+  border: 1px solid var(--ce-line);
+  background: rgb(255 255 255 / 62%);
+  color: var(--ce-navy);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.tour3d-rooms button:hover {
+  border-color: var(--ce-gold);
+}
+
+.tour3d-rooms button[aria-pressed="true"] {
+  background: var(--ce-navy);
+  border-color: var(--ce-navy);
+  color: var(--ce-ivory);
+}
+
+.tour3d-photo-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--ce-radius-md);
+  overflow: hidden;
+  border: 1px solid var(--ce-line);
+  background: #ffffff;
+  box-shadow: var(--ce-shadow-card);
+}
+
+.tour3d-photo-trigger {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: var(--ce-navy);
+}
+
+.tour3d-photo-trigger img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 420ms ease;
+}
+
+.tour3d-photo-trigger:hover img {
+  transform: scale(1.03);
+}
+
+.tour3d-photo-badge {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  padding: 4px 9px;
+  border-radius: var(--ce-radius-pill);
+  background: rgb(18 25 42 / 86%);
+  border: 1px solid rgb(200 169 126 / 45%);
+  color: var(--ce-sand);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+
+.tour3d-photo-expand {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--ce-radius-pill);
+  background: rgb(18 25 42 / 82%);
+  border: 1px solid var(--ce-line-dark);
+  color: var(--ce-ivory);
+}
+
+.tour3d-photo-thumbs {
+  display: flex;
+  gap: 6px;
+  padding: 8px 12px 0;
+}
+
+.tour3d-photo-thumbs button {
+  width: 56px;
+  aspect-ratio: 16 / 10;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 2px solid transparent;
+  opacity: 0.65;
+}
+
+.tour3d-photo-thumbs button[aria-pressed="true"],
+.tour3d-photo-thumbs button:hover {
+  opacity: 1;
+  border-color: var(--ce-gold);
+}
+
+.tour3d-photo-thumbs img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tour3d-photo-body {
+  padding: 12px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tour3d-stop-desc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--ce-ink);
+}
+
+.tour3d-photo-caption {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--ce-muted);
+}
+
+.tour3d-disclaimer {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 2px solid var(--ce-gold);
+  background: rgb(230 217 198 / 32%);
+  border-radius: 0 var(--ce-radius-sm) var(--ce-radius-sm) 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--ce-muted);
+}
+
+.tour3d-footer {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  margin-top: 4px;
+  color: var(--ce-navy);
+  font-size: 10px;
+  letter-spacing: .16em;
+}
+
+.tour3d-footer::before {
+  content: "";
+  order: 1;
+  flex: 1;
+  height: 1px;
+  background: var(--ce-line);
+}
+
+.tour3d-footer span {
+  order: 2;
+}
+
+.tour3d-fallback-note {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-left: 2px solid var(--ce-gold);
+  background: rgb(230 217 198 / 38%);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ce-navy);
+}
+
+/* Expanded cinematic 3D tour overlay (portaled to document.body above .shortlist-dock) */
+.tour3d[data-expanded="true"] {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  padding: clamp(12px, 2.5vw, 28px);
+  background: rgb(15 22 38 / 86%);
+  backdrop-filter: blur(12px);
+  color: var(--ce-ink);
+}
+
+.tour3d[data-expanded="true"] .tour3d-shell {
+  width: min(1240px, 100%);
+  max-height: 100%;
+  padding: clamp(16px, 2vw, 24px);
+  border-radius: var(--ce-radius-lg);
+  background: var(--ce-ivory);
+  border: 1px solid rgb(200 169 126 / 40%);
+  box-shadow: var(--ce-shadow-float);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@media (min-width: 900px) {
+  .tour3d[data-expanded="true"] .tour3d-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(300px, 370px);
+    gap: 20px;
+    align-items: start;
+  }
+
+  .tour3d[data-expanded="true"] .tour3d-stage {
+    aspect-ratio: 16 / 11;
+    min-height: 460px;
+  }
+
+  .tour3d[data-expanded="true"] .tour3d-rooms {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 767px) {
+  .tour3d-stage {
+    aspect-ratio: 4 / 3;
+    min-height: 230px;
+  }
+
+  .tour3d-scene-tools button span {
+    display: none;
+  }
+
+  .tour3d-pin {
+    padding: 3px 7px 3px 5px;
+    font-size: 9.5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour3d-photo-trigger img,
+  .tour3d-pin {
+    transition: none;
+  }
+}
 
 /* Full-screen photographic contact sheet */
 .lightbox {
