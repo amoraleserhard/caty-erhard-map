@@ -183,22 +183,54 @@ function MapFilm({
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
+          gap: tall ? 8 : 10,
           pointerEvents: 'none',
-          transform: 'rotate(-12deg)',
+          transform: 'rotate(-14deg)',
           userSelect: 'none',
         }}
       >
         <div
           style={{
-            fontSize: tall ? 78 : 112,
+            width: tall ? 66 : 84,
+            height: tall ? 66 : 84,
+            borderRadius: '50%',
+            border: '2px solid rgba(168, 139, 92, 0.36)',
+            display: 'grid',
+            placeItems: 'center',
+            color: 'rgba(247, 243, 236, 0.24)',
+            fontSize: tall ? 28 : 34,
             fontWeight: 600,
-            letterSpacing: '0.2em',
-            color: 'rgba(247, 243, 236, 0.15)',
-            textShadow: '0 2px 14px rgba(15, 23, 42, 0.25)',
+            letterSpacing: '-0.04em',
+            textShadow: '0 2px 12px rgba(31, 42, 68, 0.34)',
+          }}
+        >
+          CE
+        </div>
+        <div
+          style={{
+            fontSize: tall ? 76 : 112,
+            fontWeight: 600,
+            letterSpacing: '0.22em',
+            textIndent: '0.22em',
+            color: 'rgba(247, 243, 236, 0.22)',
+            textShadow: '0 2px 16px rgba(31, 42, 68, 0.36)',
             whiteSpace: 'nowrap',
           }}
         >
           CATY ERHARD
+        </div>
+        <div
+          style={{
+            fontSize: tall ? 20 : 26,
+            fontWeight: 500,
+            letterSpacing: '0.26em',
+            textIndent: '0.26em',
+            color: 'rgba(230, 217, 198, 0.22)',
+            textShadow: '0 1px 10px rgba(31, 42, 68, 0.36)',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          SAN PEDRO GARZA GARCÍA · @CATYERHARD
         </div>
       </div>
 

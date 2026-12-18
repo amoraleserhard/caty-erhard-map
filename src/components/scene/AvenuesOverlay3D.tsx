@@ -5,6 +5,7 @@ import { Vector3 } from 'three';
 import {
   Avenue,
   avenuePoint,
+  BADGE_LIFT,
   CityFocus,
   ROAD_LIFT,
   ROUNDABOUT_AND_CROSSING_EXCLUSIONS,
@@ -19,14 +20,19 @@ interface AvenueProps {
   onFocusCity: (focus: CityFocus) => void;
 }
 
-function labelFor(avenue: Avenue, focus: CityFocus | null) {
+type Ground = ReturnType<typeof terrainHeight>;
+
+function compactAvenueName(avenue: Avenue) {
+  return avenue.name.split(' / ')[0].replace('Calzada ', 'Calz. ');
+}
+
+function labelFor(avenue: Avenue, focus: CityFocus | null, ground: Ground) {
   const local = focus?.zone.streetNumbers.includes(avenue.number);
   const zone = local && focus ? focus.zone : zones.find(z => z.streetNumbers.includes(avenue.number))!;
   const [x, y, z] = avenuePoint(avenue, local ? zone : undefined);
-  return { avenue, zone, local, anchor: new Vector3(x, y + 1, z), button: null as HTMLButtonElement | null };
+  const roadY = (ground ? ground(x, z) : y - ROAD_LIFT) + 0.24;
+  return { avenue, zone, local, anchor: new Vector3(x, roadY, z), button: null as HTMLButtonElement | null };
 }
-
-type Ground = ReturnType<typeof terrainHeight>;
 
 function drape(path: Vec3[], ground: Ground) {
   if (!ground) return path;
@@ -38,7 +44,7 @@ function drape(path: Vec3[], ground: Ground) {
     const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 2));
     for (let j = 0; j < steps; j++) {
       const px = x + dx * j / steps, pz = z + dz * j / steps;
-      points.push([px, (ground(px, pz) ?? y - ROAD_LIFT) + 0.18, pz]);
+      points.push([px, (ground(px, pz) ?? y - ROAD_LIFT) + 0.2, pz]);
     }
   }
   return points;
@@ -56,16 +62,48 @@ function AvenuePath({ label, focus, onFocusCity, ground }: AvenueProps & {
   return (
     <group>
       {paths.map((points, i) => (
-        <Line key={i} points={points} lineWidth={active ? 2.4 : 1.5}
-          color={active ? '#A88B5C' : '#F7F3EC'} opacity={active ? 0.96 : 0.64}
-          transparent depthWrite={false} depthTest fog={false} renderOrder={active ? 7 : 5} />
+        <group key={i}>
+          <Line
+            points={points}
+            lineWidth={active ? 5 : 3.4}
+            color="#1F2A44"
+            opacity={active ? 0.9 : 0.65}
+            transparent
+            depthWrite={false}
+            depthTest
+            toneMapped={false}
+            fog={false}
+            renderOrder={active ? 6 : 4}
+          />
+          <Line
+            points={points}
+            lineWidth={active ? 2.6 : 1.7}
+            color={active ? '#E2C382' : '#F7F3EC'}
+            opacity={active ? 0.98 : 0.85}
+            transparent
+            depthWrite={false}
+            depthTest
+            toneMapped={false}
+            fog={false}
+            renderOrder={active ? 7 : 5}
+          />
+        </group>
       ))}
-      <Html center position={anchor} zIndexRange={active ? [19, 18] : [6, 5]}>
-        <button type="button" ref={el => { label.button = el; }}
-          className="avenue-marker" aria-label={`${avenue.number}. ${avenue.name}`} aria-pressed={selected}
-          onPointerEnter={() => setHovered(true)} onPointerLeave={() => setHovered(false)}
-          onClick={() => onFocusCity({ zone, avenue })}>
-          <span><b className="avenue-marker-num">{avenue.number}</b>{avenue.name}</span>
+      <Html center position={anchor} zIndexRange={active ? [19, 18] : [8, 7]}>
+        <button
+          type="button"
+          ref={el => { label.button = el; }}
+          className="avenue-marker"
+          aria-label={`${avenue.number}. ${avenue.name}`}
+          aria-pressed={selected}
+          onPointerEnter={() => setHovered(true)}
+          onPointerLeave={() => setHovered(false)}
+          onClick={() => onFocusCity({ zone, avenue })}
+        >
+          <span>
+            <b className="avenue-marker-num">{avenue.number}</b>
+            {selected ? avenue.name : compactAvenueName(avenue)}
+          </span>
         </button>
       </Html>
     </group>
@@ -90,13 +128,13 @@ export function AvenuesOverlay3D({
       if (mode === 'selected') return focus?.avenue?.number === s.number;
       return focus?.zone.streetNumbers.includes(s.number);
     })
-    .map(s => labelFor(s, focus))
+    .map(s => labelFor(s, focus, ground))
     .sort((a, b) => Number(b.avenue === focus?.avenue) - Number(a.avenue === focus?.avenue)
-      || Number(!!b.local) - Number(!!a.local)), [mode, focus]);
+      || Number(!!b.local) - Number(!!a.local)), [mode, focus, ground]);
   const point = useMemo(() => new Vector3(), []);
   const lastCheck = useRef(-1);
 
-  // Reserve screen space for every visible zone medallion and iconic roundabout/crossing
+  // Reserve screen space for every visible zone pill and iconic roundabout/crossing
   // before placing street pills, keeping pills close to their street.
   useFrame(({ camera, size, clock }) => {
     if (clock.elapsedTime - lastCheck.current < 0.08) return;
@@ -109,11 +147,12 @@ export function AvenuesOverlay3D({
       occupied.push({ x, y, w: crossing.screenRadius, h: crossing.screenRadius });
     }
     if (showZones) for (const zone of zones) {
-      point.fromArray(zone.centerWorld3D).project(camera);
+      const [zx, zy, zz] = zone.centerWorld3D;
+      point.set(zx, zy - BADGE_LIFT + 2.4, zz).project(camera);
       if (Math.abs(point.z) > 1) continue;
       const x = point.x * size.width / 2, y = -point.y * size.height / 2;
-      occupied.push({ x, y, w: 23, h: 23 });
-      if (zone === focus?.zone) occupied.push({ x, y: y - 46, w: 126, h: 26 });
+      occupied.push({ x, y, w: 64, h: 16 });
+      if (zone === focus?.zone) occupied.push({ x, y: y - 34, w: 126, h: 24 });
     }
     for (const label of labels) {
       const button = label.button;
@@ -123,10 +162,10 @@ export function AvenuesOverlay3D({
       const fits = (w: number, h: number, dy = 0) => !occupied.some(other =>
         Math.abs(other.x - x) < w + other.w && Math.abs(other.y - y - dy) < h + other.h);
       const selected = label.avenue === focus?.avenue;
-      const dy = selected ? [0, -28, 28, -52, 52].find(offset => fits(100, 26, offset)) ?? 0 : 0;
-      const expanded = selected || fits(100, 30);
+      const dy = selected ? [0, -24, 24, -44, 44].find(offset => fits(95, 22, offset)) ?? 0 : 0;
+      const expanded = selected || fits(85, 22);
       const visible = Math.abs(point.z) <= 1 && (expanded || fits(10, 10));
-      if (visible) occupied.push({ x, y: y + dy, w: expanded ? 100 : 10, h: expanded ? 30 : 10 });
+      if (visible) occupied.push({ x, y: y + dy, w: expanded ? 85 : 10, h: expanded ? 22 : 10 });
       const visibility = visible ? 'visible' : 'hidden';
       if (button.style.visibility !== visibility) button.style.visibility = visibility;
       const offset = dy ? `translateY(${dy}px)` : '';
