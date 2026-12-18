@@ -486,6 +486,20 @@ export function ZoneRevealOverlay3D({
   const step = steps[Math.min(stepIndex, steps.length - 1)] ?? steps[0];
   const streetsList = useMemo(() => getZoneRevealStreets(zone), [zone]);
 
+  // Paired micro-timing: on each 'street' step, the street line begins tracing first,
+  // and immediately (after ~280ms) its name label appears right on the street —
+  // never waiting for other streets in a separate second phase.
+  const [newestLabelReady, setNewestLabelReady] = useState(true);
+  useEffect(() => {
+    if (step.phase !== 'street') {
+      setNewestLabelReady(true);
+      return;
+    }
+    setNewestLabelReady(false);
+    const timer = window.setTimeout(() => setNewestLabelReady(true), 280);
+    return () => window.clearTimeout(timer);
+  }, [zone.zone, step.phase, step.revealedStreets]);
+
   const streetGeometries = useMemo(
     () =>
       streetsList.map(item => {
@@ -502,11 +516,11 @@ export function ZoneRevealOverlay3D({
     [streetsList, zone, ground],
   );
 
-  // De-overlap auto-generated street label pills in screen space during Stage 3 ('labels').
+  // De-overlap auto-generated street label pills in screen space during paired 'street' steps.
   const projected = useMemo(() => new Vector3(), []);
   const lastLayout = useRef(-1);
   useFrame(({ camera, size, clock }) => {
-    if (step.phase !== 'labels' || clock.elapsedTime - lastLayout.current < 0.08) return;
+    if (step.phase !== 'street' || clock.elapsedTime - lastLayout.current < 0.08) return;
     lastLayout.current = clock.elapsedTime;
     const occupied: { x: number; y: number; w: number; h: number }[] = [];
     // Prioritize the newest revealed label first so it always anchors cleanly.
@@ -552,27 +566,30 @@ export function ZoneRevealOverlay3D({
     );
   }
 
-  // Stages 1–3: Single isolated zone -> streets one-by-one (no labels) -> auto labels one-by-one
+  // Stages 1–3: Isolated zone -> paired street + immediate label one-by-one -> post-streets zone facts
   const visibleStreets = streetGeometries.slice(0, step.revealedStreets);
-  const visibleLabels = step.phase === 'labels' ? streetGeometries.slice(0, step.revealedLabels) : [];
+  const visibleLabels =
+    step.phase === 'street'
+      ? streetGeometries.slice(
+          0,
+          newestLabelReady ? step.revealedLabels : Math.max(0, step.revealedLabels - 1),
+        )
+      : [];
 
   return (
     <group>
       <RevealZoneShape zone={zone} ground={ground} isolated selected />
 
       {visibleStreets.map((entry, idx) => {
-        const isNewestStreet = step.phase === 'streets' && idx === step.revealedStreets - 1;
-        const isActiveLabel = step.phase === 'labels' && idx === step.revealedLabels - 1;
-        const isQuiet =
-          (step.phase === 'labels' && !isActiveLabel) ||
-          (step.phase === 'streets' && idx < step.revealedStreets - 1);
+        const isCurrentStreet = step.phase === 'street' && idx === step.revealedStreets - 1;
+        const isQuiet = step.phase === 'facts' || (step.phase === 'street' && !isCurrentStreet);
         return (
           <AnimatedRevealStreet
             key={`${zone.zone}-${entry.item.avenue.number}`}
             item={entry.item}
             paths={entry.paths}
-            animateDraw={isNewestStreet}
-            highlighted={isNewestStreet || isActiveLabel}
+            animateDraw={isCurrentStreet}
+            highlighted={isCurrentStreet}
             quiet={isQuiet}
           />
         );

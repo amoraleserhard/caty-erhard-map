@@ -30,7 +30,7 @@ export function Root() {
               {...dimensions}
               fps={fps}
               durationInFrames={duration(1)}
-              defaultProps={{ zoneId: 1, revealStyle: 'deck', showSafeZone: false }}
+              defaultProps={{ zoneId: 1, revealStyle: 'deck', includeFacts: true, showSafeZone: false }}
               calculateMetadata={({ props }) => ({
                 durationInFrames: duration(
                   props.zoneId,
@@ -46,7 +46,7 @@ export function Root() {
               {...dimensions}
               fps={fps}
               durationInFrames={duration(1)}
-              defaultProps={{ zoneId: 1, revealStyle: 'deck', muted: false }}
+              defaultProps={{ zoneId: 1, revealStyle: 'deck', includeFacts: true, muted: false }}
               calculateMetadata={({ props }) => {
                 const input = talkingHeadSchema.parse(props);
                 const frames = duration(input.zoneId, input.revealStyle, input);

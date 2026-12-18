@@ -24,7 +24,7 @@ import {
   Zone,
   zones,
 } from './data/sanPedroZones';
-import { buildZoneRevealSteps, type ZoneRevealState } from './data/zoneReveal';
+import { buildZoneRevealSteps, phaseStartStep, type ZoneRevealState } from './data/zoneReveal';
 import type { SanPedroCrossing } from './data/sanPedroCrossings';
 import { ZoneExplorerPanel } from './components/hud/ZoneExplorerPanel';
 import { ZoneRevealPlayer } from './components/hud/ZoneRevealPlayer';
@@ -206,7 +206,21 @@ export const App: React.FC = () => {
   const [zoneReveal, setZoneReveal] = useState<ZoneRevealState | null>(() => {
     if (!initialReveal) return null;
     const zone = zones.find(z => z.zone === initialLink.zone) ?? zones[0];
-    return { zone, stepIndex: 0, playing: false, cameraGuide: 'off' };
+    const params = new URLSearchParams(window.location.search);
+    const stepParam = params.get('step');
+    const steps = buildZoneRevealSteps(zone);
+    let stepIndex = 0;
+    if (stepParam === 'facts') {
+      stepIndex = phaseStartStep(zone, 'facts');
+    } else if (stepParam === 'street') {
+      stepIndex = phaseStartStep(zone, 'street');
+    } else if (stepParam !== null && stepParam !== '') {
+      const parsed = Number(stepParam);
+      if (Number.isInteger(parsed)) {
+        stepIndex = Math.max(0, Math.min(steps.length - 1, parsed));
+      }
+    }
+    return { zone, stepIndex, playing: false, cameraGuide: 'off' };
   });
   const [layers, setLayers] = useState<CityLayers>({
     zones: !initialLink.towerId,
@@ -462,8 +476,10 @@ export const App: React.FC = () => {
     });
   };
 
-  const handleStartReveal = useCallback((targetZone?: Zone) => {
+  const handleStartReveal = useCallback((targetZone?: Zone, initialStep = 0) => {
     const zone = targetZone ?? cityFocus?.zone ?? zones[0];
+    const steps = buildZoneRevealSteps(zone);
+    const stepIndex = Math.max(0, Math.min(steps.length - 1, initialStep));
     setPanel(null);
     setPreview(null);
     setProperty(null);
@@ -473,9 +489,13 @@ export const App: React.FC = () => {
     setHoveredTower(null);
     setActivePreset(null);
     setCityFocus({ zone });
-    setZoneReveal({ zone, stepIndex: 0, playing: false, cameraGuide: 'off' });
+    setZoneReveal({ zone, stepIndex, playing: false, cameraGuide: 'off' });
     setCameraTrigger(n => n + 1);
   }, [cityFocus]);
+
+  const handleStartFacts = useCallback((targetZone: Zone) => {
+    handleStartReveal(targetZone, phaseStartStep(targetZone, 'facts'));
+  }, [handleStartReveal]);
 
   const handleUpdateReveal = useCallback((next: ZoneRevealState) => {
     const prevSteps = zoneReveal ? buildZoneRevealSteps(zoneReveal.zone) : [];
@@ -766,6 +786,7 @@ export const App: React.FC = () => {
                 onOpenQuiz={openQuiz}
                 onFocusCity={handleFocus}
                 onStartReveal={handleStartReveal}
+              onStartFacts={handleStartFacts}
                 open={panel === 'zones'}
                 onToggle={() => setPanel(panel === 'zones' ? null : 'zones')}
                 onTower={handleSelectTower}

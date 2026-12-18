@@ -1,11 +1,18 @@
 import React, { useEffect, useMemo } from 'react';
 import {
+  Calendar,
   Camera,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  ClipboardCheck,
+  GraduationCap,
+  Home,
   Pause,
   Play,
   RotateCcw,
+  ShoppingBag,
+  Users,
   X,
 } from 'lucide-react';
 import type { Language } from '../../data/listings';
@@ -18,6 +25,13 @@ import {
   RevealPhase,
   ZoneRevealState,
 } from '../../data/zoneReveal';
+import {
+  countVerifiedTalkingPoints,
+  getZoneTalkingPoints,
+  TALKING_POINT_CATEGORIES,
+  TALKING_POINTS_META,
+  TalkingPointCategoryId,
+} from '../../data/zoneTalkingPoints';
 import { mapCredit } from './ZoneExplorerPanel';
 import './zone-reveal.css';
 
@@ -31,9 +45,17 @@ interface ZoneRevealPlayerProps {
 const PHASES: { id: RevealPhase; es: string; en: string }[] = [
   { id: 'overview', es: '1. 15 zonas', en: '1. 15 zones' },
   { id: 'zone', es: '2. Zona', en: '2. Zone' },
-  { id: 'streets', es: '3. Calles', en: '3. Streets' },
-  { id: 'labels', es: '4. Etiquetas', en: '4. Labels' },
+  { id: 'street', es: '3. Calles + nombres', en: '3. Streets + labels' },
+  { id: 'facts', es: '4. Datos de la zona', en: '4. Zone facts' },
 ];
+
+const CATEGORY_ICONS: Record<TalkingPointCategoryId, typeof GraduationCap> = {
+  colegios: GraduationCap,
+  centrosComerciales: ShoppingBag,
+  rangoPrecios: Home,
+  epocaConstruccion: Calendar,
+  perfilFamilias: Users,
+};
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -47,6 +69,11 @@ export const ZoneRevealPlayer: React.FC<ZoneRevealPlayerProps> = ({
   const { zone, stepIndex, playing, cameraGuide } = reveal;
   const steps = useMemo(() => buildZoneRevealSteps(zone), [zone]);
   const streets = useMemo(() => getZoneRevealStreets(zone), [zone]);
+  const talkingPoints = useMemo(() => getZoneTalkingPoints(zone.zone), [zone.zone]);
+  const { verified: verifiedFacts, total: totalFacts } = useMemo(
+    () => countVerifiedTalkingPoints(zone.zone),
+    [zone.zone],
+  );
   const clampedIndex = Math.min(stepIndex, steps.length - 1);
   const step = steps[clampedIndex] ?? steps[0];
   const isLastStep = clampedIndex >= steps.length - 1;
@@ -146,16 +173,16 @@ export const ZoneRevealPlayer: React.FC<ZoneRevealPlayerProps> = ({
           : 'Step 1 · Whole municipality with all 15 numbered zones';
       case 'zone':
         return es
-          ? `Paso 2 · Trazo aislado de Zona ${pad(zone.zone)}, sin calles todavía`
-          : `Step 2 · Isolated outline of Zone ${pad(zone.zone)}, no streets yet`;
-      case 'streets':
+          ? `Paso 2 · Trazo aislado de Zona ${pad(zone.zone)}, listo para mostrar calles y nombres`
+          : `Step 2 · Isolated outline of Zone ${pad(zone.zone)}, ready for streets and labels`;
+      case 'street':
         return es
-          ? `Paso 3 · Calle ${pad(step.revealedStreets)} de ${pad(streets.length)} (trazo sin etiqueta)`
-          : `Step 3 · Street ${pad(step.revealedStreets)} of ${pad(streets.length)} (line only, no label)`;
-      case 'labels':
+          ? `Paso 3 · Calle ${pad(step.revealedStreets)} de ${pad(streets.length)} (línea + letrero)`
+          : `Step 3 · Street ${pad(step.revealedStreets)} of ${pad(streets.length)} (line + label)`;
+      case 'facts':
         return es
-          ? `Paso 4 · Etiqueta ${pad(step.revealedLabels)} de ${pad(streets.length)} (automática)`
-          : `Step 4 · Label ${pad(step.revealedLabels)} of ${pad(streets.length)} (auto-generated)`;
+          ? `Paso 4 · Datos de la zona (${verifiedFacts}/${totalFacts} verificados por Caty)`
+          : `Step 4 · Zone talking points (${verifiedFacts}/${totalFacts} verified by Caty)`;
     }
   })();
 
@@ -221,21 +248,21 @@ export const ZoneRevealPlayer: React.FC<ZoneRevealPlayerProps> = ({
         </button>
       </header>
 
-      {/* Stage 4 (Labels) large readable card for 40+ viewers — ONLY shown once labels start revealing */}
-      {step.phase === 'labels' && step.activeStreet && (
-        <aside className="reveal-label-card" aria-live="polite">
+      {/* Stage 3 (Paired street line + immediate name label) large readable card for 40+ viewers */}
+      {step.phase === 'street' && step.activeStreet && (
+        <aside className="reveal-label-card" aria-live="polite" data-testid="reveal-street-card">
           <div className="reveal-label-card-top">
             <span className="reveal-label-counter">
               {es
-                ? `CALLE ${pad(step.revealedLabels)} DE ${pad(streets.length)}`
-                : `STREET ${pad(step.revealedLabels)} OF ${pad(streets.length)}`}
+                ? `CALLE ${pad(step.revealedStreets)} DE ${pad(streets.length)} · LÍNEA + LETRERO`
+                : `STREET ${pad(step.revealedStreets)} OF ${pad(streets.length)} · LINE + LABEL`}
             </span>
             <div className="reveal-label-bars" aria-hidden="true">
               {streets.map((item, idx) => (
                 <span
                   key={item.avenue.number}
                   className="reveal-label-bar"
-                  data-lit={idx < step.revealedLabels}
+                  data-lit={idx < step.revealedStreets}
                 />
               ))}
             </div>
@@ -247,30 +274,99 @@ export const ZoneRevealPlayer: React.FC<ZoneRevealPlayerProps> = ({
               {es ? 'Trazo aproximado de referencia' : 'Approximate reference trace'}
             </p>
           )}
+          {!step.activeStreet.fromScript && (
+            <p className="reveal-label-approx">
+              {es
+                ? 'Orden base de calles (se ajustará al orden del guion de Caty para esta zona).'
+                : 'Base street order (updates automatically once Caty’s script for this zone is added).'}
+            </p>
+          )}
         </aside>
       )}
 
-      {/* Stage 3 (Streets without labels) clean progress pill — explicitly NO street names */}
-      {step.phase === 'streets' && (
-        <aside className="reveal-streets-pill" aria-live="polite">
-          <span className="reveal-streets-pill-kicker">
-            {es
-              ? `CALLES PRINCIPALES · ${pad(step.revealedStreets)} DE ${pad(streets.length)}`
-              : `MAIN STREETS · ${pad(step.revealedStreets)} OF ${pad(streets.length)}`}
-          </span>
-          <div className="reveal-label-bars" aria-hidden="true">
-            {streets.map((item, idx) => (
-              <span
-                key={item.avenue.number}
-                className="reveal-label-bar"
-                data-lit={idx < step.revealedStreets}
-              />
-            ))}
+      {/* Stage 4 (Post-streets Zone Talking Points / Fact Cards) — empty & marked for verification */}
+      {step.phase === 'facts' && (
+        <section
+          className="reveal-facts-sheet"
+          aria-labelledby="reveal-facts-title"
+          data-testid="zone-facts-sheet"
+        >
+          <div className="reveal-facts-head">
+            <div>
+              <p className="reveal-facts-eyebrow">
+                {`${es ? 'ZONA' : 'ZONE'} ${pad(zone.zone)} · ${zone.shortName.toLocaleUpperCase('es-MX')} · ${es ? 'DATOS DE LA ZONA' : 'ZONE TALKING POINTS'}`}
+              </p>
+              <h2 id="reveal-facts-title">
+                {es
+                  ? 'Ficha de conversación para video y guion'
+                  : 'Zone talking points for video & script'}
+              </h2>
+            </div>
+            <span className="reveal-facts-status" data-verified={verifiedFacts === totalFacts}>
+              {verifiedFacts === totalFacts ? (
+                <CheckCircle2 size={15} aria-hidden="true" />
+              ) : (
+                <ClipboardCheck size={15} aria-hidden="true" />
+              )}
+              {verifiedFacts === totalFacts
+                ? es
+                  ? 'Verificado por Caty'
+                  : 'Verified by Caty'
+                : es
+                  ? `${TALKING_POINTS_META.pendingLabelEs} (${verifiedFacts}/${totalFacts})`
+                  : `${TALKING_POINTS_META.pendingLabelEn} (${verifiedFacts}/${totalFacts})`}
+            </span>
           </div>
-          <p className="reveal-streets-pill-hint">
-            {es ? 'Trazos sin etiqueta (como en tu presentación)' : 'Unlabeled road traces (matching your deck)'}
+
+          <p className="reveal-facts-policy">
+            {es
+              ? 'Estructura lista para completarse únicamente con guiones o respuestas verificadas de Caty Erhard. Ningún colegio, precio, década ni perfil familiar se inventa.'
+              : 'Structure ready to be filled solely from Caty Erhard’s verified scripts or answers. No schools, prices, decades, or family profiles are invented.'}
           </p>
-        </aside>
+
+          <div className="reveal-facts-grid">
+            {TALKING_POINT_CATEGORIES.map((category) => {
+              const Icon = CATEGORY_ICONS[category.id];
+              const slot = talkingPoints[category.id];
+              const isVerified = slot.status === 'verified' && slot.items.length > 0;
+              return (
+                <article
+                  key={category.id}
+                  className="reveal-fact-card"
+                  data-category={category.id}
+                  data-status={slot.status}
+                >
+                  <div className="reveal-fact-card-head">
+                    <span className="reveal-fact-icon" aria-hidden="true">
+                      <Icon size={17} />
+                    </span>
+                    <h3>{es ? category.labelEs : category.labelEn}</h3>
+                    <span className="reveal-fact-badge" data-verified={isVerified}>
+                      {isVerified
+                        ? es
+                          ? 'Verificado'
+                          : 'Verified'
+                        : es
+                          ? 'Por verificar'
+                          : 'Pending'}
+                    </span>
+                  </div>
+                  {isVerified ? (
+                    <ul className="reveal-fact-items">
+                      {slot.items.map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="reveal-fact-empty">
+                      {es ? category.promptEs : category.promptEn}
+                    </p>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        </section>
       )}
 
       {/* Optional Talking-Head safe-zone guide for Loom / CapCut / OBS live recording */}

@@ -52,13 +52,13 @@ function StreetPills({
   const right = tall ? 1052 : 1500;
   return (
     <svg width={tall ? 1080 : 1920} height={tall ? 1920 : 1080} style={{ position: 'absolute' }}>
-      {plan.list.slice(0, index + 1).map(({ streetName }, i) => {
+      {plan.list.slice(0, index + 1).map(({ name: cueName }, i) => {
         const run = runs[i][0];
         if (!run) return null;
         const [x, y] = streetAnchor(runs[i], zone.polygonAerialPx);
         const ax = x * scale + tx,
           ay = y * scale + ty;
-        const name = streetName
+        const name = cueName
           .split(' / ')[0]
           .replace('Antiguo Camino a San Agustín', 'Ant. Camino a San Agustín');
         const width = Math.min(right - left, name.length * 21 + 48);
@@ -302,9 +302,11 @@ export function Atlas({
   cueFrame,
   deck,
   index,
+  showingFacts = false,
 }: {
   deck?: Plan;
   index: number;
+  showingFacts?: boolean;
   width: number;
   height: number;
   zone?: Zone;
@@ -316,6 +318,7 @@ export function Atlas({
 }) {
   const tall = height > width;
   const geometry = zone && deck ? deckGeometry(zone, deck.list) : undefined;
+  const traceIndex = deck ? deck.traces.filter((t) => t <= frame).length - 1 : index;
   const box = geometry?.box ?? zone?.bboxAerialPx;
   const scale0 = deck && !tall ? 0.38 : width / w;
   const startX = (width - w * scale0) / 2;
@@ -424,7 +427,7 @@ export function Atlas({
             geometry &&
             deck.list
               .map((_, i) => i)
-              .sort((a, b) => Number(a === index) - Number(b === index))
+              .sort((a, b) => Number(a === traceIndex) - Number(b === traceIndex))
               .map((i) => {
                 const street = deck.list[i];
                 const elapsed = frame - deck.traces[i];
@@ -435,12 +438,12 @@ export function Atlas({
                     zone={zone}
                     cue={street}
                     clipped={geometry.runs[i]}
-                    active={index < 0 ? undefined : index === i}
+                    active={showingFacts ? false : traceIndex === i}
                     frame={elapsed}
                     scale={scale}
                     traceLength={Math.min(
                       streetTraceFrames,
-                      (deck.traces[i + 1] ?? deck.labels[0]) - deck.traces[i],
+                      (deck.traces[i + 1] ?? deck.factsStart) - deck.traces[i],
                     )}
                   />
                 );
@@ -457,7 +460,7 @@ export function Atlas({
             : 'radial-gradient(ellipse at center,transparent 38%,rgba(31,42,68,.55) 95%)',
         }}
       />
-      {zone && deck && geometry && index >= 0 && (
+      {zone && deck && geometry && index >= 0 && !showingFacts && (
         <StreetPills
           zone={zone}
           plan={deck}

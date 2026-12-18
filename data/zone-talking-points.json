@@ -1,0 +1,214 @@
+{
+  "meta": {
+    "schemaVersion": 1,
+    "revealMode": "street-with-label",
+    "revealRule": "Cada calle aparece junto con su letrero: primero se traza la línea de la calle y de inmediato aparece su nombre, una por una en el orden del guion. Nunca en dos fases separadas (calles sin nombre y luego nombres).",
+    "verificationPolicy": "Todos los datos de colegios, centros comerciales, rangos de precios, época de construcción y perfil de familias deben provenir de guiones o respuestas verificadas de Caty Erhard. Nunca inventar ni estimar datos.",
+    "pendingLabelEs": "Por verificar con Caty",
+    "pendingLabelEn": "Pending Caty verification"
+  },
+  "categories": [
+    {
+      "id": "colegios",
+      "labelEs": "Colegios",
+      "labelEn": "Schools",
+      "promptEs": "Por verificar con Caty: colegios de referencia en esta zona o cercanos.",
+      "promptEn": "Pending Caty verification: reference schools in or near this zone."
+    },
+    {
+      "id": "centrosComerciales",
+      "labelEs": "Centros comerciales y servicios",
+      "labelEn": "Shopping & commercial centers",
+      "promptEs": "Por verificar con Caty: plazas, centros comerciales y servicios principales.",
+      "promptEn": "Pending Caty verification: shopping plazas, commercial centers, and key services."
+    },
+    {
+      "id": "rangoPrecios",
+      "labelEs": "Rango aproximado de precios",
+      "labelEn": "Approximate house price range",
+      "promptEs": "Por verificar con Caty: rango aproximado de precios de casas en esta zona.",
+      "promptEn": "Pending Caty verification: approximate house price range in this zone."
+    },
+    {
+      "id": "epocaConstruccion",
+      "labelEs": "Época de construcción",
+      "labelEn": "When houses were built",
+      "promptEs": "Por verificar con Caty: década aproximada de construcción (ej. 1970s, 1980s, 1990s).",
+      "promptEn": "Pending Caty verification: decade homes were built (e.g. 1970s, 1980s, 1990s)."
+    },
+    {
+      "id": "perfilFamilias",
+      "labelEs": "Perfil de familias hoy",
+      "labelEn": "Profile of families living here today",
+      "promptEs": "Por verificar con Caty: perfil de familias que viven actualmente en esta zona.",
+      "promptEn": "Pending Caty verification: profile of families living in this zone today."
+    }
+  ],
+  "zones": [
+    {
+      "zone": 1,
+      "name": "Valle Oriente",
+      "talkingPoints": {
+        "colegios": { "status": "pending_verification", "items": [], "source": null },
+        "centrosComerciales": { "status": "pending_verification", "items": [], "source": null },
+        "rangoPrecios": { "status": "pending_verification", "items": [], "source": null },
+        "epocaConstruccion": { "status": "pending_verification", "items": [], "source": null },
+        "perfilFamilias": { "status": "pending_verification", "items": [], "source": null }
+      }
+    },
+    {
+      "zone": 2,
+      "name": "Campestre - Antiguo Camino San Agustín",
+      "talkingPoints": {
+        "colegios": { "status": "pending_verification", "items": [], "source": null },
+        "centrosComerciales": { "status": "pending_verification", "items": [], "source": null },
+        "rangoPrecios": { "status": "pending_verification", "items": [], "source": null },
+        "epocaConstruccion": { "status": "pending_verification", "items": [], "source": null },
+        "perfilFamilias": { "status": "pending_verification", "items": [], "source": null }
+      }
+    },
+    {
+      "zone": 3,
+      "name": "Arboleda Veredalta",
+      "talkingPoints": {
+        "colegios": { "status": "pending_verification", "items": [], "source": null },
+        "centrosComerciales": { "status": "pending_verification", "items": [], "source": null },
+        "rangoPrecios": { "status": "pending_verification", "items": [], "source": null },
+        "epocaConstruccion": { "status": "pending_verification", "items": [], "source": null },
+        "perfilFamilias": { "status": "pending_verification", "items": [], "source": null }
+      }
+    },
+    {
+      "zone": 4,
+      "name": "Chipinque / Valle de San Ángel",
+      "talkingPoints": {
+        "colegios": { "status": "pending_verification", "items": [], "source": null },
+        "centrosComerciales": { "status": "pending_verification", "items": [], "source": null },
+        "rangoPrecios": { "status": "pending_verification", "items": [], "source": null },
+        "epocaConstruccion": { "status": "pending_verification", "items": [], "source": null },
+        "perfilFamilias": { "status": "pending_verification", "items": [], "source": null }
+      }
+    },
+    {
+      "zone": 5,
+      "name": "Carrizalejo Jerónimo Siller",
+      "talkingPoints": {
+        "colegios": { "status": "pending_verification", "items": [], "source": null },
+        "centrosComerciales": { "status": "pending_verification", "items": [], "source": null },
+        "rangoPrecios": { "status": "pending_verification", "items": [], "source": null },
+        "epocaConstruccion": { "status": "pending_verification", "items": [], "source": null },
+        "perfilFamilias": { "status": "pending_verification", "items": [], "source": null }
+      }
+    },
+    {
+      "zone": 6,
+      "name": "Sta. Engracia - Centrito - Fuentes del Valle",
+      "talkingPoints": {
+        "colegios": { "status": "pending_verification", "items": [], "source": null },
+        "centrosComerciales": { "status": "pending_verification", "items": [], "source": null },
+        "rangoPrecios": { "status": "pending_verification", "items": [], "source": null },
+        "epocaConstruccion": { "status": "pending_verification", "items": [], "source": null },
+        "perfilFamilias": { "status": "pending_verification", "items": [], "source": null }
+      }
+    },
+    {
+      "zone": 7,
+      "name": "Del Valle Los Ríos",
+      "talkingPoints": {
+        "colegios": { "status": "pending_verification", "items": [], "source": null },
+        "centrosComerciales": { "status": "pending_verification", "items": [], "source": null },
+        "rangoPrecios": { "status": "pending_verification", "items": [], "source": null },
+        "epocaConstruccion": { "status": "pending_verification", "items": [], "source": null },
+        "perfilFamilias": { "status": "pending_verification", "items": [], "source": null }
+      }
+    },
+    {
+      "zone": 8,
+      "name": "Bosques Lomas del Valle",
+      "talkingPoints": {
+        "colegios": { "status": "pending_verification", "items": [], "source": null },
+        "centrosComerciales": { "status": "pending_verification", "items": [], "source": null },
+        "rangoPrecios": { "status": "pending_verification", "items": [], "source": null },
+        "epocaConstruccion": { "status": "pending_verification", "items": [], "source": null },
+        "perfilFamilias": { "status": "pending_verification", "items": [], "source": null }
+      }
+    },
+    {
+      "zone": 9,
+      "name": "Pedregal El Rosario",
+      "talkingPoints": {
+        "colegios": { "status": "pending_verification", "items": [], "source": null },
+        "centrosComerciales": { "status": "pending_verification", "items": [], "source": null },
+        "rangoPrecios": { "status": "pending_verification", "items": [], "source": null },
+        "epocaConstruccion": { "status": "pending_verification", "items": [], "source": null },
+        "perfilFamilias": { "status": "pending_verification", "items": [], "source": null }
+      }
+    },
+    {
+      "zone": 10,
+      "name": "Mirasierra Palo Blanco",
+      "talkingPoints": {
+        "colegios": { "status": "pending_verification", "items": [], "source": null },
+        "centrosComerciales": { "status": "pending_verification", "items": [], "source": null },
+        "rangoPrecios": { "status": "pending_verification", "items": [], "source": null },
+        "epocaConstruccion": { "status": "pending_verification", "items": [], "source": null },
+        "perfilFamilias": { "status": "pending_verification", "items": [], "source": null }
+      }
+    },
+    {
+      "zone": 11,
+      "name": "La Cima Villamontaña",
+      "talkingPoints": {
+        "colegios": { "status": "pending_verification", "items": [], "source": null },
+        "centrosComerciales": { "status": "pending_verification", "items": [], "source": null },
+        "rangoPrecios": { "status": "pending_verification", "items": [], "source": null },
+        "epocaConstruccion": { "status": "pending_verification", "items": [], "source": null },
+        "perfilFamilias": { "status": "pending_verification", "items": [], "source": null }
+      }
+    },
+    {
+      "zone": 12,
+      "name": "Callejones Casco Urbano",
+      "talkingPoints": {
+        "colegios": { "status": "pending_verification", "items": [], "source": null },
+        "centrosComerciales": { "status": "pending_verification", "items": [], "source": null },
+        "rangoPrecios": { "status": "pending_verification", "items": [], "source": null },
+        "epocaConstruccion": { "status": "pending_verification", "items": [], "source": null },
+        "perfilFamilias": { "status": "pending_verification", "items": [], "source": null }
+      }
+    },
+    {
+      "zone": 13,
+      "name": "Valle Poniente Jiménez",
+      "talkingPoints": {
+        "colegios": { "status": "pending_verification", "items": [], "source": null },
+        "centrosComerciales": { "status": "pending_verification", "items": [], "source": null },
+        "rangoPrecios": { "status": "pending_verification", "items": [], "source": null },
+        "epocaConstruccion": { "status": "pending_verification", "items": [], "source": null },
+        "perfilFamilias": { "status": "pending_verification", "items": [], "source": null }
+      }
+    },
+    {
+      "zone": 14,
+      "name": "San Pedro Poniente",
+      "talkingPoints": {
+        "colegios": { "status": "pending_verification", "items": [], "source": null },
+        "centrosComerciales": { "status": "pending_verification", "items": [], "source": null },
+        "rangoPrecios": { "status": "pending_verification", "items": [], "source": null },
+        "epocaConstruccion": { "status": "pending_verification", "items": [], "source": null },
+        "perfilFamilias": { "status": "pending_verification", "items": [], "source": null }
+      }
+    },
+    {
+      "zone": 15,
+      "name": "Santa Catarina Valle Poniente",
+      "talkingPoints": {
+        "colegios": { "status": "pending_verification", "items": [], "source": null },
+        "centrosComerciales": { "status": "pending_verification", "items": [], "source": null },
+        "rangoPrecios": { "status": "pending_verification", "items": [], "source": null },
+        "epocaConstruccion": { "status": "pending_verification", "items": [], "source": null },
+        "perfilFamilias": { "status": "pending_verification", "items": [], "source": null }
+      }
+    }
+  ]
+}

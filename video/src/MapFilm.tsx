@@ -5,12 +5,16 @@ import {
   timeline,
   cueStart,
   getZone,
+  getZoneTalkingPoints,
   meta,
   overviewSchema,
   pad,
+  talkingPointCategories,
+  talkingPointMeta,
   zoneSchema,
   zoomStart,
   type Cue,
+  type Zone,
 } from './model';
 import { ink, linen, paper, ramp, rise, rule, Seal, Sheet } from './theme';
 
@@ -139,11 +143,151 @@ function Avenue({
   );
 }
 
+function ZoneFactsCard({
+  zone,
+  frame,
+  tall,
+}: {
+  zone: Zone;
+  frame: number;
+  tall: boolean;
+}) {
+  const progress = rise(frame);
+  const slots = getZoneTalkingPoints(zone.zone);
+  const verifiedCount = talkingPointCategories.filter(
+    (cat) => slots[cat.id].status === 'verified' && slots[cat.id].items.length > 0,
+  ).length;
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left: tall ? 36 : 68,
+        top: tall ? 224 : 148,
+        width: tall ? 1008 : 1400,
+        maxHeight: tall ? 818 : 736,
+        overflow: 'hidden',
+        background: 'rgba(31, 42, 68, 0.95)',
+        borderTop: '3px solid #A88B5C',
+        borderRadius: 16,
+        boxShadow: '0 18px 54px rgba(16, 26, 50, 0.5)',
+        color: paper,
+        padding: tall ? '22px 26px 24px' : '28px 34px 30px',
+        boxSizing: 'border-box',
+        opacity: ramp(frame, 0, 12),
+        transform: `translateY(${(1 - progress) * 20}px)`,
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 16,
+          marginBottom: tall ? 14 : 20,
+        }}
+      >
+        <div
+          style={{
+            fontSize: tall ? 32 : 38,
+            fontWeight: 600,
+            letterSpacing: '-.015em',
+          }}
+        >
+          DATOS DE LA ZONA · {zone.shortName.toLocaleUpperCase('es-MX')}
+        </div>
+        <div
+          style={{
+            padding: tall ? '6px 14px' : '8px 18px',
+            borderRadius: 999,
+            border: rule,
+            background: 'rgba(230, 217, 198, 0.14)',
+            color: linen,
+            fontSize: tall ? 20 : 22,
+            fontWeight: 600,
+            letterSpacing: '.04em',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {verifiedCount === talkingPointCategories.length
+            ? 'VERIFICADO POR CATY'
+            : `${talkingPointMeta.pendingLabelEs.toLocaleUpperCase('es-MX')} (${verifiedCount}/${talkingPointCategories.length})`}
+        </div>
+      </div>
+
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: tall ? '1fr' : '1fr 1fr',
+          gap: tall ? 11 : 16,
+        }}
+      >
+        {talkingPointCategories.map((cat, idx) => {
+          const slot = slots[cat.id];
+          const isVerified = slot.status === 'verified' && slot.items.length > 0;
+          const isFullRow = !tall && idx === talkingPointCategories.length - 1;
+          return (
+            <div
+              key={cat.id}
+              style={{
+                gridColumn: isFullRow ? '1 / -1' : undefined,
+                padding: tall ? '13px 18px' : '18px 22px',
+                borderRadius: 12,
+                background: 'rgba(247, 243, 236, 0.08)',
+                borderLeft: '3px solid #A88B5C',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  marginBottom: tall ? 4 : 8,
+                }}
+              >
+                <span style={{ fontSize: tall ? 28 : 30, fontWeight: 600, color: paper }}>
+                  {cat.labelEs}
+                </span>
+                <span
+                  style={{
+                    fontSize: tall ? 20 : 22,
+                    fontWeight: 600,
+                    color: linen,
+                    opacity: 0.9,
+                    letterSpacing: '.03em',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {isVerified ? 'Verificado' : '[POR VERIFICAR]'}
+                </span>
+              </div>
+              <div
+                style={{
+                  fontSize: tall ? 24 : 26,
+                  fontWeight: 400,
+                  lineHeight: 1.24,
+                  color: linen,
+                  opacity: isVerified ? 1 : 0.86,
+                }}
+              >
+                {isVerified
+                  ? slot.items.join(' · ')
+                  : 'Espacio reservado para datos confirmados por Caty Erhard.'}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function MapFilm({
   zoneId,
   episode,
   showSafeZone,
   revealStyle = 'deck',
+  includeFacts = true,
   ...timing
 }: Partial<z.infer<typeof zoneSchema>> & {
   episode: number;
@@ -154,12 +298,14 @@ function MapFilm({
   const tall = height > width;
   const zone = zoneId ? getZone(zoneId) : undefined;
   const focus = zone ? easeCamera(ramp(frame, zoomStart, cueStart)) : 0;
-  const plan = zone ? timeline(zone, revealStyle, timing) : undefined;
+  const plan = zone ? timeline(zone, revealStyle, { ...timing, includeFacts }) : undefined;
+  const showFacts = Boolean(zone && includeFacts && plan && frame >= plan.factsStart);
   const index = (plan?.labels.filter((start) => start <= frame).length ?? 0) - 1;
   const start = plan?.labels[index] ?? 0;
   const cueFrame = frame - start;
-  const cue = plan?.list[index];
-  const length = (plan?.labels[index + 1] ?? plan?.end ?? 0) - start;
+  const cue = !showFacts ? plan?.list[index] : undefined;
+  const length = (plan?.labels[index + 1] ?? plan?.factsStart ?? plan?.end ?? 0) - start;
+  const factsFrame = showFacts && plan ? frame - plan.factsStart : 0;
   const title = zone
     ? 'ZONA ' +
       pad(zone.zone) +
@@ -188,6 +334,7 @@ function MapFilm({
           cue,
           cueFrame,
           index,
+          showingFacts: showFacts,
           deck: revealStyle === 'deck' ? plan : undefined,
         }}
       />
@@ -291,6 +438,7 @@ function MapFilm({
       {cue && (
         <Avenue {...{ cue, index, frame: cueFrame, total: plan!.list.length, tall, length }} />
       )}
+      {zone && showFacts && <ZoneFactsCard zone={zone} frame={factsFrame} tall={tall} />}
       <Credit tall={tall} />
       {showSafeZone && (
         <div
