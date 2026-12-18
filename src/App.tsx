@@ -162,6 +162,7 @@ export const App: React.FC = () => {
   const [sceneReady, setSceneReady] = useState(false);
   const [sceneWarm, setSceneWarm] = useState(false);
   const [sceneFailed, setSceneFailed] = useState(false);
+  const [tour3DActive, setTour3DActive] = useState(false);
   const [lang, setLang] = useState<Language>(() => initialLink.lang ?? 'es');
   const [currency, setCurrency] = useState<Currency>('MXN');
   const [shortlist, setShortlist] = useState<string[]>(() => loadShortlist());
@@ -591,7 +592,7 @@ export const App: React.FC = () => {
                   tourActive={tourActive}
                   useGoogleTiles={useGoogleTiles}
                   googleMapsApiKey={GOOGLE_MAPS_API_KEY}
-                  paused={view !== 'map'}
+                  paused={view !== 'map' || tour3DActive}
                   lang={lang}
                   onSelectTower={handleMapTower}
                   onHoverTower={setHoveredTower}
@@ -697,6 +698,7 @@ export const App: React.FC = () => {
                 onToggleCurrency={setCurrency}
                 onToggleShortlist={handleToggleShortlist}
                 onUnitChange={setSelectedUnitId}
+                onTour3DActiveChange={setTour3DActive}
                 onPrintDossier={handlePrintDossier}
                 onClose={handleCloseDrawer}
                 onOpenLightbox={(photos, index, title) =>
