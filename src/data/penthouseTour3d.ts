@@ -45,8 +45,8 @@ export const LISTING_TOURS_3D: Record<string, ListingTour3DConfig> = {
           en: 'Overview',
         },
         description: {
-          es: 'Maqueta conceptual de un solo nivel con área social panorámica, terraza pergolada envolvente y zona privada con tres recámaras.',
-          en: 'Conceptual single-level layout with panoramic social gallery, wrap-around pergola terrace, and a private three-bedroom wing.',
+          es: 'Maqueta conceptual del penthouse con área social panorámica, terraza con pérgola y zona privada de tres recámaras.',
+          en: 'Conceptual penthouse layout with a panoramic social gallery, pergola terrace, and a private three-bedroom wing.',
         },
         cameraPosition: [17.5, 13.8, 20.5],
         cameraTarget: [-0.8, 0.8, 0.4],
@@ -185,16 +185,16 @@ export const LISTING_TOURS_3D: Record<string, ListingTour3DConfig> = {
       {
         id: 'recamara',
         label: {
-          es: 'Recámara principal',
-          en: 'Primary bedroom',
+          es: 'Recámara con vista panorámica',
+          en: 'Bedroom with skyline view',
         },
         shortLabel: {
           es: 'Recámara',
-          en: 'Primary suite',
+          en: 'Bedroom',
         },
         description: {
-          es: 'Ala privada con pisos en madera oscura, iluminación natural amplia y conexión directa hacia vestidor y baño.',
-          en: 'Private sleeping wing with dark wood flooring, broad daylight glazing, and direct transition to the dressing hall and bath.',
+          es: 'Espacio de descanso en la zona privada con piso de madera oscura y ventanal amplio hacia la ciudad.',
+          en: 'Private sleeping space with dark wood flooring and a floor-to-ceiling window overlooking the city.',
         },
         cameraPosition: [-6.15, 1.74, 3.55],
         cameraTarget: [-10.4, 1.02, 1.1],
@@ -209,18 +209,18 @@ export const LISTING_TOURS_3D: Record<string, ListingTour3DConfig> = {
         },
       },
       {
-        id: 'vestidor',
+        id: 'circulacion',
         label: {
-          es: 'Vestidor y distribución privada',
-          en: 'Dressing hall & suite passage',
+          es: 'Circulación privada',
+          en: 'Private suite passage',
         },
         shortLabel: {
-          es: 'Vestidor',
-          en: 'Dressing',
+          es: 'Pasillo',
+          en: 'Passage',
         },
         description: {
-          es: 'Circulación interior con doble puerta y piso de madera que articula el vestidor con el baño principal.',
-          en: 'Interior suite passage with double doors and wood flooring connecting the dressing area to the primary bathroom.',
+          es: 'Circulación interior de la zona privada con doble puerta, piso de madera y entrada de luz natural.',
+          en: 'Interior passage in the private wing with double doors, wood flooring, and natural daylight.',
         },
         cameraPosition: [-6.2, 1.72, -1.1],
         cameraTarget: [-9.4, 1.25, -2.5],
@@ -237,16 +237,16 @@ export const LISTING_TOURS_3D: Record<string, ListingTour3DConfig> = {
       {
         id: 'bano',
         label: {
-          es: 'Baño principal panorámico',
-          en: 'Panoramic primary bath',
+          es: 'Baño con tina panorámica',
+          en: 'Bath with panoramic tub',
         },
         shortLabel: {
           es: 'Baño',
           en: 'Bath',
         },
         description: {
-          es: 'Tina independiente junto al ventanal de piso a techo con vista abierta hacia el entorno de Arboleda.',
-          en: 'Freestanding soaking tub set beside a floor-to-ceiling window looking out over Arboleda.',
+          es: 'Tina independiente ubicada junto al ventanal de piso a techo con vista abierta hacia el entorno de Arboleda.',
+          en: 'Freestanding soaking tub set beside a floor-to-ceiling window overlooking Arboleda.',
         },
         cameraPosition: [-10.35, 1.62, -3.45],
         cameraTarget: [-11.85, 0.72, -1.95],

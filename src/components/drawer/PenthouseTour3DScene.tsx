@@ -333,6 +333,21 @@ export const PenthouseTour3DScene: React.FC<PenthouseTour3DSceneProps> = ({
   const pinRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const failureCallbackRef = useRef(onWebGLFailure);
   failureCallbackRef.current = onWebGLFailure;
+  const unmountingRef = useRef(false);
+  const canvasElRef = useRef<HTMLCanvasElement | null>(null);
+  const contextLostHandlerRef = useRef<((e: Event) => void) | null>(null);
+
+  useEffect(() => {
+    unmountingRef.current = false;
+    return () => {
+      unmountingRef.current = true;
+      if (canvasElRef.current && contextLostHandlerRef.current) {
+        canvasElRef.current.removeEventListener('webglcontextlost', contextLostHandlerRef.current);
+      }
+      canvasElRef.current = null;
+      contextLostHandlerRef.current = null;
+    };
+  }, []);
 
   return (
     <>
@@ -353,14 +368,15 @@ export const PenthouseTour3DScene: React.FC<PenthouseTour3DSceneProps> = ({
           toneMappingExposure: theme.exposure,
         }}
         onCreated={({ gl }) => {
-          gl.domElement.addEventListener(
-            'webglcontextlost',
-            (event) => {
-              event.preventDefault();
-              failureCallbackRef.current();
-            },
-            { once: true }
-          );
+          const dom = gl.domElement;
+          const onLost = (event: Event) => {
+            event.preventDefault();
+            if (unmountingRef.current) return;
+            failureCallbackRef.current();
+          };
+          canvasElRef.current = dom;
+          contextLostHandlerRef.current = onLost;
+          dom.addEventListener('webglcontextlost', onLost, { once: true });
         }}
         className="tour3d-canvas"
       >

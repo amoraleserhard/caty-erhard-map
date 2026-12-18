@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ChevronLeft,
   ChevronRight,
@@ -102,6 +103,9 @@ export const PenthouseTour3D: React.FC<PenthouseTour3DProps> = ({
   const copy = t(lang);
   const stops = config.stops;
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const dialogRef = useRef<HTMLElement | null>(null);
+  const expandBtnRef = useRef<HTMLButtonElement | null>(null);
+  const wasExpandedRef = useRef(false);
 
   const [webglFailed, setWebglFailed] = useState(() => !isWebGLAvailable());
   const [sceneLoaded, setSceneLoaded] = useState(false);
@@ -159,19 +163,70 @@ export const PenthouseTour3D: React.FC<PenthouseTour3DProps> = ({
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [expanded]);
+  }, [expanded, webglFailed]);
 
+  // Expanded modal accessibility: move focus into dialog, make background chrome inert,
+  // trap Tab focus, and handle Escape without colliding with an open PhotoLightbox dialog.
   useEffect(() => {
-    if (!expanded) return;
+    const inertTargets = Array.from(
+      document.querySelectorAll<HTMLElement>('.property-sheet, .shortlist-dock, .map-scene')
+    );
+
+    if (!expanded || webglFailed) {
+      if (wasExpandedRef.current) {
+        wasExpandedRef.current = false;
+        expandBtnRef.current?.focus({ preventScroll: true });
+      }
+      return;
+    }
+
+    wasExpandedRef.current = true;
+    const prevStates = inertTargets.map((el) => ({ el, wasInert: el.hasAttribute('inert') }));
+    for (const { el } of prevStates) el.setAttribute('inert', '');
+
+    const focusTimer = window.requestAnimationFrame(() => {
+      expandBtnRef.current?.focus({ preventScroll: true });
+    });
+
     const onKeyDown = (event: KeyboardEvent) => {
+      // Let a top-layer native <dialog> (e.g. PhotoLightbox) handle Escape/Tab first.
+      if (document.querySelector('dialog[open]')) return;
+
       if (event.key === 'Escape') {
+        event.preventDefault();
         event.stopPropagation();
         setExpanded(false);
+        return;
+      }
+
+      if (event.key === 'Tab' && dialogRef.current) {
+        const focusables = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(
+            'button:not(:disabled), [href], [tabindex]:not([tabindex="-1"])'
+          )
+        ).filter((el) => el.offsetParent !== null && getComputedStyle(el).visibility !== 'hidden');
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     };
+
     window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [expanded]);
+    return () => {
+      window.cancelAnimationFrame(focusTimer);
+      window.removeEventListener('keydown', onKeyDown, true);
+      for (const { el, wasInert } of prevStates) {
+        if (!wasInert) el.removeAttribute('inert');
+      }
+    };
+  }, [expanded, webglFailed]);
 
   // Reset photo variant whenever the active room stop changes.
   useEffect(() => {
@@ -230,7 +285,12 @@ export const PenthouseTour3D: React.FC<PenthouseTour3DProps> = ({
     setGuidedPlaying(false);
   }, []);
 
+  const handleSceneLoaded = useCallback(() => {
+    setSceneLoaded(true);
+  }, []);
+
   const handleWebGLFailure = useCallback(() => {
+    setExpanded(false);
     setWebglFailed(true);
   }, []);
 
@@ -247,11 +307,21 @@ export const PenthouseTour3D: React.FC<PenthouseTour3DProps> = ({
 
   const paused = !inViewport || docHidden;
 
-  return (
+  const tourSection = (
     <section
+      ref={dialogRef}
       className="tour3d"
       data-expanded={expanded}
+      role={expanded ? 'dialog' : undefined}
+      aria-modal={expanded ? true : undefined}
       aria-label={copy.tour3dBadge}
+      onClick={
+        expanded
+          ? (event) => {
+              if (event.target === event.currentTarget) setExpanded(false);
+            }
+          : undefined
+      }
     >
       <div className="tour3d-shell">
         <div className="tour3d-heading">
@@ -273,13 +343,7 @@ export const PenthouseTour3D: React.FC<PenthouseTour3DProps> = ({
             )}
 
             <Tour3DErrorBoundary onError={handleWebGLFailure} fallback={fallbackView}>
-              <Suspense
-                fallback={
-                  <div className="tour3d-loading" role="status">
-                    <span>{copy.tour3dLoading}</span>
-                  </div>
-                }
-              >
+              <Suspense fallback={null}>
                 <PenthouseTour3DScene
                   config={config}
                   lang={lang}
@@ -292,7 +356,7 @@ export const PenthouseTour3D: React.FC<PenthouseTour3DProps> = ({
                   isCompact={isCompact}
                   onSelectStop={(idx) => selectStop(idx)}
                   onUserInteract={handleUserInteract}
-                  onSceneLoaded={() => setSceneLoaded(true)}
+                  onSceneLoaded={handleSceneLoaded}
                   onWebGLFailure={handleWebGLFailure}
                 />
               </Suspense>
@@ -327,6 +391,7 @@ export const PenthouseTour3D: React.FC<PenthouseTour3DProps> = ({
                 <Compass size={14} />
               </button>
               <button
+                ref={expandBtnRef}
                 type="button"
                 onClick={() => setExpanded((v) => !v)}
                 aria-label={expanded ? copy.tour3dCollapse : copy.tour3dExpand}
@@ -440,4 +505,10 @@ export const PenthouseTour3D: React.FC<PenthouseTour3DProps> = ({
       </div>
     </section>
   );
+
+  if (expanded && typeof document !== 'undefined') {
+    return createPortal(tourSection, document.body);
+  }
+
+  return tourSection;
 };

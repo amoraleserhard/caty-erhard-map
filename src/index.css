@@ -905,16 +905,17 @@ dialog:not(.lightbox) { border-radius: var(--ce-radius-lg); box-shadow: var(--ce
   color: var(--ce-navy);
 }
 
-/* Expanded cinematic 3D tour overlay */
+/* Expanded cinematic 3D tour overlay (portaled to document.body above .shortlist-dock) */
 .tour3d[data-expanded="true"] {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: 70;
   display: grid;
   place-items: center;
   padding: clamp(12px, 2.5vw, 28px);
   background: rgb(15 22 38 / 86%);
   backdrop-filter: blur(12px);
+  color: var(--ce-ink);
 }
 
 .tour3d[data-expanded="true"] .tour3d-shell {
@@ -926,6 +927,7 @@ dialog:not(.lightbox) { border-radius: var(--ce-radius-lg); box-shadow: var(--ce
   border: 1px solid rgb(200 169 126 / 40%);
   box-shadow: var(--ce-shadow-float);
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 @media (min-width: 900px) {
