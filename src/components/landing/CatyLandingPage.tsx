@@ -413,6 +413,7 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
             <p className="landing-kicker">{copy.heroEyebrow}</p>
             <h1>Caty Erhard</h1>
             <p className="landing-generation">{copy.generation}</p>
+            <p className="landing-advisor-since">{copy.advisorSince}</p>
             <p className="landing-promise">{copy.heroPromise}</p>
             <p className="landing-invite">{copy.heroLede}</p>
             <blockquote>{copy.sellerQuote}</blockquote>
@@ -456,6 +457,10 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
             <div className="landing-about-lead">
               <p className="landing-kicker">{copy.storyEyebrow}</p>
               <h2 id="caty-story-heading">{copy.workTitle}</h2>
+              <p className="about-subhead">{copy.aboutSubhead}</p>
+              <blockquote className="about-quote">
+                {lang === 'es' ? `«${copy.quote}»` : `“${copy.quote}”`}
+              </blockquote>
               <ul className="landing-milestones">
                 {copy.milestones.map(item => (
                   <li key={item.figure}>
@@ -474,13 +479,54 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
               <p>{copy.careerBody}</p>
               <p>{copy.approach}</p>
               <div className="landing-about-actions">
-                <a className="landing-text-link" href={whatsapp(copy.whatsappPrefill)} target="_blank" rel="noreferrer">
-                  <MessageCircle />{copy.navChat}<ArrowUpRight />
-                </a>
                 <a className="landing-text-link" href="#zonas" onClick={scrollTo('zonas')}>
-                  <MapIcon />{copy.seeZonesCta}<ArrowRight />
+                  <MapIcon aria-hidden="true" />{copy.seeZonesCta}<ArrowRight aria-hidden="true" />
                 </a>
               </div>
+            </div>
+          </div>
+
+          <div className="about-cards">
+            <div className="about-card">
+              <h3>{copy.aboutCredentialsTitle}</h3>
+              <ul className="about-credentials">
+                {copy.aboutCredentials.map(cred => (
+                  <li key={cred.title}>
+                    <Check aria-hidden="true" />
+                    <div>
+                      <strong>{cred.title}</strong>
+                      <span>{cred.detail}</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <p className="about-affiliation">{copy.aboutAffiliation}</p>
+            </div>
+
+            <div className="about-card">
+              <h3>{copy.aboutCommunitiesTitle}</h3>
+              <p className="about-communities-intro">{copy.aboutCommunitiesIntro}</p>
+              <ul className="about-communities">
+                {copy.aboutCommunities.map(community => {
+                  const targetZone = zones.find(z => z.zone === community.zoneId);
+                  return (
+                    <li key={community.name}>
+                      <button
+                        type="button"
+                        onClick={() => targetZone && onEnterMap({ zone: targetZone })}
+                      >
+                        <span className="about-community-zone">{copy.zone} {padNumber(community.zoneId)}</span>
+                        <span className="about-community-copy">
+                          <strong>{community.name}</strong>
+                          <span>{community.detail}</span>
+                        </span>
+                        <span className="sr-only"> — {copy.viewOnMap}</span>
+                        <ArrowUpRight aria-hidden="true" />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
           </div>
 
@@ -496,6 +542,21 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
               <span>{copy.credit}</span>
             </footer>
           </article>
+
+          <div className="about-actions">
+            <a className="landing-btn" href={whatsapp(copy.whatsappPrefill)} target="_blank" rel="noopener noreferrer">
+              <MessageCircle aria-hidden="true" />{copy.navChat}<ArrowUpRight aria-hidden="true" />
+            </a>
+            <a className="landing-text-link" href={CATY_CONTACT.phoneHref} aria-label={`${copy.phone} ${CATY_CONTACT.phoneDisplay}`}>
+              <Phone aria-hidden="true" />{CATY_CONTACT.phoneDisplay}
+            </a>
+            <a className="landing-text-link" href={`mailto:${CATY_CONTACT.email}`}>
+              <Mail aria-hidden="true" />{CATY_CONTACT.email}
+            </a>
+            <a className="landing-text-link" href={CATY_CONTACT.website} target="_blank" rel="noopener noreferrer">
+              {copy.aboutSiteLabel}<ArrowUpRight aria-hidden="true" />
+            </a>
+          </div>
         </section>
 
         <section className="landing-section landing-portfolio" id="propiedades">
