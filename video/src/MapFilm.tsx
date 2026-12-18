@@ -2,8 +2,7 @@ import { useCurrentFrame, useVideoConfig } from 'remotion';
 import type { z } from 'zod';
 import { Atlas, easeCamera } from './Atlas';
 import {
-  cueFrames,
-  cues,
+  timeline,
   cueStart,
   getZone,
   meta,
@@ -51,7 +50,8 @@ function Credit({ tall }: { tall: boolean }) {
             marginTop: 8,
           }}
         >
-          Clasificación de 15 zonas y 38 calles creada por Caty Erhard · División oficial municipal: 6 sectores · © Google · © OpenStreetMap
+          Clasificación de 15 zonas y 38 calles creada por Caty Erhard · División oficial municipal:
+          6 sectores · © Google · © OpenStreetMap
         </div>
       </div>
     </div>
@@ -64,7 +64,9 @@ function Avenue({
   total,
   frame,
   tall,
+  length,
 }: {
+  length: number;
   cue: Cue;
   index: number;
   total: number;
@@ -77,18 +79,19 @@ function Avenue({
       style={{
         position: 'absolute',
         left: tall ? 36 : 68,
-        top: tall ? 811 : '50%',
+        top: tall ? 780 : '50%',
         transform: `translate(${(1 - progress) * -24}px,${tall ? '0' : '-50%'})`,
         opacity:
-          ramp(frame, 0, 8) * (index === total - 1 ? 1 : 1 - ramp(frame, cueFrames - 6, cueFrames)),
+          ramp(frame, 0, 8) *
+          (index === total - 1 ? 1 : 1 - ramp(frame, Math.max(0, length - 6), length)),
         width: tall ? 1008 : 612,
         background: glass,
         borderTop: rule,
         borderRadius: 14,
-        boxShadow: '0 12px 42px #101a3240',
+        boxShadow: '0 12px 42px #1F2A4440',
         color: paper,
         padding: tall ? '18px 30px 22px' : '40px 42px 46px',
-        height: tall ? 234 : undefined,
+        height: tall ? 266 : undefined,
         boxSizing: 'border-box',
         display: 'flex',
         flexDirection: 'column',
@@ -140,8 +143,9 @@ function MapFilm({
   zoneId,
   episode,
   showSafeZone,
-}: {
-  zoneId?: number;
+  revealStyle = 'deck',
+  ...timing
+}: Partial<z.infer<typeof zoneSchema>> & {
   episode: number;
   showSafeZone?: boolean;
 }) {
@@ -150,20 +154,22 @@ function MapFilm({
   const tall = height > width;
   const zone = zoneId ? getZone(zoneId) : undefined;
   const focus = zone ? easeCamera(ramp(frame, zoomStart, cueStart)) : 0;
-  const list = zone ? cues(zone) : [];
-  const index = Math.floor((frame - cueStart) / cueFrames);
-  const cueFrame = frame - cueStart - index * cueFrames;
-  const cue = list[index];
+  const plan = zone ? timeline(zone, revealStyle, timing) : undefined;
+  const index = (plan?.labels.filter((start) => start <= frame).length ?? 0) - 1;
+  const start = plan?.labels[index] ?? 0;
+  const cueFrame = frame - start;
+  const cue = plan?.list[index];
+  const length = (plan?.labels[index + 1] ?? plan?.end ?? 0) - start;
   const title = zone
     ? 'ZONA ' +
       pad(zone.zone) +
       ' · ' +
-      zone.shortName.replace(' / ', '\u00A0· ').toLocaleUpperCase('es-MX')
+      zone.shortName.replaceAll(' / ', '\u00A0· ').toLocaleUpperCase('es-MX')
     : '';
   const label = zone ? ramp(frame, zoomStart + 5, zoomStart + 24) : 0;
   const intro = 1 - (zone ? ramp(frame, zoomStart, zoomStart + 8) : 0);
   const headerStyle = {
-    fontSize: 64,
+    fontSize: 60,
     fontWeight: 600,
     lineHeight: 1.05,
     letterSpacing: '-.022em',
@@ -171,7 +177,20 @@ function MapFilm({
   };
   return (
     <Sheet>
-      <Atlas {...{ width, height, zone, frame, focus, episode, cue, cueFrame }} />
+      <Atlas
+        {...{
+          width,
+          height,
+          zone,
+          frame,
+          focus,
+          episode,
+          cue,
+          cueFrame,
+          index,
+          deck: revealStyle === 'deck' ? plan : undefined,
+        }}
+      />
       <div
         style={{
           position: 'absolute',
@@ -183,22 +202,54 @@ function MapFilm({
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
+          gap: tall ? 8 : 10,
           pointerEvents: 'none',
-          transform: 'rotate(-12deg)',
+          transform: 'rotate(-14deg)',
           userSelect: 'none',
         }}
       >
         <div
           style={{
-            fontSize: tall ? 78 : 112,
+            width: tall ? 66 : 84,
+            height: tall ? 66 : 84,
+            borderRadius: '50%',
+            border: '2px solid rgba(168, 139, 92, 0.36)',
+            display: 'grid',
+            placeItems: 'center',
+            color: 'rgba(247, 243, 236, 0.24)',
+            fontSize: tall ? 28 : 34,
             fontWeight: 600,
-            letterSpacing: '0.2em',
-            color: 'rgba(247, 243, 236, 0.15)',
-            textShadow: '0 2px 14px rgba(15, 23, 42, 0.25)',
+            letterSpacing: '-0.04em',
+            textShadow: '0 2px 12px rgba(31, 42, 68, 0.34)',
+          }}
+        >
+          CE
+        </div>
+        <div
+          style={{
+            fontSize: tall ? 76 : 112,
+            fontWeight: 600,
+            letterSpacing: '0.22em',
+            textIndent: '0.22em',
+            color: 'rgba(247, 243, 236, 0.22)',
+            textShadow: '0 2px 16px rgba(31, 42, 68, 0.36)',
             whiteSpace: 'nowrap',
           }}
         >
           CATY ERHARD
+        </div>
+        <div
+          style={{
+            fontSize: tall ? 20 : 26,
+            fontWeight: 500,
+            letterSpacing: '0.26em',
+            textIndent: '0.26em',
+            color: 'rgba(230, 217, 198, 0.22)',
+            textShadow: '0 1px 10px rgba(31, 42, 68, 0.36)',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          SAN PEDRO GARZA GARCÍA · @CATYERHARD
         </div>
       </div>
 
@@ -237,7 +288,9 @@ function MapFilm({
           )}
         </div>
       </div>
-      {cue && <Avenue {...{ cue, index, frame: cueFrame, total: list.length, tall }} />}
+      {cue && (
+        <Avenue {...{ cue, index, frame: cueFrame, total: plan!.list.length, tall, length }} />
+      )}
       <Credit tall={tall} />
       {showSafeZone && (
         <div

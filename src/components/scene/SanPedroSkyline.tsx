@@ -19,10 +19,15 @@ import {
 import { t } from '../../data/i18n';
 import { CameraPreset, SceneManifest, Vec3 } from '../../types/scene';
 import { CityFocus, CityLayers, Landmark, municipio, zones } from '../../data/sanPedroZones';
+import type { SanPedroCrossing } from '../../data/sanPedroCrossings';
 import { StreetLabels3D } from './StreetLabels3D';
 import { ZonesOverlay3D } from './ZonesOverlay3D';
 import { AvenuesOverlay3D } from './AvenuesOverlay3D';
 import { LandmarksLayer3D } from './LandmarksLayer3D';
+import { ZoneRevealOverlay3D } from './ZoneRevealOverlay3D';
+import type { Zone } from '../../data/sanPedroZones';
+import type { ZoneRevealState } from '../../data/zoneReveal';
+import { RoundaboutsLayer3D } from './RoundaboutsLayer3D';
 import type { FootprintMask } from './Google3DTilesLayer';
 
 function assetUrl(relPath: string) {
@@ -77,6 +82,7 @@ interface SanPedroSkylineProps {
   focus: CityFocus | null;
   onFocusCity: (focus: CityFocus) => void;
   onLandmark: (landmark: Landmark) => void;
+  onSelectCrossing?: (crossing: SanPedroCrossing) => void;
   cameraTrigger: number;
   showTraffic?: boolean;
   extraOverlay?: React.ReactNode;
@@ -90,6 +96,8 @@ interface SanPedroSkylineProps {
   useGoogleTiles?: boolean;
   googleMapsApiKey?: string;
   paused?: boolean;
+  zoneReveal?: ZoneRevealState | null;
+  onRevealZoneChange?: (zone: Zone) => void;
 }
 
 interface LightingConfig {
@@ -2034,6 +2042,7 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
   layers,
   onFocusCity,
   onLandmark,
+  onSelectCrossing,
   cameraTrigger,
   showTraffic = true,
   extraOverlay,
@@ -2047,6 +2056,8 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
   useGoogleTiles = false,
   googleMapsApiKey,
   paused = false,
+  zoneReveal = null,
+  onRevealZoneChange,
 }) => {
   const [atmosphere] = useState(() => createAtmosphere(timeOfDay));
   const [initialPosition] = useState(() => activeCamera.position);
@@ -2139,16 +2150,48 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
         />
 
         {!tourActive && !selectedTower && (
-          <>
-            <StreetLabels3D key={String(googleTilesActive)} showZones={layers.zones} showProperties={!!extraOverlay} />
-            {layers.zones && (
-              <ZonesOverlay3D terrain={googleTilesActive ? terrain : undefined} focus={focus} onFocusCity={onFocusCity} />
-            )}
-            {layers.avenues !== 'off' && (
-              <AvenuesOverlay3D showZones={layers.zones} all={layers.avenues === 'all'} focus={focus} onFocusCity={onFocusCity} />
-            )}
-            {layers.landmarks && <LandmarksLayer3D selected={focus?.landmark} onLandmark={onLandmark} />}
-          </>
+          zoneReveal ? (
+            <ZoneRevealOverlay3D
+              reveal={zoneReveal}
+              onChangeZone={zone => onRevealZoneChange?.(zone)}
+            />
+          ) : (
+            <>
+              <StreetLabels3D
+                key={String(googleTilesActive)}
+                showZones={layers.zones}
+                showProperties={!!extraOverlay}
+                selectedStreetNumber={focus?.avenue?.number}
+                showAllStreets={layers.avenues === 'all'}
+              />
+              {layers.zones && (
+                <ZonesOverlay3D terrain={googleTilesActive ? terrain : undefined} focus={focus} onFocusCity={onFocusCity} />
+              )}
+              {layers.crossings && (
+                <RoundaboutsLayer3D
+                  lang={lang}
+                  selectedId={focus?.crossing?.id}
+                  onSelectCrossing={(crossing) => {
+                    if (onSelectCrossing) {
+                      onSelectCrossing(crossing);
+                    } else {
+                      const zone = zones.find(z => z.zone === crossing.zone) ?? zones[0];
+                      onFocusCity({ zone, crossing });
+                    }
+                  }}
+                />
+              )}
+              {layers.avenues !== 'off' && (
+                <AvenuesOverlay3D
+                  showZones={layers.zones}
+                  mode={layers.avenues}
+                  focus={focus}
+                  onFocusCity={onFocusCity}
+                />
+              )}
+              {layers.landmarks && <LandmarksLayer3D selected={focus?.landmark} onLandmark={onLandmark} />}
+            </>
+          )
         )}
 
         {extraOverlay && <OptionalLayer>{extraOverlay}</OptionalLayer>}

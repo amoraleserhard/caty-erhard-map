@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Link2, Map, X } from 'lucide-react';
+import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Link2, Map, PlayCircle, X } from 'lucide-react';
 import { HERO_TOWERS, Language, TowerId } from '../../data/listings';
 import { landingT } from '../../data/i18n';
 import { CityFocus, Landmark, landmarks, Zone, zoneAvenues, zones } from '../../data/sanPedroZones';
@@ -13,6 +13,7 @@ interface PanelProps {
   onLandmark: (landmark: Landmark) => void;
   lang: Language;
   onOpenQuiz: () => void;
+  onStartReveal?: (zone: Zone) => void;
 }
 
 export function mapCredit(lang: Language) {
@@ -98,7 +99,7 @@ const englishLandmarks: Record<string, string> = {
   'consulado-eeuu': 'Consular offices on Prolongación Alfonso Reyes in Valle Poniente.',
 };
 
-export function ZoneExplorerPanel({ focus, onFocusCity, open, onToggle, onTower, onLandmark, lang, onOpenQuiz }: PanelProps) {
+export function ZoneExplorerPanel({ focus, onFocusCity, open, onToggle, onTower, onLandmark, lang, onOpenQuiz, onStartReveal }: PanelProps) {
   const es = lang === 'es';
   const copy = landingT(lang);
   const [listing, setListing] = useState(!focus);
@@ -110,6 +111,7 @@ export function ZoneExplorerPanel({ focus, onFocusCity, open, onToggle, onTower,
   }, [focus]);
   const zone = focus?.zone;
   const landmark = focus?.landmark;
+  const crossing = focus?.crossing;
   const highlights = !zone ? [] : es ? zone.highlights :
     englishHighlights[zone.zone] ?? zone.highlights.map(text => text.replace(' y ', ' and '));
   const localLandmarks = landmarks.filter(l => l.zone === zone?.zone);
@@ -142,7 +144,7 @@ export function ZoneExplorerPanel({ focus, onFocusCity, open, onToggle, onTower,
                   setListing(false);
                   onFocusCity({ zone: z });
                 }}>
-                  <b>{z.zone}</b>{z.shortName}
+                  <b style={{ backgroundColor: z.fillColor, borderColor: z.borderColor, color: '#F7F3EC' }}>{z.zone}</b>{z.shortName}
                 </button>
               </li>
             ))}
@@ -153,7 +155,21 @@ export function ZoneExplorerPanel({ focus, onFocusCity, open, onToggle, onTower,
               <ChevronLeft size={16} /> {es ? 'Todas las zonas' : 'All zones'}
             </button>
             <h2><small>{copy.zone} {String(zone.zone).padStart(2, '0')}</small>{zone.name}</h2>
+            {onStartReveal && (
+              <button type="button" className="zone-reveal-launch" onClick={() => onStartReveal(zone)}>
+                <PlayCircle size={18} aria-hidden="true" />
+                <span>{es ? 'Presentar zona paso a paso' : 'Step-by-step zone reveal'}</span>
+              </button>
+            )}
             <ShareZone zone={zone} lang={lang} />
+            {crossing && (
+              <article>
+                <h3>{crossing.name}</h3>
+                <p><strong>{es ? crossing.streetsLabel : crossing.streetsLabelEn}</strong></p>
+                <p>{es ? crossing.noteEs : crossing.noteEn}</p>
+                <button type="button" onClick={() => onFocusCity({ zone })}>{es ? 'Volver a la zona' : 'Back to zone'}</button>
+              </article>
+            )}
             {landmark && (
               <article>
                 <h3>{landmark.name}</h3>

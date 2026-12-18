@@ -1,3 +1,5 @@
+import { Fragment } from 'react';
+import { TalkingHeadZone, talkingHeadSchema } from './TalkingHeadZone';
 import { Composition } from 'remotion';
 import { EndCard } from './EndCard';
 import { Overview, ZoneReveal } from './MapFilm';
@@ -20,19 +22,42 @@ export function Root() {
         const dimensions =
           format === '16x9' ? { width: 1920, height: 1080 } : { width: 1080, height: 1920 };
         return (
-          <Composition
-            key={format}
-            id={'ZoneReveal-' + format}
-            component={ZoneReveal}
-            schema={zoneSchema}
-            {...dimensions}
-            fps={fps}
-            durationInFrames={duration(1)}
-            defaultProps={{ zoneId: 1, showSafeZone: false }}
-            calculateMetadata={({ props }) => ({
-              durationInFrames: duration(zoneSchema.parse(props).zoneId),
-            })}
-          />
+          <Fragment key={format}>
+            <Composition
+              id={'ZoneReveal-' + format}
+              component={ZoneReveal}
+              schema={zoneSchema}
+              {...dimensions}
+              fps={fps}
+              durationInFrames={duration(1)}
+              defaultProps={{ zoneId: 1, revealStyle: 'deck', showSafeZone: false }}
+              calculateMetadata={({ props }) => ({
+                durationInFrames: duration(
+                  props.zoneId,
+                  props.revealStyle,
+                  zoneSchema.parse(props),
+                ),
+              })}
+            />
+            <Composition
+              id={'TalkingHeadZone-' + format}
+              component={TalkingHeadZone}
+              schema={talkingHeadSchema}
+              {...dimensions}
+              fps={fps}
+              durationInFrames={duration(1)}
+              defaultProps={{ zoneId: 1, revealStyle: 'deck', muted: false }}
+              calculateMetadata={({ props }) => {
+                const input = talkingHeadSchema.parse(props);
+                const frames = duration(input.zoneId, input.revealStyle, input);
+                return {
+                  durationInFrames: input.durationInSeconds
+                    ? Math.max(1, Math.round(input.durationInSeconds * fps))
+                    : frames,
+                };
+              }}
+            />
+          </Fragment>
         );
       })}
       {(['16x9', '9x16'] as const).map((format) => (

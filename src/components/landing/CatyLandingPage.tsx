@@ -413,6 +413,7 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
             <p className="landing-kicker">{copy.heroEyebrow}</p>
             <h1>Caty Erhard</h1>
             <p className="landing-generation">{copy.generation}</p>
+            <p className="landing-promise">{copy.heroPromise}</p>
             <p className="landing-invite">{copy.heroLede}</p>
             <blockquote>{copy.sellerQuote}</blockquote>
           </div>
@@ -450,18 +451,51 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
           </div>
         </section>
 
-        <section className="landing-section landing-split landing-about" id="caty">
-          <div>
-            <p className="landing-kicker">{copy.storyEyebrow}</p>
-            <h2>{copy.workTitle}</h2>
+        <section className="landing-section landing-about" id="caty" aria-labelledby="caty-story-heading">
+          <div className="landing-split landing-about-story">
+            <div className="landing-about-lead">
+              <p className="landing-kicker">{copy.storyEyebrow}</p>
+              <h2 id="caty-story-heading">{copy.workTitle}</h2>
+              <ul className="landing-milestones">
+                {copy.milestones.map(item => (
+                  <li key={item.figure}>
+                    <strong>{item.figure}</strong>
+                    <div>
+                      <span className="landing-milestone-label">{item.label}</span>
+                      <p>{item.detail}</p>
+                      {item.verifyNote && <span className="landing-verify-flag">{item.verifyNote}</span>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="landing-about-copy">
+              <p>{copy.bio}</p>
+              <p>{copy.careerBody}</p>
+              <p>{copy.approach}</p>
+              <div className="landing-about-actions">
+                <a className="landing-text-link" href={whatsapp(copy.whatsappPrefill)} target="_blank" rel="noreferrer">
+                  <MessageCircle />{copy.navChat}<ArrowUpRight />
+                </a>
+                <a className="landing-text-link" href="#zonas" onClick={scrollTo('zonas')}>
+                  <MapIcon />{copy.seeZonesCta}<ArrowRight />
+                </a>
+              </div>
+            </div>
           </div>
-          <div>
-            <p>{copy.bio}</p>
-            <p>{copy.approach}</p>
-            <a className="landing-text-link" href={whatsapp(copy.whatsappPrefill)} target="_blank" rel="noreferrer">
-              <MessageCircle />{copy.navChat}<ArrowUpRight />
-            </a>
-          </div>
+
+          <article className="landing-authorship" aria-labelledby="caty-authorship-heading">
+            <div className="landing-authorship-body">
+              <p className="landing-kicker">{copy.authorshipEyebrow}</p>
+              <h3 id="caty-authorship-heading">{copy.authorshipTitle}</h3>
+              <p>{copy.authorshipBody}</p>
+              <p>{copy.authorshipDetail}</p>
+            </div>
+            <footer className="landing-authorship-credit">
+              <strong>Caty Erhard · {copy.advisor}</strong>
+              <span>{copy.credit}</span>
+            </footer>
+          </article>
         </section>
 
         <section className="landing-section landing-portfolio" id="propiedades">
