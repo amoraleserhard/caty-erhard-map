@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ChevronLeft,
@@ -103,9 +103,20 @@ export const PenthouseTour3D: React.FC<PenthouseTour3DProps> = ({
   const copy = t(lang);
   const stops = config.stops;
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const slotRef = useRef<HTMLDivElement | null>(null);
   const dialogRef = useRef<HTMLElement | null>(null);
   const expandBtnRef = useRef<HTMLButtonElement | null>(null);
   const wasExpandedRef = useRef(false);
+
+  // One stable DOM host node moved between the inline drawer slot and document.body.
+  // Keeping a constant portal target prevents React from unmounting the WebGL <Canvas>
+  // or resetting the user's camera orbit when expanding/collapsing.
+  const portalHost = useMemo(() => {
+    if (typeof document === 'undefined') return null;
+    const el = document.createElement('div');
+    el.className = 'tour3d-portal-host';
+    return el;
+  }, []);
 
   const [webglFailed, setWebglFailed] = useState(() => !isWebGLAvailable());
   const [sceneLoaded, setSceneLoaded] = useState(false);
@@ -115,6 +126,21 @@ export const PenthouseTour3D: React.FC<PenthouseTour3DProps> = ({
   const [showHotspots, setShowHotspots] = useState(true);
   const [lightingMode, setLightingMode] = useState<Tour3DLightingMode>('sunset');
   const [expanded, setExpanded] = useState(false);
+
+  useLayoutEffect(() => {
+    if (!portalHost) return;
+    if (expanded && !webglFailed) {
+      document.body.appendChild(portalHost);
+    } else if (slotRef.current) {
+      slotRef.current.appendChild(portalHost);
+    }
+  }, [expanded, webglFailed, portalHost]);
+
+  useEffect(() => {
+    return () => {
+      portalHost?.remove();
+    };
+  }, [portalHost]);
   const [photoVariantIdx, setPhotoVariantIdx] = useState(0);
   const [inViewport, setInViewport] = useState(true);
   const [docHidden, setDocHidden] = useState(() =>
@@ -506,9 +532,14 @@ export const PenthouseTour3D: React.FC<PenthouseTour3DProps> = ({
     </section>
   );
 
-  if (expanded && typeof document !== 'undefined') {
-    return createPortal(tourSection, document.body);
+  if (!portalHost) {
+    return tourSection;
   }
 
-  return tourSection;
+  return (
+    <>
+      <div ref={slotRef} className="tour3d-inline-slot" />
+      {createPortal(tourSection, portalHost)}
+    </>
+  );
 };
