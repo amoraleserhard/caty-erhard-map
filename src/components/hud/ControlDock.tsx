@@ -6,8 +6,9 @@ import { Language, TimeOfDay } from '../../data/listings';
 import { t } from '../../data/i18n';
 import { mapCredit } from './ZoneExplorerPanel';
 import { CityLayers, streets, zones } from '../../data/sanPedroZones';
+import { PRIMARY_AVENUE_NUMBERS } from '../../data/sanPedroCrossings';
 
-export type MapPanel = 'zones' | 'layers' | 'properties' | null;
+export type MapPanel = 'zones' | 'streets' | 'layers' | 'properties' | null;
 
 interface ControlDockProps {
   lang: Language;
@@ -70,12 +71,17 @@ export function ControlDock({
     [`${es ? 'Zonas' : 'Zones'} (${zones.length})`,
       es ? 'Mostrar divisiones de San Pedro' : 'Show zone boundaries in San Pedro',
       layers.zones, () => onToggleLayer('zones')],
+    [es ? 'Glorietas y cruces clave' : 'Key roundabouts & crossings',
+      es ? 'Rotonda de las Calzadas y cruces de referencia' : 'Rotonda de las Calzadas and key intersections',
+      layers.crossings, () => onToggleLayer('crossings')],
+    [es ? `Todas las calles (${streets.length})` : `All streets (${streets.length})`,
+      es
+        ? `Por defecto se ven las ${PRIMARY_AVENUE_NUMBERS.size} avenidas principales; el resto aparece al acercar o aquí`
+        : `Default shows ${PRIMARY_AVENUE_NUMBERS.size} major avenues; others appear on zoom or here`,
+      layers.avenues === 'all', () => onToggleLayer('avenues')],
     [es ? 'Colegios y lugares' : 'Schools and places',
       es ? 'Colegios, parques, plazas y hospitales' : 'Schools, parks, shopping centers and hospitals',
       layers.landmarks, () => onToggleLayer('landmarks')],
-    [es ? 'Calles destacadas' : 'Highlighted streets',
-      es ? `Resaltar las ${streets.length} calles clave` : `Highlight ${streets.length} key streets`,
-      layers.avenues === 'all', () => onToggleLayer('avenues')],
     [es ? 'Propiedades en el mapa' : 'Properties on the map',
       es ? 'Mostrar marcadores de casas y depas' : 'Show markers for houses and apartments',
       showProperties, onToggleProperties],
