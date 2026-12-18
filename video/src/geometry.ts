@@ -64,3 +64,42 @@ export function pen(
   }
   return path[path.length - 1];
 }
+
+// Some boundary streets run outside the traced polygon. Fit the camera to
+// the same crop used by the pen so even those streets remain in view.
+export function deckGeometry(zone: Zone, list: { paths: Path[] }[]) {
+  const box = zone.bboxAerialPx;
+  let margin = 14;
+  while (margin < 256 && list.some((c) => !localPaths(c.paths, box, margin).length)) {
+    margin *= 2;
+  }
+  return {
+    box: {
+      minX: box.minX - margin,
+      maxX: box.maxX + margin,
+      minY: box.minY - margin,
+      maxY: box.maxY + margin,
+      width: box.width + 2 * margin,
+      height: box.height + 2 * margin,
+    },
+    runs: list.map((c) => localPaths(c.paths, box, margin)),
+  };
+}
+
+// Prefer a point on an interior carriageway. Boundary roads may only skirt
+// the polygon, so retain the true midpoint of their longest local run.
+export function streetAnchor(runs: ReturnType<typeof localPaths>, polygon: Path) {
+  for (const run of runs) {
+    for (const fraction of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9]) {
+      const [x, y] = pen(run, fraction);
+      let inside = false;
+      for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+        const [a, b] = polygon[i],
+          [c, d] = polygon[j];
+        if (b > y !== d > y && x < a + ((c - a) * (y - b)) / (d - b)) inside = !inside;
+      }
+      if (inside) return [x, y];
+    }
+  }
+  return pen(runs[0], 0.5);
+}

@@ -1,7 +1,16 @@
 import { Img, staticFile, spring } from 'remotion';
-import { cueFrames, fps, meta, zones, type Cue, type Zone } from './model';
-import { localPaths, pen, points } from './geometry';
-import { ink, paper, ramp } from './theme';
+import {
+  streetTraceFrames,
+  type timeline,
+  cueFrames,
+  fps,
+  meta,
+  zones,
+  type Cue,
+  type Zone,
+} from './model';
+import { deckGeometry, localPaths, pen, points, streetAnchor } from './geometry';
+import { champagne, linen, ink, paper, ramp } from './theme';
 
 const [w, h] = meta.aerialSizePx;
 export const easeCamera = (progress: number) =>
@@ -15,24 +24,77 @@ const polygon = (z: Zone) => 'M' + points(z.polygonAerialPx) + 'Z';
 const plate = `M0 0H${w}V${h}H0Z`;
 const bounds = zones.map(polygon).join('');
 
-// Shared 15-zone architectural cartography palette matching the 3D website map.
-const zonePalette: Record<number, { fill: string; border: string }> = {
-  1: { fill: '#9E3B4A', border: '#E48490' },
-  2: { fill: '#A68C3B', border: '#E4CC76' },
-  3: { fill: '#4668A6', border: '#92B6F0' },
-  4: { fill: '#2D7D56', border: '#70D4A0' },
-  5: { fill: '#964B7A', border: '#E092C2' },
-  6: { fill: '#3880A6', border: '#7CC8EC' },
-  7: { fill: '#6A52A4', border: '#B29AF0' },
-  8: { fill: '#2B8A84', border: '#74DAD2' },
-  9: { fill: '#2B5094', border: '#7CA6F0' },
-  10: { fill: '#8B6240', border: '#DCAC82' },
-  11: { fill: '#7C4A8A', border: '#CC96DC' },
-  12: { fill: '#AE8036', border: '#ECC47A' },
-  13: { fill: '#A44452', border: '#EA8E9A' },
-  14: { fill: '#8B9238', border: '#D6DD7C' },
-  15: { fill: '#2A7A70', border: '#70CEC4' },
-};
+type Plan = ReturnType<typeof timeline>;
+type Runs = ReturnType<typeof localPaths>;
+
+function StreetPills({
+  zone,
+  plan,
+  runs,
+  index,
+  scale,
+  tx,
+  ty,
+  tall,
+}: {
+  zone: Zone;
+  plan: Plan;
+  runs: Runs[];
+  index: number;
+  scale: number;
+  tx: number;
+  ty: number;
+  tall: boolean;
+}) {
+  // Assign the nearest free row in reveal order. Earlier pills never move.
+  const rows = Array.from({ length: 9 }, (_, i) => (tall ? 248 + i * 62 : 180 + i * 82));
+  const left = tall ? 28 : 712;
+  const right = tall ? 1052 : 1500;
+  return (
+    <svg width={tall ? 1080 : 1920} height={tall ? 1920 : 1080} style={{ position: 'absolute' }}>
+      {plan.list.slice(0, index + 1).map(({ streetName }, i) => {
+        const run = runs[i][0];
+        if (!run) return null;
+        const [x, y] = streetAnchor(runs[i], zone.polygonAerialPx);
+        const ax = x * scale + tx,
+          ay = y * scale + ty;
+        const name = streetName
+          .split(' / ')[0]
+          .replace('Antiguo Camino a San Agustín', 'Ant. Camino a San Agustín');
+        const width = Math.min(right - left, name.length * 21 + 48);
+        const cx = Math.max(left + width / 2, Math.min(right - width / 2, ax));
+        rows.sort((a, b) => Math.abs(a - ay) - Math.abs(b - ay));
+        const cy = rows.shift()!;
+        return (
+          <g key={i} opacity={i === index ? 1 : 0.76}>
+            <path d={`M${ax} ${ay} L${cx} ${cy}`} stroke={paper} strokeWidth={3} />
+            <circle cx={ax} cy={ay} r={6} fill={paper} stroke={ink} strokeWidth={2} />
+            <rect
+              x={cx - width / 2}
+              y={cy - 27}
+              width={width}
+              height={54}
+              rx={27}
+              fill={ink}
+              stroke={champagne}
+              strokeWidth={2}
+            />
+            <text
+              x={cx}
+              y={cy + 12}
+              textAnchor="middle"
+              fill={paper}
+              fontSize={36}
+              fontWeight={600}
+            >
+              {name}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
 
 // Label centers in the landscape overview. Leaders terminate on the actual
 // zone centroid, so label widths never alter the geographic position.
@@ -153,7 +215,13 @@ function Trace({
   cue,
   frame,
   scale,
+  clipped,
+  active,
+  traceLength = streetTraceFrames,
 }: {
+  clipped?: Runs;
+  active?: boolean;
+  traceLength?: number;
   zone: Zone;
   cue: Cue;
   frame: number;
@@ -166,19 +234,22 @@ function Trace({
   const top = (zone.zone === 3 ? 32 : 35) / scale;
   const bottom = (zone.zone === 3 ? 106 : 37) / scale;
   const local = cue.paths.filter((path, i) => i === 0 || localPaths([path], box, 15).length);
-  const runs = localPaths(
-    local,
-    {
-      ...box,
-      minX: box.minX - lateral,
-      maxX: box.maxX + lateral,
-      minY: box.minY - top,
-      maxY: box.maxY + bottom,
-    },
-    0,
-  );
-  if (!runs.length) throw new Error('Trazo fuera de la zona: ' + cue.name);
-  const progress = ramp(frame, 0, 57);
+  let runs =
+    clipped ??
+    localPaths(
+      local,
+      {
+        ...box,
+        minX: box.minX - lateral,
+        maxX: box.maxX + lateral,
+        minY: box.minY - top,
+        maxY: box.maxY + bottom,
+      },
+      0,
+    );
+  if (!runs.length) runs = deckGeometry(zone, [cue]).runs[0];
+  if (!runs.length) return null;
+  const progress = ramp(frame, 0, clipped ? traceLength : 57);
   const [cx, cy] = pen(runs[0], progress);
   const pulse = (frame % 29) / 29;
   return (
@@ -186,12 +257,18 @@ function Trace({
       fill="none"
       strokeLinecap="round"
       strokeLinejoin="round"
-      opacity={ramp(frame, 0, 5) * (1 - ramp(frame, cueFrames - 5, cueFrames))}
+      opacity={
+        clipped
+          ? active === false
+            ? 0.65
+            : 1
+          : ramp(frame, 0, 5) * (1 - ramp(frame, cueFrames - 5, cueFrames))
+      }
     >
       {[
-        [27, 0.25, paper],
+        [active ? 18 : 27, active ? 1 : 0.25, active ? champagne : paper],
         [16, 0.8, ink],
-        [9, 1, paper],
+        [active === false ? 6 : 9, 1, active === false ? linen : paper],
       ].map(([width, opacity, color]) => (
         <g key={width} stroke={String(color)} strokeWidth={Number(width) / scale} opacity={opacity}>
           {runs.map(({ path, total }, i) => (
@@ -204,10 +281,12 @@ function Trace({
           ))}
         </g>
       ))}
-      <g transform={`translate(${cx} ${cy}) scale(${1 / scale})`}>
-        <circle r={15 + pulse * 25} stroke={paper} strokeWidth={4} opacity={1 - pulse} />
-        <circle r={14} stroke={ink} strokeWidth={5} fill={paper} />
-      </g>
+      {(!clipped || progress < 1) && (
+        <g transform={`translate(${cx} ${cy}) scale(${1 / scale})`}>
+          <circle r={15 + pulse * 25} stroke={paper} strokeWidth={4} opacity={1 - pulse} />
+          <circle r={14} stroke={ink} strokeWidth={5} fill={paper} />
+        </g>
+      )}
     </g>
   );
 }
@@ -221,7 +300,11 @@ export function Atlas({
   episode,
   cue,
   cueFrame,
+  deck,
+  index,
 }: {
+  deck?: Plan;
+  index: number;
   width: number;
   height: number;
   zone?: Zone;
@@ -232,23 +315,31 @@ export function Atlas({
   cueFrame: number;
 }) {
   const tall = height > width;
-  const box = zone?.bboxAerialPx;
-  const scale0 = width / w;
+  const geometry = zone && deck ? deckGeometry(zone, deck.list) : undefined;
+  const box = geometry?.box ?? zone?.bboxAerialPx;
+  const scale0 = deck && !tall ? 0.38 : width / w;
+  const startX = (width - w * scale0) / 2;
+  const startY = tall ? 242 : deck ? 120 : 0;
   const scale1 = box
     ? Math.min(
-        (tall ? 910 : 890) / box.width,
-        (zone?.zone === 3 ? (tall ? 438 : 550) : tall ? 514 : 623) / box.height,
+        (deck ? (tall ? 960 : 760) : tall ? 910 : 890) / box.width,
+        (deck ? (tall ? 520 : 686) : zone?.zone === 3 ? (tall ? 438 : 550) : tall ? 514 : 623) /
+          box.height,
       )
     : scale0;
   const scale = scale0 + (scale1 - scale0) * focus;
   const tx = box
-    ? Math.min(
-        0,
-        Math.max(width - w * scale1, (tall ? 540 : 1148) - ((box.minX + box.maxX) * scale1) / 2),
-      )
+    ? deck
+      ? (tall ? 540 : 1106) - ((box.minX + box.maxX) * scale1) / 2
+      : Math.min(
+          0,
+          Math.max(width - w * scale1, (tall ? 540 : 1148) - ((box.minX + box.maxX) * scale1) / 2),
+        )
     : 0;
   const ty = box
-    ? (tall ? 516 : 498) - (zone?.zone === 3 ? 26 : 0) - ((box.minY + box.maxY) * scale1) / 2
+    ? (deck ? 494 : tall ? 516 : 498) -
+      (!deck && zone?.zone === 3 ? 26 : 0) -
+      ((box.minY + box.maxY) * scale1) / 2
     : 0;
   const highlight = zone ? focus : ramp(frame, 190, 242);
   const chosen = zone ? [zone] : zones.filter((z) => z.episode === episode);
@@ -261,7 +352,7 @@ export function Atlas({
           height: h,
           transformOrigin: '0 0',
           willChange: 'transform',
-          transform: `translate(${tx * focus}px,${(tall ? 242 : 0) * (1 - focus) + ty * focus}px) scale(${scale})`,
+          transform: `translate(${startX * (1 - focus) + tx * focus}px,${startY * (1 - focus) + ty * focus}px) scale(${scale})`,
         }}
       >
         <Img
@@ -276,7 +367,6 @@ export function Atlas({
         <svg width={w} height={h} style={{ position: 'absolute' }}>
           <path fillRule="evenodd" d={plate + bounds} fill={ink} opacity={0.46 * (1 - highlight)} />
           {zones.map((z) => {
-            const tone = zonePalette[z.zone] ?? { fill: z.color, border: paper };
             const isChosen = chosen.some((c) => c.zone === z.zone);
             const fillOpacity =
               highlight > 0
@@ -288,7 +378,7 @@ export function Atlas({
               <path
                 key={`fill-${z.zone}`}
                 d={polygon(z)}
-                fill={tone.fill}
+                fill={isChosen && highlight ? linen : z.zone % 2 ? ink : linen}
                 fillOpacity={fillOpacity}
               />
             );
@@ -306,33 +396,56 @@ export function Atlas({
               d={bounds}
               stroke={ink}
               strokeWidth={8 / scale}
-              opacity={0.82 * (1 - highlight * 0.6)}
+              opacity={0.82 * (1 - highlight)}
             />
             {zones.map((z) => {
-              const tone = zonePalette[z.zone] ?? { fill: z.color, border: paper };
               return (
                 <path
                   key={`border-${z.zone}`}
                   d={polygon(z)}
-                  stroke={tone.border}
+                  stroke={paper}
                   strokeWidth={3.2 / scale}
-                  opacity={1 - 0.72 * highlight}
+                  opacity={1 - highlight}
                 />
               );
             })}
             {highlight > 0 &&
               chosen.map((z) => {
-                const tone = zonePalette[z.zone] ?? { fill: z.color, border: paper };
                 return (
                   <g key={z.zone} opacity={highlight}>
                     <path d={polygon(z)} stroke={ink} strokeWidth={12 / scale} opacity=".72" />
-                    <path d={polygon(z)} stroke={tone.border} strokeWidth={5.5 / scale} />
-                    <path d={polygon(z)} stroke={paper} strokeWidth={2 / scale} />
+                    <path d={polygon(z)} stroke={paper} strokeWidth={5.5 / scale} />
                   </g>
                 );
               })}
           </g>
-          {zone && cue && <Trace zone={zone} cue={cue} frame={cueFrame} scale={scale} />}
+          {zone &&
+            deck &&
+            geometry &&
+            deck.list
+              .map((_, i) => i)
+              .sort((a, b) => Number(a === index) - Number(b === index))
+              .map((i) => {
+                const street = deck.list[i];
+                const elapsed = frame - deck.traces[i];
+                if (elapsed < 0) return null;
+                return (
+                  <Trace
+                    key={i}
+                    zone={zone}
+                    cue={street}
+                    clipped={geometry.runs[i]}
+                    active={index < 0 ? undefined : index === i}
+                    frame={elapsed}
+                    scale={scale}
+                    traceLength={Math.min(
+                      streetTraceFrames,
+                      (deck.traces[i + 1] ?? deck.labels[0]) - deck.traces[i],
+                    )}
+                  />
+                );
+              })}
+          {!deck && zone && cue && <Trace zone={zone} cue={cue} frame={cueFrame} scale={scale} />}
         </svg>
       </div>
       <div
@@ -340,11 +453,31 @@ export function Atlas({
           position: 'absolute',
           inset: 0,
           background: tall
-            ? 'linear-gradient(180deg,#1f2a44 10%,transparent 15%,transparent 38%, #1f2a44 45%),radial-gradient(ellipse at 50% 29%, transparent 16%, #111d32aa 60%)'
-            : 'radial-gradient(ellipse at center,transparent 38%,rgba(13,24,47,.55) 95%)',
+            ? 'linear-gradient(180deg,#1f2a44 10%,transparent 15%,transparent 38%, #1f2a44 45%),radial-gradient(ellipse at 50% 29%, transparent 16%, #1F2A44aa 60%)'
+            : 'radial-gradient(ellipse at center,transparent 38%,rgba(31,42,68,.55) 95%)',
         }}
       />
-      {focus < 0.25 && (
+      {zone && deck && geometry && index >= 0 && (
+        <StreetPills
+          zone={zone}
+          plan={deck}
+          runs={geometry.runs}
+          {...{ index, scale, tx, ty, tall }}
+        />
+      )}
+      {deck && focus < 0.25 && (
+        <svg width={width} height={height} style={{ position: 'absolute', opacity: 1 - focus * 4 }}>
+          {zones.map(({ zone: id, centerAerialPx: [x, y] }) => (
+            <g key={id} transform={`translate(${startX + x * scale0} ${startY + y * scale0})`}>
+              <circle r={28} fill={paper} stroke={ink} strokeWidth={3} />
+              <text textAnchor="middle" y={12} fontSize={36} fontWeight={700} fill={ink}>
+                {id}
+              </text>
+            </g>
+          ))}
+        </svg>
+      )}
+      {!deck && focus < 0.25 && (
         <Labels tall={tall} episode={episode} highlight={highlight} opacity={1 - focus * 4} />
       )}
     </div>
