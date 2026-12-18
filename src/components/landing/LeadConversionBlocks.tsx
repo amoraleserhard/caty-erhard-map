@@ -350,7 +350,7 @@ export function SellerStrategy({ lang }: Localized) {
   ];
   return <section id="vender" className="landing-section landing-split landing-seller">
     <div>
-      <h2>{es ? 'Cómo acompaña Caty a propietarios desde 1999' : 'How Caty has helped sellers since 1999'}</h2>
+      <h2>{es ? 'Cómo acompaña Caty a propietarios desde los años 90' : 'How Caty has helped sellers since the 1990s'}</h2>
       <ol>{steps.map(([title, text], i) => <li key={title}>
         <span aria-hidden="true">0{i + 1}</span><div><h3>{title}</h3><p>{text}</p></div>
       </li>)}</ol>
