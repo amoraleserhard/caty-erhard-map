@@ -2,15 +2,13 @@ import { useCurrentFrame, useVideoConfig } from 'remotion';
 import type { z } from 'zod';
 import { Atlas, easeCamera } from './Atlas';
 import {
-  cueFrames,
-  cues,
+  timeline,
   cueStart,
   getZone,
   getZoneTalkingPoints,
   meta,
   overviewSchema,
   pad,
-  streetLabelDelayFrames,
   talkingPointCategories,
   talkingPointMeta,
   zoneSchema,
@@ -56,7 +54,8 @@ function Credit({ tall }: { tall: boolean }) {
             marginTop: 8,
           }}
         >
-          Clasificación de 15 zonas y 38 calles creada por Caty Erhard · División oficial municipal: 6 sectores · © Google · © OpenStreetMap
+          Clasificación de 15 zonas y 38 calles creada por Caty Erhard · División oficial municipal:
+          6 sectores · © Google · © OpenStreetMap
         </div>
       </div>
     </div>
@@ -69,32 +68,34 @@ function Avenue({
   total,
   frame,
   tall,
+  length,
 }: {
+  length: number;
   cue: Cue;
   index: number;
   total: number;
   frame: number;
   tall: boolean;
 }) {
-  const labelFrame = Math.max(0, frame - Math.floor(streetLabelDelayFrames / 2));
-  const progress = rise(labelFrame);
+  const progress = rise(frame);
   return (
     <div
       style={{
         position: 'absolute',
         left: tall ? 36 : 68,
-        top: tall ? 811 : '50%',
+        top: tall ? 780 : '50%',
         transform: `translate(${(1 - progress) * -24}px,${tall ? '0' : '-50%'})`,
         opacity:
-          ramp(labelFrame, 0, 10) * (1 - ramp(frame, cueFrames - 6, cueFrames)),
+          ramp(frame, 0, 8) *
+          (index === total - 1 ? 1 : 1 - ramp(frame, Math.max(0, length - 6), length)),
         width: tall ? 1008 : 612,
         background: glass,
         borderTop: rule,
         borderRadius: 14,
-        boxShadow: '0 12px 42px #101a3240',
+        boxShadow: '0 12px 42px #1F2A4440',
         color: paper,
         padding: tall ? '18px 30px 22px' : '40px 42px 46px',
-        height: tall ? 234 : undefined,
+        height: tall ? 266 : undefined,
         boxSizing: 'border-box',
         display: 'flex',
         flexDirection: 'column',
@@ -142,12 +143,6 @@ function Avenue({
   );
 }
 
-/**
- * Post-streets Zone Talking Points / Fact Cards overlay:
- * Appears after all streets of the zone are revealed so Caty can talk through
- * schools, commercial centers, approximate house price ranges, construction era,
- * and today's family profile. Empty slots stay explicitly marked for verification.
- */
 function ZoneFactsCard({
   zone,
   frame,
@@ -291,36 +286,36 @@ function MapFilm({
   zoneId,
   episode,
   showSafeZone,
+  revealStyle = 'deck',
   includeFacts = true,
-}: {
-  zoneId?: number;
+  ...timing
+}: Partial<z.infer<typeof zoneSchema>> & {
   episode: number;
   showSafeZone?: boolean;
-  includeFacts?: boolean;
 }) {
   const frame = useCurrentFrame();
   const { width, height } = useVideoConfig();
   const tall = height > width;
   const zone = zoneId ? getZone(zoneId) : undefined;
   const focus = zone ? easeCamera(ramp(frame, zoomStart, cueStart)) : 0;
-  const list = zone ? cues(zone) : [];
-  const rawIndex = frame < cueStart ? -1 : Math.floor((frame - cueStart) / cueFrames);
-  const factsStart = cueStart + cueFrames * list.length;
-  const showFacts = Boolean(zone && includeFacts && frame >= factsStart);
-  const activeIndex = showFacts ? list.length : rawIndex;
-  const cueFrame = rawIndex >= 0 ? frame - cueStart - rawIndex * cueFrames : 0;
-  const cue = rawIndex >= 0 && rawIndex < list.length ? list[rawIndex] : undefined;
-  const factsFrame = showFacts ? frame - factsStart : 0;
+  const plan = zone ? timeline(zone, revealStyle, { ...timing, includeFacts }) : undefined;
+  const showFacts = Boolean(zone && includeFacts && plan && frame >= plan.factsStart);
+  const index = (plan?.labels.filter((start) => start <= frame).length ?? 0) - 1;
+  const start = plan?.labels[index] ?? 0;
+  const cueFrame = frame - start;
+  const cue = !showFacts ? plan?.list[index] : undefined;
+  const length = (plan?.labels[index + 1] ?? plan?.factsStart ?? plan?.end ?? 0) - start;
+  const factsFrame = showFacts && plan ? frame - plan.factsStart : 0;
   const title = zone
     ? 'ZONA ' +
       pad(zone.zone) +
       ' · ' +
-      zone.shortName.replace(' / ', '\u00A0· ').toLocaleUpperCase('es-MX')
+      zone.shortName.replaceAll(' / ', '\u00A0· ').toLocaleUpperCase('es-MX')
     : '';
   const label = zone ? ramp(frame, zoomStart + 5, zoomStart + 24) : 0;
   const intro = 1 - (zone ? ramp(frame, zoomStart, zoomStart + 8) : 0);
   const headerStyle = {
-    fontSize: 64,
+    fontSize: 60,
     fontWeight: 600,
     lineHeight: 1.05,
     letterSpacing: '-.022em',
@@ -328,7 +323,21 @@ function MapFilm({
   };
   return (
     <Sheet>
-      <Atlas {...{ width, height, zone, frame, focus, episode, list, activeIndex, cueFrame }} />
+      <Atlas
+        {...{
+          width,
+          height,
+          zone,
+          frame,
+          focus,
+          episode,
+          cue,
+          cueFrame,
+          index,
+          showingFacts: showFacts,
+          deck: revealStyle === 'deck' ? plan : undefined,
+        }}
+      />
       <div
         style={{
           position: 'absolute',
@@ -426,7 +435,9 @@ function MapFilm({
           )}
         </div>
       </div>
-      {cue && <Avenue {...{ cue, index: rawIndex, frame: cueFrame, total: list.length, tall }} />}
+      {cue && (
+        <Avenue {...{ cue, index, frame: cueFrame, total: plan!.list.length, tall, length }} />
+      )}
       {zone && showFacts && <ZoneFactsCard zone={zone} frame={factsFrame} tall={tall} />}
       <Credit tall={tall} />
       {showSafeZone && (

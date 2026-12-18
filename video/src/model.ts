@@ -60,16 +60,21 @@ export const fps = 30;
 export const zoomStart = fps * 2;
 export const cueStart = fps * 4.5;
 export const cueFrames = fps * 2.8;
-// Street line reveals first (frames 0..38), and its name label appears immediately
-// right behind the trace (frames 14..26) — one street + name at a time, never two-phase.
-export const streetLineFrames = 38;
+// Paired street-line + immediate name label reveal:
+// Street line traces over 38 frames (~1.27s); its name label appears immediately
+// at frame +14 (~0.47s) — one street + name at a time, NEVER two-phase.
+export const streetTraceFrames = 38;
 export const streetLabelDelayFrames = 14;
 export const factsFrames = fps * 5;
 export const pad = (n: number) => String(n).padStart(2, '0');
 export const zoneSchema = z.object({
   zoneId: z.number().int().min(1).max(zones.length),
+  revealStyle: z.enum(['deck', 'classic']).default('deck'),
+  zoneHoldEndSec: z.number().min(4.5).optional(),
+  streetCueTimesSec: z.array(z.number().nonnegative()).optional(),
+  labelCueTimesSec: z.array(z.number().nonnegative()).optional(),
+  includeFacts: z.boolean().default(true),
   showSafeZone: z.boolean().optional(),
-  includeFacts: z.boolean().optional(),
 });
 export const overviewSchema = z.object({
   episode: z
@@ -90,7 +95,19 @@ export function getZone(id: number) {
   return zone;
 }
 
-export function cues(zone: Zone) {
+export type Style = z.infer<typeof zoneSchema>['revealStyle'];
+type Timing = Partial<
+  Pick<
+    z.infer<typeof zoneSchema>,
+    'zoneHoldEndSec' | 'streetCueTimesSec' | 'labelCueTimesSec' | 'includeFacts'
+  >
+>;
+
+/**
+ * Returns the streets of a zone in the exact order Caty names them in her script.
+ * Zones without a finalized script fall back to their canonical `streetNumbers` list.
+ */
+export function cues(zone: Zone, _style: Style = 'deck') {
   const order = zone.scriptAvenueOrder.length
     ? zone.scriptAvenueOrder
     : zone.streetNumbers.map((streetNumber) => ({
@@ -104,6 +121,7 @@ export function cues(zone: Zone) {
       throw new Error('Falta el trazo de la calle ' + streetNumber);
     return {
       streetNumber,
+      streetName: street.name,
       name: displayName || street.name,
       paths: street.pathsAerialPx,
       approximate: !street.osmMatched,
@@ -112,7 +130,62 @@ export function cues(zone: Zone) {
   });
 }
 export type Cue = ReturnType<typeof cues>[number];
-export const factsStartFrame = (id: number) =>
-  cueStart + cueFrames * cues(getZone(id)).length;
-export const duration = (id: number, includeFacts = true) =>
-  factsStartFrame(id) + (includeFacts ? factsFrames : 0);
+
+export function timeline(zone: Zone, style: Style = 'deck', timing: Timing = {}) {
+  const list = cues(zone, style);
+  const includeFacts = timing.includeFacts ?? true;
+  if (style === 'classic') {
+    const traces = list.map((_, i) => cueStart + i * cueFrames);
+    const labels = traces.map((t) => t + streetLabelDelayFrames);
+    const factsStart = cueStart + list.length * cueFrames;
+    return {
+      list,
+      traces,
+      labels,
+      factsStart,
+      end: factsStart + (includeFacts ? factsFrames : 0),
+    };
+  }
+
+  const baseStart = Math.round((timing.zoneHoldEndSec ?? 4.5) * fps);
+  if (timing.streetCueTimesSec && timing.streetCueTimesSec.length > list.length) {
+    throw new Error('Sobran tiempos de calle para la zona ' + zone.zone);
+  }
+  if (timing.labelCueTimesSec && timing.labelCueTimesSec.length > list.length) {
+    throw new Error('Sobran tiempos de etiqueta para la zona ' + zone.zone);
+  }
+
+  const traces: number[] = [];
+  const labels: number[] = [];
+  for (let i = 0; i < list.length; i++) {
+    const traceSec = timing.streetCueTimesSec?.[i];
+    const traceFrame =
+      traceSec === undefined
+        ? i
+          ? traces[i - 1] + cueFrames
+          : baseStart
+        : Math.round(traceSec * fps);
+    if (traceFrame < (i ? traces[i - 1] + 1 : baseStart)) {
+      throw new Error('Revisa el orden de los tiempos de la zona ' + zone.zone);
+    }
+    traces.push(traceFrame);
+
+    const labelSec = timing.labelCueTimesSec?.[i];
+    const labelFrame =
+      labelSec === undefined
+        ? traceFrame + streetLabelDelayFrames
+        : Math.max(traceFrame, Math.round(labelSec * fps));
+    labels.push(labelFrame);
+  }
+
+  const factsStart = traces.length ? traces[traces.length - 1] + cueFrames : baseStart;
+  return {
+    list,
+    traces,
+    labels,
+    factsStart,
+    end: factsStart + (includeFacts ? factsFrames : 0),
+  };
+}
+export const duration = (id: number, style: Style = 'deck', timing: Timing = {}) =>
+  timeline(getZone(id), style, timing).end;

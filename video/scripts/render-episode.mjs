@@ -1,9 +1,9 @@
 import { bundle } from '@remotion/bundler';
 import { openBrowser, renderMedia, selectComposition } from '@remotion/renderer';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, rename, rm } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rename, rm } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
@@ -16,26 +16,38 @@ const { values } = parseArgs({
   options: {
     episode: { type: 'string' },
     zone: { type: 'string' },
+    'all-zones': { type: 'boolean' },
+    'talking-head': { type: 'string' },
+    'talking-head-preview': { type: 'boolean' },
+    reveal: { type: 'string', default: 'deck' },
     format: { type: 'string' },
   },
 });
 const episode = Number(values.episode);
 const single = values.zone !== undefined;
-const selected = zones.filter((z) =>
-  single ? z.zone === Number(values.zone) : z.episode === episode,
+const all = values['all-zones'];
+const source = values['talking-head'];
+const preview = values['talking-head-preview'];
+const camera = Boolean(source || preview);
+const local = source && !/^https?:\/\//i.test(source) ? resolve(source) : undefined;
+const talkingHeadSrc = local ? 'caty-toma' + extname(local) : source;
+const selected = zones.filter(
+  (z) => all || (single ? z.zone === Number(values.zone) : z.episode === episode),
 );
 if (
   !selected.length ||
-  (single && values.episode !== undefined) ||
+  [single, values.episode !== undefined, all].filter(Boolean).length !== 1 ||
+  !['deck', 'classic'].includes(values.reveal) ||
+  (source !== undefined && (!source || preview)) ||
   (values.format !== undefined && !['16x9', '9x16'].includes(values.format))
 ) {
   throw new Error(
-    'Uso: node video/scripts/render-episode.mjs (--episode N | --zone N) [--format 16x9|9x16]',
+    'Uso: node video/scripts/render-episode.mjs (--episode N | --zone N | --all-zones) [--format 16x9|9x16] [--reveal deck|classic] [--talking-head ruta | --talking-head-preview]',
   );
 }
 const formats = values.format ? [values.format] : ['16x9', '9x16'];
 const jobs = [];
-if (!single && formats.includes('16x9')) {
+if (!single && !all && formats.includes('16x9')) {
   jobs.push(['Overview15Zones-16x9', { episode }, '00-mapa-15-zonas-16x9']);
 }
 for (const { zone, shortName } of selected) {
@@ -49,13 +61,13 @@ for (const { zone, shortName } of selected) {
     .replace(/-+$/, '');
   for (const format of formats) {
     jobs.push([
-      'ZoneReveal-' + format,
-      { zoneId: zone },
-      `${number}-zona-${number}-${slug}-${format}`,
+      (camera ? 'TalkingHeadZone-' : 'ZoneReveal-') + format,
+      { zoneId: zone, revealStyle: values.reveal, ...(source ? { talkingHeadSrc } : {}) },
+      `${number}-zona-${number}-${slug}${preview ? '-guia' : source ? '-camara' : ''}-${format}`,
     ]);
   }
 }
-if (!single)
+if (!single && !all)
   for (const format of formats) {
     jobs.push(['EndCard-' + format, {}, '99-pantalla-final-' + format]);
   }
@@ -73,6 +85,7 @@ const serveUrl = await bundle({
   publicDir: join(root, 'public'),
 });
 try {
+  if (local) await copyFile(local, join(serveUrl, 'public', talkingHeadSrc));
   const puppeteerInstance = await openBrowser('chrome', { browserExecutable });
   try {
     for (const [id, inputProps, name] of jobs) {
@@ -89,7 +102,7 @@ try {
           pixelFormat: 'yuv420p',
           crf: 16,
           imageFormat: 'png',
-          muted: true,
+          muted: !source || !id.startsWith('TalkingHeadZone-'),
           concurrency: 5,
         });
         await rename(outputLocation, join(out, name + '.mp4'));

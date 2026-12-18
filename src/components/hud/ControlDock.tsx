@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import {
-  Compass, Globe2, Layers, List, Minus, Moon, Pause, Play, Plus, RotateCcw, RotateCw, Sun, Sunset,
+  Compass, Globe2, Layers, List, Minus, Moon, Pause, Play, PlayCircle, Plus, RotateCcw, RotateCw, Sun, Sunset,
 } from 'lucide-react';
 import { Language, TimeOfDay } from '../../data/listings';
 import { t } from '../../data/i18n';
@@ -8,7 +8,7 @@ import { mapCredit } from './ZoneExplorerPanel';
 import { CityLayers, streets, zones } from '../../data/sanPedroZones';
 import { PRIMARY_AVENUE_NUMBERS } from '../../data/sanPedroCrossings';
 
-export type MapPanel = 'zones' | 'layers' | 'properties' | null;
+export type MapPanel = 'zones' | 'streets' | 'layers' | 'properties' | null;
 
 interface ControlDockProps {
   lang: Language;
@@ -28,6 +28,7 @@ interface ControlDockProps {
   onReset: (northUp: boolean) => void;
   onToggleTraffic: () => void;
   onToggleTour: () => void;
+  onStartReveal?: () => void;
   onToggleGoogleTiles: () => void;
 }
 
@@ -41,7 +42,7 @@ const nudges = [
 export function ControlDock({
   lang, timeOfDay, showTraffic, layers, onToggleLayer, propertyCount, panel, onPanel,
   showProperties, onToggleProperties, tourActive, hasGoogleTilesKey, useGoogleTiles,
-  onChangeTimeOfDay, onReset, onToggleTraffic, onToggleTour, onToggleGoogleTiles,
+  onChangeTimeOfDay, onReset, onToggleTraffic, onToggleTour, onStartReveal, onToggleGoogleTiles,
 }: ControlDockProps) {
   const copy = t(lang);
   const es = lang === 'es';
@@ -166,6 +167,11 @@ export function ControlDock({
             {tourActive ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
             {tourActive ? tourLabel : es ? 'Recorrido' : 'Tour'}
           </button>
+          {onStartReveal && !tourActive && (
+            <button type="button" onClick={onStartReveal} title={es ? 'Presentación paso a paso por zona (como tu deck)' : 'Step-by-step zone reveal'}>
+              <PlayCircle aria-hidden="true" />{es ? 'Revelar zona' : 'Zone reveal'}
+            </button>
+          )}
         </div>
         {!tourActive && (
           <p className="camera-hint">
