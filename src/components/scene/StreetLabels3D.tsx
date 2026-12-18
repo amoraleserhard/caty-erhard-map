@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Hud } from '@react-three/drei';
 import * as THREE from 'three';
-import { ROAD_LIFT, streets, zones, type Avenue } from '../../data/sanPedroZones';
+import { BADGE_LIFT, ROAD_LIFT, streets, zones, type Avenue } from '../../data/sanPedroZones';
 import { PRIMARY_AVENUE_NUMBERS, sanPedroCrossings } from '../../data/sanPedroCrossings';
 import { listings } from '../../data/ametriaSanPedroListings.json';
 import { terrainHeight } from './LivingCity3D';
@@ -41,49 +41,103 @@ const shortNames: Record<number, string> = {
   38: 'Av. Manuel Clouthier',
 };
 
-// Measure continuous straight runs across OSM vertices, never across path breaks.
-// Retain alternate anchors so a long avenue can be labeled in a neighborhood view.
-function anchors(path: Avenue['pathsWorld3D'][number]) {
-  const points = path.map(([x, y, z]) => new THREE.Vector3(x, y - ROAD_LIFT + 0.28, z));
-  const route = [points[0]];
-  // Equidistant samples keep densely digitized bends from dominating placement.
-  const interval = 6;
-  let next = interval;
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1], b = points[i];
-    const length = Math.hypot(a.x - b.x, a.z - b.z);
+const SEGMENTS = 8;
+const VERTS_PER_LABEL = (SEGMENTS + 1) * 2;
+const TRIS_PER_LABEL = SEGMENTS * 2;
+const SAMPLE_STEP = 4;
+
+interface ResampledPoint {
+  x: number;
+  y: number;
+  z: number;
+  s: number;
+  tx: number;
+  tz: number;
+}
+
+interface AnchorCandidate {
+  points: ResampledPoint[];
+  center: THREE.Vector3;
+  tangent: THREE.Vector3;
+  centerArc: number;
+  minArc: number;
+  maxArc: number;
+  span: number;
+}
+
+// Resample each continuous OSM road path into equidistant centerline stations
+// and measure smooth gently-curved runs so text hugs the exact street geometry.
+function buildAnchors(path: Avenue['pathsWorld3D'][number]): AnchorCandidate[] {
+  if (path.length < 2) return [];
+  const raw = path.map(([x, y, z]) => new THREE.Vector3(x, y - ROAD_LIFT + 0.14, z));
+  const samples: ResampledPoint[] = [{ x: raw[0].x, y: raw[0].y, z: raw[0].z, s: 0, tx: 1, tz: 0 }];
+  let totalArc = 0;
+  let next = SAMPLE_STEP;
+  for (let i = 1; i < raw.length; i++) {
+    const a = raw[i - 1], b = raw[i];
+    const length = Math.hypot(b.x - a.x, b.z - a.z);
+    if (length < 1e-4) continue;
     while (next <= length) {
-      route.push(new THREE.Vector3().lerpVectors(a, b, next / length));
-      next += interval;
+      const t = next / length;
+      totalArc += SAMPLE_STEP;
+      samples.push({
+        x: a.x + (b.x - a.x) * t,
+        y: a.y + (b.y - a.y) * t,
+        z: a.z + (b.z - a.z) * t,
+        s: totalArc,
+        tx: 1,
+        tz: 0,
+      });
+      next += SAMPLE_STEP;
     }
     next -= length;
   }
-  const steps = route.length - 1;
-  const candidates = [];
-  for (let i = 1; i < steps; i += 2) {
-    const center = route[i];
-    const tangent = new THREE.Vector3();
-    const direction = new THREE.Vector3();
-    let span = 0;
-    for (let r = 1; r <= Math.min(i, steps - i, 42); r++) {
-      direction.subVectors(route[i + r], route[i - r]).setY(0);
-      const distance = direction.length();
-      if (distance < 0.96 * 2 * r * interval) break;
-      direction.normalize();
-      const tolerance = Math.max(0.65, distance * 0.025);
-      let straight = true;
-      for (let k = i - r; k <= i + r; k++) {
-        const p = route[k];
-        if (Math.abs((p.x - center.x) * direction.z - (p.z - center.z) * direction.x) > tolerance) {
-          straight = false;
-          break;
-        }
-      }
-      if (!straight) break;
-      tangent.copy(direction);
-      span = distance;
+  const n = samples.length;
+  if (n < 3) return [];
+
+  // Smooth local unit tangents across neighbors so curved letters never kink.
+  for (let i = 0; i < n; i++) {
+    const prev = samples[Math.max(0, i - 2)];
+    const curr = samples[Math.min(n - 1, i + 2)];
+    const dx = curr.x - prev.x;
+    const dz = curr.z - prev.z;
+    const len = Math.hypot(dx, dz) || 1;
+    samples[i].tx = dx / len;
+    samples[i].tz = dz / len;
+  }
+
+  const candidates: AnchorCandidate[] = [];
+  for (let i = 1; i < n - 1; i += 2) {
+    const mid = samples[i];
+    let leftIdx = i;
+    let rightIdx = i;
+    const maxRadius = Math.min(i, n - 1 - i, 44);
+    for (let r = 1; r <= maxRadius; r++) {
+      const a = samples[i - r];
+      const b = samples[i + r];
+      // Allow gentle road curves while rejecting sharp bends or hairpins.
+      const dotL = samples[i - r + 1].tx * a.tx + samples[i - r + 1].tz * a.tz;
+      const dotR = samples[i + r - 1].tx * b.tx + samples[i + r - 1].tz * b.tz;
+      const dotCenterL = mid.tx * a.tx + mid.tz * a.tz;
+      const dotCenterR = mid.tx * b.tx + mid.tz * b.tz;
+      if (dotL < 0.94 || dotR < 0.94 || dotCenterL < 0.78 || dotCenterR < 0.78) break;
+      leftIdx = i - r;
+      rightIdx = i + r;
     }
-    if (span) candidates.push({ center, tangent, span });
+    const minArc = samples[leftIdx].s;
+    const maxArc = samples[rightIdx].s;
+    const span = maxArc - minArc;
+    if (span >= SAMPLE_STEP * 2) {
+      candidates.push({
+        points: samples,
+        center: new THREE.Vector3(mid.x, mid.y, mid.z),
+        tangent: new THREE.Vector3(mid.tx, 0, mid.tz),
+        centerArc: mid.s,
+        minArc,
+        maxArc,
+        span,
+      });
+    }
   }
   return candidates;
 }
@@ -96,6 +150,30 @@ function nearCrossing(center: THREE.Vector3) {
   return false;
 }
 
+// Interpolate exact road centerline point & unit tangent at arc-length `arc`.
+function sampleRouteAt(
+  points: ResampledPoint[],
+  arc: number,
+  outPos: THREE.Vector3,
+  outTan: THREE.Vector2,
+) {
+  const maxIdx = points.length - 1;
+  const f = THREE.MathUtils.clamp(arc / SAMPLE_STEP, 0, maxIdx);
+  const idx = Math.min(Math.floor(f), maxIdx - 1);
+  const frac = f - idx;
+  const a = points[idx];
+  const b = points[idx + 1];
+  outPos.set(
+    a.x + (b.x - a.x) * frac,
+    a.y + (b.y - a.y) * frac,
+    a.z + (b.z - a.z) * frac,
+  );
+  const tx = a.tx + (b.tx - a.tx) * frac;
+  const tz = a.tz + (b.tz - a.tz) * frac;
+  const len = Math.hypot(tx, tz) || 1;
+  outTan.set(tx / len, tz / len);
+}
+
 // Give signature primary avenues first choice, then shorter streets. Long boulevards have more fallback positions.
 const routes = streets.map(street => ({
   number: street.number,
@@ -104,7 +182,7 @@ const routes = streets.map(street => ({
   zones: new Set(zones.filter(z => z.streetNumbers.includes(street.number)).map(z => z.zone)),
   name: (shortNames[street.number] ?? street.name.split(' / ')[0]).replace('Calzada ', 'Calz. ').toUpperCase(),
   anchors: street.pathsWorld3D
-    .flatMap(anchors)
+    .flatMap(buildAnchors)
     .filter(a => !nearCrossing(a.center))
     .sort((a, b) => b.span - a.span),
 })).sort((a, b) => Number(b.primary) - Number(a.primary) || a.rank - b.rank || a.anchors.length - b.anchors.length);
@@ -116,21 +194,25 @@ function createAtlas() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = atlasSize;
   const ctx = canvas.getContext('2d')!;
-  ctx.font = '700 62px Montserrat, Arial, sans-serif';
+  ctx.font = '700 58px Montserrat, Arial, sans-serif';
+  ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
-  ctx.lineWidth = 14;
+  ctx.lineWidth = 13;
   ctx.strokeStyle = '#1F2A44';
   ctx.fillStyle = '#F7F3EC';
   const entries = routes.map(({ name }, i) => {
-    const x = i % 2 * atlasSize / 2;
+    const x = (i % 2) * (atlasSize / 2);
     const y = Math.floor(i / 2) * rowHeight;
     const width = Math.min(atlasSize / 2 - 32, Math.ceil(ctx.measureText(name).width));
-    ctx.strokeText(name, x + 16, y + 73, width);
-    ctx.fillText(name, x + 16, y + 73, width);
+    const midY = y + rowHeight * 0.5;
+    ctx.strokeText(name, x + 16, midY, width);
+    ctx.fillText(name, x + 16, midY, width);
     return {
-      aspect: (width + 32) / rowHeight,
-      u0: x / atlasSize, u1: (x + width + 32) / atlasSize,
-      v0: 1 - (y + rowHeight - 14) / atlasSize, v1: 1 - (y + 6) / atlasSize,
+      aspect: (width + 32) / (rowHeight - 20),
+      u0: x / atlasSize,
+      u1: (x + width + 32) / atlasSize,
+      v0: 1 - (y + rowHeight - 10) / atlasSize,
+      v1: 1 - (y + 10) / atlasSize,
     };
   });
   const texture = new THREE.CanvasTexture(canvas);
@@ -139,26 +221,38 @@ function createAtlas() {
   return { entries, texture };
 }
 
-// Batch all the pavement quads into one draw. Each vertex carries its tier's fade.
+// Batch all road-hugging curved label strips into a single draw call.
 function createBatch() {
-  const count = routes.length * 2;
-  const positions = new THREE.BufferAttribute(new Float32Array(count * 12), 3);
-  const uvs = new THREE.BufferAttribute(new Float32Array(count * 8), 2);
-  const colors = new THREE.BufferAttribute(new Float32Array(count * 16).fill(1), 4);
+  const maxLabels = routes.length * 2;
+  const positions = new THREE.BufferAttribute(new Float32Array(maxLabels * VERTS_PER_LABEL * 3), 3);
+  const uvs = new THREE.BufferAttribute(new Float32Array(maxLabels * VERTS_PER_LABEL * 2), 2);
+  const colors = new THREE.BufferAttribute(new Float32Array(maxLabels * VERTS_PER_LABEL * 4).fill(1), 4);
+  const indices: number[] = [];
+  for (let l = 0; l < maxLabels; l++) {
+    const base = l * VERTS_PER_LABEL;
+    for (let s = 0; s < SEGMENTS; s++) {
+      const bl = base + s * 2;
+      const tl = bl + 1;
+      const br = bl + 2;
+      const tr = bl + 3;
+      indices.push(bl, br, tl, tl, br, tr);
+    }
+  }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', positions);
   geometry.setAttribute('uv', uvs);
   geometry.setAttribute('color', colors);
-  geometry.setIndex(Array.from({ length: count }, (_, i) => [0, 1, 2, 2, 1, 3].map(k => i * 4 + k)).flat());
-  const boxes = Array.from({ length: count + zones.length + crossingAnchors.length }, () => ({
+  geometry.setIndex(indices);
+  const boxes = Array.from({ length: maxLabels + zones.length + crossingAnchors.length }, () => ({
     bounds: new THREE.Box2(),
     vertices: Array.from({ length: 4 }, () => new THREE.Vector2()),
   }));
-  const corners = Array.from({ length: 4 }, () => new THREE.Vector3());
+  const stripVerts = Array.from({ length: VERTS_PER_LABEL }, () => new THREE.Vector3());
   return {
-    geometry, positions, uvs, colors, boxes, corners,
+    geometry, positions, uvs, colors, boxes, stripVerts,
     pinScreens: pins.map(() => new THREE.Vector2()), showProperties: false,
     right: new THREE.Vector3(), point: new THREE.Vector3(), screen: new THREE.Vector2(),
+    samplePos: new THREE.Vector3(), sampleTan: new THREE.Vector2(),
     projection: new THREE.Matrix4(), previous: new THREE.Matrix4(),
     width: 0, height: 0, showZones: false, showAllStreets: false, focusZone: undefined as number | undefined,
     atlas: null as THREE.Texture | null, ground: undefined as ReturnType<typeof terrainHeight>,
@@ -167,7 +261,7 @@ function createBatch() {
 
 // Use the projected quad edges as separating axes. Axis-aligned bounds alone
 // would reject parallel diagonal streets even when there is ample space.
-const nextCorner = [1, 3, 0, 2]; // bottom left → bottom right → top right → top left
+const nextCorner = [1, 3, 0, 2]; // bottom left -> bottom right -> top right -> top left
 function separated(a: THREE.Vector2[], b: THREE.Vector2[]) {
   for (let i = 0; i < 4; i++) {
     const p = a[i], q = a[nextCorner[i]];
@@ -203,8 +297,8 @@ export function StreetLabels3D({
   const batch = useMemo(createBatch, []);
   useEffect(() => {
     let cancelled = false;
-    if (!document.fonts.check('700 62px Montserrat')) {
-      document.fonts.load('700 62px Montserrat').then(() => {
+    if (!document.fonts.check('700 58px Montserrat')) {
+      document.fonts.load('700 58px Montserrat').then(() => {
         if (!cancelled) setAtlas(createAtlas());
       }).catch(() => {}); // Keep the fallback lettering offline.
     }
@@ -215,7 +309,10 @@ export function StreetLabels3D({
 
   useFrame(({ camera, size }) => {
     camera.updateMatrixWorld();
-    const { geometry, positions, colors, uvs, boxes, corners, point, right, screen, projection } = batch;
+    const {
+      geometry, positions, colors, uvs, boxes, stripVerts,
+      point, right, screen, samplePos, sampleTan, projection,
+    } = batch;
     projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     if (batch.previous.equals(projection) && batch.width === size.width && batch.height === size.height &&
         batch.atlas === atlas.texture && batch.showZones === showZones &&
@@ -259,15 +356,26 @@ export function StreetLabels3D({
         vertices[k].set(screen.x + (k & 1 ? pad : -pad), screen.y + (k & 2 ? pad : -pad));
       }
     }
-    const badgeRadius = 15; // Plus 2px of clearance in separated().
+    // Reserve space for the visible zone number + name pill so street names stay clear.
+    const zoneRx = size.width < 768 ? 34 : 64;
+    const zoneRy = size.width < 768 ? 17 : 22;
     if (showZones) for (const zone of zones) {
-      point.fromArray(zone.centerWorld3D).applyMatrix4(projection);
+      const [zx, zy, zz] = zone.centerWorld3D;
+      const badgeY = (ground ? ground(zx, zz) : zy - BADGE_LIFT) + BADGE_LIFT + 1.5;
+      point.set(zx, badgeY, zz).applyMatrix4(projection);
       if (Math.abs(point.z) > 1) continue;
       screen.set(point.x * size.width / 2, point.y * size.height / 2);
       const { bounds, vertices } = boxes[occupied++];
-      bounds.makeEmpty().expandByPoint(screen).expandByScalar(badgeRadius);
+      bounds.makeEmpty().expandByPoint(
+        new THREE.Vector2(screen.x - zoneRx, screen.y - zoneRy),
+      ).expandByPoint(
+        new THREE.Vector2(screen.x + zoneRx, screen.y + zoneRy),
+      );
       for (let k = 0; k < 4; k++) {
-        vertices[k].set(screen.x + (k & 1 ? badgeRadius : -badgeRadius), screen.y + (k & 2 ? badgeRadius : -badgeRadius));
+        vertices[k].set(
+          screen.x + (k & 1 ? zoneRx : -zoneRx),
+          screen.y + (k & 2 ? zoneRy : -zoneRy),
+        );
       }
     }
 
@@ -278,39 +386,71 @@ export function StreetLabels3D({
       if (routeAlpha <= 0.01) continue;
       const entry = atlas.entries[i];
       let first: THREE.Vector3 | undefined;
-      // Retry the best pin-obstructed candidate only when no clear run fits.
       let fallback = -1;
       for (let j = 0; j <= route.anchors.length; j++) {
         const retry = j === route.anchors.length;
         if (retry && (fallback < 0 || first)) break;
-        const { center, tangent, span } = route.anchors[retry ? fallback : j];
-        if (first && first.distanceToSquared(center) < 550 ** 2) continue;
+        const candidate = route.anchors[retry ? fallback : j];
+        const { points: routePts, center, tangent, centerArc, minArc, maxArc, span } = candidate;
+        if (first && first.distanceToSquared(center) < 520 ** 2) continue;
         point.copy(center).applyMatrix4(projection);
         if (Math.abs(point.x) > 1 || Math.abs(point.y) > 1 || Math.abs(point.z) > 1) continue;
         const distance = camera.position.distanceTo(center);
         const units = distance / focal;
         const facing = right.dot(tangent);
-        const elevation = Math.max(0.4, (camera.position.y - center.y) / distance);
-        const height = (route.primary ? 30 - 6 * overview : 27) * units;
-        const width = height * entry.aspect * (1 - 0.28 * overview);
-        if (span < Math.min(width * 0.7, 85)) continue;
-        // Reverse both axes (a half turn about Y) whenever the road runs right to left.
+        const elevation = Math.max(0.45, (camera.position.y - center.y) / distance);
+        // Tighter, crisper lettering sits snugly along the street ribbon rather than floating wide.
+        const height = (route.primary ? 22 - 4 * overview : 19) * units;
+        const width = height * entry.aspect * (1 - 0.16 * overview);
+        const halfWidth = width * 0.5;
+        // Require the label to fit cleanly on the actual street polyline without overhanging.
+        if (span < Math.min(width * 0.82, 72)) continue;
+        const availableLeft = centerArc - minArc;
+        const availableRight = maxArc - centerArc;
+        if (availableLeft < halfWidth * 0.65 || availableRight < halfWidth * 0.65) continue;
+
         const sign = facing < 0 ? -1 : 1;
-        const halfX = sign * width * 0.5;
-        const halfZ = sign * height * 0.4 / THREE.MathUtils.lerp(1, elevation, facing ** 2);
-        const y = ground ? ground(center.x, center.z) + 0.16 : center.y;
+        const halfW = (height * 0.34) / Math.max(0.58, THREE.MathUtils.lerp(1, elevation, facing ** 2));
         const { bounds: box, vertices } = boxes[occupied];
         box.makeEmpty();
-        for (let k = 0; k < 4; k++) {
-          const x = k & 1 ? halfX : -halfX, z = k & 2 ? -halfZ : halfZ;
-          corners[k].set(center.x + tangent.x * x - tangent.z * z, y, center.z + tangent.z * x + tangent.x * z);
-          point.copy(corners[k]).applyMatrix4(projection);
-          box.expandByPoint(vertices[k].set(point.x * size.width / 2, point.y * size.height / 2));
+        let outOfDepth = false;
+        for (let c = 0; c <= SEGMENTS; c++) {
+          const u = c / SEGMENTS;
+          const arc = THREE.MathUtils.clamp(centerArc + sign * (u - 0.5) * width, minArc, maxArc);
+          sampleRouteAt(routePts, arc, samplePos, sampleTan);
+          const nx = sign * sampleTan.y;
+          const nz = -sign * sampleTan.x;
+          const bx = samplePos.x - nx * halfW;
+          const bz = samplePos.z - nz * halfW;
+          const tx = samplePos.x + nx * halfW;
+          const tz = samplePos.z + nz * halfW;
+          const by = ground ? ground(bx, bz) + 0.14 : samplePos.y;
+          const ty = ground ? ground(tx, tz) + 0.14 : samplePos.y;
+          const vBot = stripVerts[c * 2].set(bx, by, bz);
+          const vTop = stripVerts[c * 2 + 1].set(tx, ty, tz);
+
+          point.copy(vBot).applyMatrix4(projection);
+          if (Math.abs(point.z) > 1) { outOfDepth = true; break; }
+          const sxB = point.x * size.width / 2;
+          const syB = point.y * size.height / 2;
+          box.expandByPoint(screen.set(sxB, syB));
+          if (c === 0) vertices[0].set(sxB, syB);
+          else if (c === SEGMENTS) vertices[1].set(sxB, syB);
+
+          point.copy(vTop).applyMatrix4(projection);
+          if (Math.abs(point.z) > 1) { outOfDepth = true; break; }
+          const sxT = point.x * size.width / 2;
+          const syT = point.y * size.height / 2;
+          box.expandByPoint(screen.set(sxT, syT));
+          if (c === 0) vertices[2].set(sxT, syT);
+          else if (c === SEGMENTS) vertices[3].set(sxT, syT);
         }
-        box.expandByScalar(3);
+        if (outOfDepth) continue;
+        box.expandByScalar(2.5);
         if (box.min.x < -size.width / 2 || box.max.x > size.width / 2 ||
             box.min.y < -size.height / 2 + Math.min(155, size.height * 0.17) ||
             box.max.y > size.height / 2 - Math.min(140, size.height * 0.16)) continue;
+
         let clash = false;
         for (let n = 0; n < occupied; n++) {
           const other = boxes[n];
@@ -330,12 +470,20 @@ export function StreetLabels3D({
           }
           if (clash) continue;
         }
-        for (let k = 0; k < 4; k++) {
-          const v = count * 4 + k;
-          const p = corners[k];
-          positions.setXYZ(v, p.x, p.y, p.z);
-          uvs.setXY(v, k & 1 ? entry.u1 : entry.u0, k & 2 ? entry.v1 : entry.v0);
-          colors.setW(v, routeAlpha);
+        const baseVertex = count * VERTS_PER_LABEL;
+        for (let c = 0; c <= SEGMENTS; c++) {
+          const u = c / SEGMENTS;
+          const uCoord = entry.u0 + (entry.u1 - entry.u0) * u;
+          const vb = baseVertex + c * 2;
+          const vt = vb + 1;
+          const pb = stripVerts[c * 2];
+          const pt = stripVerts[c * 2 + 1];
+          positions.setXYZ(vb, pb.x, pb.y, pb.z);
+          positions.setXYZ(vt, pt.x, pt.y, pt.z);
+          uvs.setXY(vb, uCoord, entry.v0);
+          uvs.setXY(vt, uCoord, entry.v1);
+          colors.setW(vb, routeAlpha);
+          colors.setW(vt, routeAlpha);
         }
         occupied++;
         count++;
@@ -343,7 +491,7 @@ export function StreetLabels3D({
         first = center;
       }
     }
-    geometry.setDrawRange(0, count * 6);
+    geometry.setDrawRange(0, count * TRIS_PER_LABEL * 3);
     positions.needsUpdate = colors.needsUpdate = uvs.needsUpdate = true;
   });
 

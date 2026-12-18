@@ -1568,19 +1568,52 @@ dialog:not(.lightbox) { border-radius: var(--ce-radius-lg); box-shadow: var(--ce
   box-shadow: var(--ce-shadow-card);
 }
 .zone-marker {
-  width: 34px;
-  height: 34px;
-  font-size: 16px;
-  color: var(--ce-navy);
-  background: var(--ce-ivory);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: auto;
+  height: auto;
+  padding: 3px 9px 3px 3px;
+  color: var(--ce-ivory);
+  background: rgb(31 42 68 / 90%);
+  backdrop-filter: blur(6px);
+  border: 1.5px solid var(--zone-border, var(--ce-gold));
+  box-shadow: 0 3px 12px rgb(15 22 38 / 38%);
+  transition: transform 160ms ease, opacity 160ms ease, border-color 160ms ease, background-color 160ms ease;
 }
+.zone-badge-num {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--zone-fill, var(--ce-navy));
+  border: 1.5px solid var(--ce-ivory);
+  color: var(--ce-ivory);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1;
+}
+.zone-badge-name {
+  display: block;
+  color: var(--ce-ivory);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -.01em;
+  text-align: left;
+  white-space: pre;
+  pointer-events: none;
+}
+.zone-marker[data-dimmed="true"] { opacity: .78; }
 /* Property dots move to avoid nearby labels. Their empty projection wrappers
    must not intercept clicks at the original coordinates. */
 .map-scene div:has(> div > [data-property-id]),
 .map-scene div:has(> [data-property-id]) { pointer-events: none; }
 .map-scene [data-property-id] { pointer-events: auto; }
 /* Increase the touch area without moving the map's projected labels. */
-.map-scene :is(.zone-marker, .landmark-marker, .avenue-marker, [data-property-id], button.group)::after {
+.map-scene :is(.landmark-marker, .avenue-marker, [data-property-id], button.group)::after {
   content: "";
   position: absolute;
   top: 50%;
@@ -1593,24 +1626,32 @@ dialog:not(.lightbox) { border-radius: var(--ce-radius-lg); box-shadow: var(--ce
 .zone-marker[data-highlight="true"], .zone-marker:focus-visible {
   background: var(--ce-navy);
   color: var(--ce-ivory);
-  outline: 2px solid var(--ce-ivory);
-  outline-offset: 2px;
+  border-color: var(--ce-ivory);
+  outline: 2px solid var(--zone-border, var(--ce-gold));
+  outline-offset: 1px;
+  opacity: 1;
+  transform: scale(1.05);
 }
-.zone-marker span, .landmark-marker span, .avenue-marker span {
+.zone-marker[data-highlight="true"] .zone-badge-name,
+.zone-marker:focus-visible .zone-badge-name {
+  max-width: 210px;
+  white-space: normal;
+  font-size: 12px;
+}
+.landmark-marker span, .avenue-marker span {
   display: none;
   position: absolute;
-  bottom: calc(100% + 8px);
+  bottom: calc(100% + 4px);
   width: max-content;
-  max-width: 240px;
-  padding: 7px 12px;
+  max-width: 220px;
+  padding: 5px 10px;
   background: var(--ce-navy);
   color: var(--ce-ivory);
-  font-size: 14px;
+  font-size: 12px;
   border-radius: var(--ce-radius-sm);
   box-shadow: var(--ce-shadow-card);
   pointer-events: none;
 }
-.zone-marker:is([data-highlight="true"], :focus-visible) span,
 :is(.landmark-marker, .avenue-marker):is(:hover, :focus-visible, [aria-pressed="true"]) span { display: block; }
 .landmark-marker { width: 22px; height: 22px; }
 .landmark-marker::before {
@@ -1621,15 +1662,16 @@ dialog:not(.lightbox) { border-radius: var(--ce-radius-lg); box-shadow: var(--ce
   transform: rotate(45deg);
 }
 .landmark-marker span { border-bottom: 1px solid var(--ce-gold); }
-.avenue-marker { width: 13px; height: 13px; border-color: var(--ce-ivory); }
+.avenue-marker { width: 10px; height: 10px; border-color: var(--ce-ivory); }
 .avenue-marker[data-expanded="true"] { width: auto; height: auto; border-radius: var(--ce-radius-pill); }
 .avenue-marker[data-expanded="true"] span {
   display: block;
   position: static;
-  padding: 5px 11px;
-  max-width: 190px;
+  padding: 3px 9px;
+  max-width: 165px;
   border-radius: inherit;
-  font-size: 13px;
+  font-size: 11.5px;
+  line-height: 1.2;
 }
 .avenue-marker[aria-pressed="true"] span { color: var(--ce-navy); background: var(--ce-ivory); }
 
@@ -2174,11 +2216,13 @@ dialog:not(.lightbox) { border-radius: var(--ce-radius-lg); box-shadow: var(--ce
   .zone-panel-toggle span { white-space: nowrap; }
   /* In portrait, the north-up view puts all 15 zones across the short axis.
      Raise the projected label wrapper above property dots, below the HUD. */
+  .zone-marker { padding: 2px 6px 2px 2px; gap: 3px; }
+  .zone-badge-num { width: 17px; height: 17px; font-size: 9.5px; }
+  .zone-badge-name { max-width: 74px; font-size: 8.8px; line-height: 1.1; }
   .map-app[data-north-up="true"] .map-scene div:has(> div > .zone-marker) { z-index: 21 !important; }
-  .map-app[data-north-up="true"] .zone-marker { width: 24px; height: 24px; font-size: 13px; }
-  /* Adjacent zones can be less than 22px apart in this view. Keep their
-     invisible margins from stealing taps on the next visible number. */
-  .map-app[data-north-up="true"] .zone-marker::after { pointer-events: none; }
+  .map-app[data-north-up="true"] .zone-marker { padding: 2px; gap: 0; }
+  .map-app[data-north-up="true"] .zone-marker:not([data-highlight="true"]) .zone-badge-name { display: none; }
+  .map-app[data-north-up="true"] .zone-marker[data-highlight="true"] { padding: 3px 8px 3px 3px; gap: 5px; }
   .zone-panel-toggle svg:last-child, #property-toggle svg { display: none; }
   .zone-panel-toggle[aria-expanded="true"] svg:first-child { display: none; }
   .zone-panel-toggle[aria-expanded="true"] svg:last-child { display: block; }

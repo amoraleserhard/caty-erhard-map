@@ -15,6 +15,25 @@ const polygon = (z: Zone) => 'M' + points(z.polygonAerialPx) + 'Z';
 const plate = `M0 0H${w}V${h}H0Z`;
 const bounds = zones.map(polygon).join('');
 
+// Shared 15-zone architectural cartography palette matching the 3D website map.
+const zonePalette: Record<number, { fill: string; border: string }> = {
+  1: { fill: '#9E3B4A', border: '#E48490' },
+  2: { fill: '#A68C3B', border: '#E4CC76' },
+  3: { fill: '#4668A6', border: '#92B6F0' },
+  4: { fill: '#2D7D56', border: '#70D4A0' },
+  5: { fill: '#964B7A', border: '#E092C2' },
+  6: { fill: '#3880A6', border: '#7CC8EC' },
+  7: { fill: '#6A52A4', border: '#B29AF0' },
+  8: { fill: '#2B8A84', border: '#74DAD2' },
+  9: { fill: '#2B5094', border: '#7CA6F0' },
+  10: { fill: '#8B6240', border: '#DCAC82' },
+  11: { fill: '#7C4A8A', border: '#CC96DC' },
+  12: { fill: '#AE8036', border: '#ECC47A' },
+  13: { fill: '#A44452', border: '#EA8E9A' },
+  14: { fill: '#8B9238', border: '#D6DD7C' },
+  15: { fill: '#2A7A70', border: '#70CEC4' },
+};
+
 // Label centers in the landscape overview. Leaders terminate on the actual
 // zone centroid, so label widths never alter the geographic position.
 const anchors = [
@@ -256,6 +275,24 @@ export function Atlas({
         />
         <svg width={w} height={h} style={{ position: 'absolute' }}>
           <path fillRule="evenodd" d={plate + bounds} fill={ink} opacity={0.46 * (1 - highlight)} />
+          {zones.map((z) => {
+            const tone = zonePalette[z.zone] ?? { fill: z.color, border: paper };
+            const isChosen = chosen.some((c) => c.zone === z.zone);
+            const fillOpacity =
+              highlight > 0
+                ? isChosen
+                  ? 0.26 * highlight + 0.24 * (1 - highlight)
+                  : 0.24 * (1 - highlight)
+                : 0.24;
+            return (
+              <path
+                key={`fill-${z.zone}`}
+                d={polygon(z)}
+                fill={tone.fill}
+                fillOpacity={fillOpacity}
+              />
+            );
+          })}
           {highlight > 0 && (
             <path
               fillRule="evenodd"
@@ -268,23 +305,32 @@ export function Atlas({
             <path
               d={bounds}
               stroke={ink}
-              strokeWidth={6 / scale}
-              opacity={0.66 * (1 - highlight)}
+              strokeWidth={8 / scale}
+              opacity={0.82 * (1 - highlight * 0.6)}
             />
-            <path
-              d={bounds}
-              stroke={paper}
-              strokeWidth={2.5 / scale}
-              opacity={1 - 0.79 * highlight}
-            />
+            {zones.map((z) => {
+              const tone = zonePalette[z.zone] ?? { fill: z.color, border: paper };
+              return (
+                <path
+                  key={`border-${z.zone}`}
+                  d={polygon(z)}
+                  stroke={tone.border}
+                  strokeWidth={3.2 / scale}
+                  opacity={1 - 0.72 * highlight}
+                />
+              );
+            })}
             {highlight > 0 &&
-              chosen.map((z) => (
-                <g key={z.zone} opacity={highlight}>
-                  <path d={polygon(z)} stroke={paper} strokeWidth={14 / scale} opacity=".18" />
-                  <path d={polygon(z)} stroke={paper} strokeWidth={5 / scale} />
-                  <path d={polygon(z)} stroke="#A88B5C" strokeWidth={1.5 / scale} />
-                </g>
-              ))}
+              chosen.map((z) => {
+                const tone = zonePalette[z.zone] ?? { fill: z.color, border: paper };
+                return (
+                  <g key={z.zone} opacity={highlight}>
+                    <path d={polygon(z)} stroke={ink} strokeWidth={12 / scale} opacity=".72" />
+                    <path d={polygon(z)} stroke={tone.border} strokeWidth={5.5 / scale} />
+                    <path d={polygon(z)} stroke={paper} strokeWidth={2 / scale} />
+                  </g>
+                );
+              })}
           </g>
           {zone && cue && <Trace zone={zone} cue={cue} frame={cueFrame} scale={scale} />}
         </svg>
