@@ -605,6 +605,16 @@ export const App: React.FC = () => {
           </SceneErrorBoundary>
         </div>
 
+        {view === 'map' && sceneReady && !sceneFailed && (
+          <div className="map-watermark" aria-hidden="true">
+            <div className="map-watermark-inner">
+              <span className="map-watermark-seal">CE</span>
+              <span className="map-watermark-name">CATY ERHARD</span>
+              <span className="map-watermark-sub">SAN PEDRO GARZA GARCÍA · @CATYERHARD</span>
+            </div>
+          </div>
+        )}
+
         {view === 'map' && !sceneReady && !sceneFailed && (
           <div className="map-loader" role="status">
             <img className="ce-logo" src={import.meta.env.BASE_URL + 'assets/brand/caty-logo-on-dark.png'} alt="Caty Erhard" />

@@ -142,7 +142,7 @@ export function ZoneExplorerPanel({ focus, onFocusCity, open, onToggle, onTower,
                   setListing(false);
                   onFocusCity({ zone: z });
                 }}>
-                  <b>{z.zone}</b>{z.shortName}
+                  <b style={{ backgroundColor: z.fillColor, borderColor: z.borderColor, color: '#F7F3EC' }}>{z.zone}</b>{z.shortName}
                 </button>
               </li>
             ))}
