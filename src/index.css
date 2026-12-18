@@ -2197,6 +2197,186 @@ dialog:not(.lightbox) { border-radius: var(--ce-radius-lg); box-shadow: var(--ce
   .zone-quiz header { gap: 6px; }
   .quiz-choices button { font-size: 16px; padding: 14px; }
 }
+
+/* Editorial Caty Erhard + CE monogram repeating watermark over the 3D map */
+.map-watermark {
+  position: absolute;
+  inset: 0 var(--inset) 0 0;
+  z-index: 21;
+  pointer-events: none;
+  user-select: none;
+  overflow: hidden;
+  transition: right var(--slide);
+}
+
+.map-watermark-pattern {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.30;
+}
+
+.map-watermark-center {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) rotate(-12deg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  opacity: 0.44;
+  text-align: center;
+  white-space: nowrap;
+  filter: drop-shadow(0 2px 10px rgba(31, 42, 68, 0.72));
+}
+
+.map-watermark-seal {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.map-watermark-rule {
+  display: block;
+  width: clamp(44px, 7vw, 108px);
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, var(--ce-gold), transparent);
+}
+
+.map-watermark-monogram {
+  display: grid;
+  place-items: center;
+  width: clamp(56px, 6.2vw, 82px);
+  height: clamp(56px, 6.2vw, 82px);
+  border-radius: 50%;
+  border: 2px solid var(--ce-gold);
+  box-shadow: inset 0 0 0 3px rgba(31, 42, 68, 0.38), inset 0 0 0 4px rgba(247, 243, 236, 0.48);
+  background: rgba(31, 42, 68, 0.34);
+  color: var(--ce-ivory);
+  font: 600 clamp(22px, 2.5vw, 33px)/1 var(--ce-font);
+  letter-spacing: -0.04em;
+}
+
+.map-watermark-name {
+  color: var(--ce-ivory);
+  font: 600 clamp(28px, 4.4vw, 62px)/1.05 var(--ce-font);
+  letter-spacing: 0.28em;
+  padding-left: 0.28em;
+  text-shadow:
+    0 1px 0 rgba(31, 42, 68, 0.85),
+    0 2px 14px rgba(31, 42, 68, 0.78);
+}
+
+.map-watermark-sub {
+  color: var(--ce-sand);
+  font: 600 clamp(10px, 1.1vw, 14px)/1.2 var(--ce-font);
+  letter-spacing: 0.24em;
+  padding-left: 0.24em;
+  text-shadow: 0 1px 8px rgba(31, 42, 68, 0.88);
+}
+
+@media (max-width: 767px) {
+  .map-watermark-pattern { opacity: 0.26; }
+  .map-watermark-center { opacity: 0.40; gap: 5px; }
+  .map-watermark-name { letter-spacing: 0.20em; padding-left: 0.20em; }
+}
+
+@media print {
+  .map-watermark { display: none; }
+}
+
+/* Roundabout & iconic crossing callouts (always offset cleanly from the junction) */
+.crossing-callout {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px 5px 8px;
+  border-radius: var(--ce-radius-pill);
+  border: 1px solid var(--ce-gold);
+  background: rgba(31, 42, 68, 0.90);
+  color: var(--ce-ivory);
+  font-family: var(--ce-font);
+  box-shadow: 0 4px 14px rgba(15, 22, 38, 0.42);
+  white-space: nowrap;
+  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+
+.crossing-callout:hover,
+.crossing-callout[aria-pressed="true"] {
+  background: var(--ce-ivory);
+  color: var(--ce-navy);
+  border-color: var(--ce-navy);
+  transform: translateY(-1px);
+}
+
+.crossing-callout .crossing-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 2px solid var(--ce-gold);
+  background: transparent;
+  flex: none;
+}
+
+.crossing-callout[data-kind="crossing"] .crossing-dot {
+  border-radius: 2px;
+  transform: rotate(45deg);
+  width: 7px;
+  height: 7px;
+}
+
+.crossing-callout .crossing-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  line-height: 1.15;
+}
+
+.crossing-callout strong {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.crossing-callout small {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--ce-sand);
+}
+
+.crossing-callout:hover small,
+.crossing-callout[aria-pressed="true"] small {
+  color: var(--ce-ink);
+}
+
+.crossing-callout[data-expanded="false"] {
+  padding: 6px;
+  border-width: 1.5px;
+  box-shadow: 0 0 0 2px rgba(247, 243, 236, 0.72), 0 4px 12px rgba(15, 22, 38, 0.48);
+}
+
+.crossing-callout[data-expanded="false"] .crossing-dot {
+  width: 11px;
+  height: 11px;
+  border-width: 2.2px;
+}
+
+.crossing-callout[data-expanded="false"] .crossing-text {
+  display: none;
+}
+
+.crossing-callout[data-expanded="false"]:hover,
+.crossing-callout[data-expanded="false"]:focus-visible {
+  padding: 5px 11px 5px 8px;
+}
+
+.crossing-callout[data-expanded="false"]:hover .crossing-text,
+.crossing-callout[data-expanded="false"]:focus-visible .crossing-text {
+  display: flex;
+}
 @media (max-width: 370px) {
   .map-tools [aria-expanded], .zone-panel .zone-panel-toggle { padding: 0 7px; font-size: 12px; }
   .zone-panel-toggle[aria-expanded="false"] svg { display: none; }

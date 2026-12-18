@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { Html, Line } from '@react-three/drei';
 import { Vector3 } from 'three';
 import { Avenue, avenuePoint, CityFocus, ROAD_LIFT, streets, zones } from '../../data/sanPedroZones';
+import { sanPedroCrossings } from '../../data/sanPedroCrossings';
 import type { Vec3 } from '../../types/scene';
 import { terrainHeight } from './LivingCity3D';
 
@@ -11,10 +12,35 @@ interface AvenueProps {
   onFocusCity: (focus: CityFocus) => void;
 }
 
+function isNearRoundabout(x: number, z: number) {
+  return sanPedroCrossings.some(
+    c => c.kind === 'roundabout' && Math.hypot(x - c.worldPos[0], z - c.worldPos[2]) < c.radius + 20
+  );
+}
+
+function clearAvenueAnchor(avenue: Avenue, zone?: typeof zones[number]): Vec3 {
+  const initial = avenuePoint(avenue, zone);
+  if (!isNearRoundabout(initial[0], initial[2])) return initial;
+  // Pick the nearest vertex along the avenue that is safely outside every roundabout.
+  let best = initial;
+  let bestDist = Infinity;
+  for (const path of avenue.pathsWorld3D) {
+    for (const pt of path) {
+      if (isNearRoundabout(pt[0], pt[2])) continue;
+      const d = Math.hypot(pt[0] - initial[0], pt[2] - initial[2]);
+      if (d < bestDist) {
+        bestDist = d;
+        best = pt;
+      }
+    }
+  }
+  return best;
+}
+
 function labelFor(avenue: Avenue, focus: CityFocus | null) {
   const local = focus?.zone.streetNumbers.includes(avenue.number);
   const zone = local && focus ? focus.zone : zones.find(z => z.streetNumbers.includes(avenue.number))!;
-  const [x, y, z] = avenuePoint(avenue, local ? zone : undefined);
+  const [x, y, z] = clearAvenueAnchor(avenue, local ? zone : undefined);
   return { avenue, zone, local, anchor: new Vector3(x, y + 1, z), button: null as HTMLButtonElement | null };
 }
 
@@ -86,6 +112,14 @@ export function AvenuesOverlay3D({ all, showZones, ...props }: AvenueProps & { a
     if (clock.elapsedTime - lastCheck.current < 0.08) return;
     lastCheck.current = clock.elapsedTime;
     const occupied: { x: number; y: number; w: number; h: number }[] = [];
+    // Never place an avenue marker on top of a roundabout or iconic crossing.
+    for (const crossing of sanPedroCrossings) {
+      point.fromArray(crossing.worldPos).project(camera);
+      if (Math.abs(point.z) > 1) continue;
+      const x = point.x * size.width / 2, y = -point.y * size.height / 2;
+      const pad = crossing.kind === 'roundabout' ? (crossing.featured ? 56 : 34) : 22;
+      occupied.push({ x, y, w: pad, h: pad });
+    }
     if (showZones) for (const zone of zones) {
       point.fromArray(zone.centerWorld3D).project(camera);
       if (Math.abs(point.z) > 1) continue;

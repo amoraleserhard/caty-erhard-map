@@ -11,7 +11,9 @@ import { landingT, t } from './data/i18n';
 import { CameraPreset, CameraPresetKey, SceneManifest } from './types/scene';
 import { SceneErrorBoundary } from './components/scene/SceneErrorBoundary';
 import { TopBrandBar } from './components/hud/TopBrandBar';
+import { MapWatermark } from './components/hud/MapWatermark';
 import { CityFocus, CityLayers, focusCamera, Landmark, municipio, zones } from './data/sanPedroZones';
+import type { SanPedroCrossing } from './data/sanPedroCrossings';
 import { ZoneExplorerPanel } from './components/hud/ZoneExplorerPanel';
 import { AmetriaPropertyModal } from './components/drawer/AmetriaPropertyModal';
 import type { AmetriaListing } from './components/scene/AmetriaListingsLayer3D';
@@ -187,6 +189,7 @@ export const App: React.FC = () => {
     zones: !initialLink.towerId,
     avenues: 'off',
     landmarks: false,
+    crossings: !initialLink.towerId,
   });
   const [hoveredTower, setHoveredTower] = useState<TowerId | null>(null);
   const [activePreset, setActivePreset] = useState<CameraPresetKey | 'north' | null>(() =>
@@ -296,7 +299,7 @@ export const App: React.FC = () => {
       if (!fromSidebar) setPanel(null);
       setPreview(fromSidebar);
       setCityFocus(null);
-      setLayers({ zones: false, avenues: 'off', landmarks: false });
+      setLayers({ zones: false, avenues: 'off', landmarks: false, crossings: false });
       const defaultUnit = unitId ?? getListingsForTower(towerId)[0]?.id ?? null;
       setTourActive(false);
       setHighlightedHouseId(null);
@@ -313,7 +316,12 @@ export const App: React.FC = () => {
     (preset: CameraPresetKey | 'north') => {
       setPreview(null);
       setCityFocus(null);
-      setLayers({ zones: preset === 'municipio' || preset === 'north', avenues: 'off', landmarks: false });
+      setLayers({
+        zones: preset === 'municipio' || preset === 'north',
+        avenues: 'off',
+        landmarks: false,
+        crossings: preset === 'municipio' || preset === 'north' || preset === 'overview',
+      });
       setHoveredTower(null);
       setTourActive(false);
       setSelectedTower(null);
@@ -334,10 +342,11 @@ export const App: React.FC = () => {
     setActivePreset(null);
     setCityFocus(focus);
     setLayers(prev => ({
-      zones: prev.zones || (!focus.avenue && !focus.landmark),
+      zones: prev.zones || (!focus.avenue && !focus.landmark && !focus.crossing),
       // Selecting one street shows its zone's routes without enabling all 38.
       avenues: prev.avenues === 'all' ? 'all' : focus.avenue ? 'zone' : 'off',
       landmarks: !!focus.landmark || prev.landmarks,
+      crossings: !!focus.crossing || prev.crossings,
     }));
     setCameraTrigger(n => n + 1);
   }, []);
@@ -388,6 +397,11 @@ export const App: React.FC = () => {
     if (zone) handleFocus({ zone, landmark });
   }, [handleFocus, handleSelectTower]);
 
+  const handleSelectCrossing = useCallback((crossing: SanPedroCrossing) => {
+    const zone = zones.find(z => z.zone === crossing.zone) ?? zones[0];
+    handleFocus({ zone, crossing });
+  }, [handleFocus]);
+
   const handleToggleLayer = (layer: keyof CityLayers) => {
     setLayers(prev => {
       if (layer !== 'avenues') return { ...prev, [layer]: !prev[layer] };
@@ -401,7 +415,7 @@ export const App: React.FC = () => {
       setPanel(null);
       setPreview(null);
       setCityFocus(null);
-      setLayers({ zones: false, avenues: 'off', landmarks: false });
+      setLayers({ zones: false, avenues: 'off', landmarks: false, crossings: false });
       setSelectedTower(null);
       setSelectedUnitId(null);
       setActivePreset(null);
@@ -587,6 +601,7 @@ export const App: React.FC = () => {
                   focus={cityFocus}
                   onFocusCity={handleFocus}
                   onLandmark={handleLandmark}
+                  onSelectCrossing={handleSelectCrossing}
                   cameraTrigger={cameraTrigger}
                   showTraffic={showTraffic}
                   tourActive={tourActive}
@@ -604,6 +619,8 @@ export const App: React.FC = () => {
             )}
           </SceneErrorBoundary>
         </div>
+
+        <MapWatermark visible={view === 'map' && sceneReady && !sceneFailed && !tourActive} />
 
         {view === 'map' && !sceneReady && !sceneFailed && (
           <div className="map-loader" role="status">
@@ -628,7 +645,7 @@ export const App: React.FC = () => {
 
           {view === 'map' && !selectedTower && !tourActive && (
             <ZoneExplorerPanel
-              key={cityFocus?.landmark?.id ?? cityFocus?.zone.zone ?? 'city'}
+              key={cityFocus?.crossing?.id ?? cityFocus?.landmark?.id ?? cityFocus?.zone.zone ?? 'city'}
               focus={cityFocus}
               lang={lang}
               onOpenQuiz={openQuiz}

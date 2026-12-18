@@ -3,17 +3,41 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { Hud } from '@react-three/drei';
 import * as THREE from 'three';
 import { ROAD_LIFT, streets, zones, type Avenue } from '../../data/sanPedroZones';
+import { PRIMARY_AVENUE_NUMBERS, sanPedroCrossings } from '../../data/sanPedroCrossings';
 import { listings } from '../../data/ametriaSanPedroListings.json';
 import { terrainHeight } from './LivingCity3D';
 
 // Match the listing layer's unshifted pin positions. Hover labels and filters can
 // change independently, so these are preferences, never hard exclusions.
 const pins = listings.map(({ worldPos: [x, y, z] }) => new THREE.Vector3(x, y + 3.2, z));
-const primary = new Set([1, 3, 4, 9, 10, 11, 13, 17, 18, 19, 27, 38]);
+const crossingAnchors = sanPedroCrossings.map(c => ({
+  pos: new THREE.Vector3(...c.worldPos),
+  worldClearance: c.kind === 'roundabout' ? c.radius + 14 : 10,
+  minPad: c.kind === 'roundabout' ? (c.featured ? 15 : 11) : 8,
+  isRoundabout: c.kind === 'roundabout',
+  radius: c.radius,
+}));
+// Signature avenues placed first so Calzada del Valle and San Pedro's key arteries
+// always win road-label placement at default city-wide overview.
+const priorityRank: Record<number, number> = {
+  18: 1, // Calzada del Valle
+  17: 2, // Calzada San Pedro
+  4: 3,  // Av. José Vasconcelos
+  13: 4, // Av. Gómez Morín
+  9: 5,  // Av. Alfonso Reyes
+  10: 6, // Av. Ricardo Margáin
+  1: 7,  // Av. Lázaro Cárdenas
+  27: 8, // Av. Morones Prieto
+  19: 9, // Av. Humberto Lobo
+  11: 10, // Av. Roberto Garza Sada
+  38: 11, // Av. Manuel J. Clouthier
+};
 const shortNames: Record<number, string> = {
   4: 'Av. Vasconcelos',
   6: 'Ant. Camino a San Agustín Ote.',
   7: 'Ant. Camino a San Agustín Pte.',
+  17: 'Calz. San Pedro',
+  18: 'Calz. del Valle',
   38: 'Av. Manuel Clouthier',
 };
 
@@ -64,12 +88,26 @@ function anchors(path: Avenue['pathsWorld3D'][number]) {
   return candidates;
 }
 
-// Give shorter streets first choice. Long boulevards have more fallback positions.
+// Keep road labels clear of roundabouts and iconic crossings in world space.
+function nearCrossing(center: THREE.Vector3) {
+  for (const c of crossingAnchors) {
+    if (Math.hypot(center.x - c.pos.x, center.z - c.pos.z) < c.worldClearance) return true;
+  }
+  return false;
+}
+
+// Give signature primary avenues first choice, then shorter streets. Long boulevards have more fallback positions.
 const routes = streets.map(street => ({
-  primary: primary.has(street.number),
+  number: street.number,
+  primary: PRIMARY_AVENUE_NUMBERS.has(street.number),
+  rank: priorityRank[street.number] ?? 99,
+  zones: new Set(zones.filter(z => z.streetNumbers.includes(street.number)).map(z => z.zone)),
   name: (shortNames[street.number] ?? street.name.split(' / ')[0]).replace('Calzada ', 'Calz. ').toUpperCase(),
-  anchors: street.pathsWorld3D.flatMap(anchors).sort((a, b) => b.span - a.span),
-})).sort((a, b) => Number(b.primary) - Number(a.primary) || a.anchors.length - b.anchors.length);
+  anchors: street.pathsWorld3D
+    .flatMap(anchors)
+    .filter(a => !nearCrossing(a.center))
+    .sort((a, b) => b.span - a.span),
+})).sort((a, b) => Number(b.primary) - Number(a.primary) || a.rank - b.rank || a.anchors.length - b.anchors.length);
 
 const atlasSize = 2048;
 const rowHeight = 100;
@@ -112,7 +150,7 @@ function createBatch() {
   geometry.setAttribute('uv', uvs);
   geometry.setAttribute('color', colors);
   geometry.setIndex(Array.from({ length: count }, (_, i) => [0, 1, 2, 2, 1, 3].map(k => i * 4 + k)).flat());
-  const boxes = Array.from({ length: count + zones.length }, () => ({
+  const boxes = Array.from({ length: count + zones.length + crossingAnchors.length }, () => ({
     bounds: new THREE.Box2(),
     vertices: Array.from({ length: 4 }, () => new THREE.Vector2()),
   }));
@@ -122,7 +160,7 @@ function createBatch() {
     pinScreens: pins.map(() => new THREE.Vector2()), showProperties: false,
     right: new THREE.Vector3(), point: new THREE.Vector3(), screen: new THREE.Vector2(),
     projection: new THREE.Matrix4(), previous: new THREE.Matrix4(),
-    width: 0, height: 0, showZones: false,
+    width: 0, height: 0, showZones: false, showAllStreets: false, focusZone: undefined as number | undefined,
     atlas: null as THREE.Texture | null, ground: undefined as ReturnType<typeof terrainHeight>,
   };
 }
@@ -144,7 +182,17 @@ function separated(a: THREE.Vector2[], b: THREE.Vector2[]) {
   return false;
 }
 
-export function StreetLabels3D({ showZones, showProperties }: { showZones: boolean; showProperties: boolean }) {
+export function StreetLabels3D({
+  showZones,
+  showProperties,
+  showAllStreets = false,
+  focusZone,
+}: {
+  showZones: boolean;
+  showProperties: boolean;
+  showAllStreets?: boolean;
+  focusZone?: number;
+}) {
   const scene = useThree(state => state.scene);
   const [ground, setGround] = useState<ReturnType<typeof terrainHeight>>();
   useLayoutEffect(() => {
@@ -171,16 +219,22 @@ export function StreetLabels3D({ showZones, showProperties }: { showZones: boole
     projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     if (batch.previous.equals(projection) && batch.width === size.width && batch.height === size.height &&
         batch.atlas === atlas.texture && batch.showZones === showZones &&
-        batch.showProperties === showProperties && batch.ground === ground) return;
+        batch.showProperties === showProperties && batch.showAllStreets === showAllStreets &&
+        batch.focusZone === focusZone && batch.ground === ground) return;
     batch.previous.copy(projection);
     batch.width = size.width;
     batch.height = size.height;
     batch.showZones = showZones;
     batch.showProperties = showProperties;
+    batch.showAllStreets = showAllStreets;
+    batch.focusZone = focusZone;
     batch.atlas = atlas.texture;
     batch.ground = ground;
     right.setFromMatrixColumn(camera.matrixWorld, 0);
-    const secondary = 1 - THREE.MathUtils.smoothstep(camera.position.y, 320, 520);
+    // Default overview shows only the 11 major avenues. Secondary streets fade in smoothly on zoom
+    // (below y=460) or appear immediately on demand when "Todas las calles (38)" is turned on.
+    const secondaryZoom = 1 - THREE.MathUtils.smoothstep(camera.position.y, 280, 460);
+    const secondary = showAllStreets ? 1 : secondaryZoom;
     const overview = THREE.MathUtils.smoothstep(camera.position.y, 400, 1350);
     const focal = size.height * camera.projectionMatrix.elements[5] / 2;
     let occupied = 0, count = 0;
@@ -188,6 +242,22 @@ export function StreetLabels3D({ showZones, showProperties }: { showZones: boole
     if (showProperties) for (const pin of pins) {
       point.copy(pin).applyMatrix4(projection);
       if (Math.abs(point.z) <= 1) batch.pinScreens[pinCount++].set(point.x * size.width / 2, point.y * size.height / 2);
+    }
+    // Always reserve screen space around every roundabout (at all altitudes) and around
+    // iconic crossings once zoomed in, so no street label ever covers a roundabout or active crossing.
+    for (const crossing of crossingAnchors) {
+      if (!crossing.isRoundabout && camera.position.y >= 860) continue;
+      point.copy(crossing.pos).applyMatrix4(projection);
+      if (Math.abs(point.z) > 1) continue;
+      screen.set(point.x * size.width / 2, point.y * size.height / 2);
+      const dist = camera.position.distanceTo(crossing.pos);
+      const projectedRadius = crossing.isRoundabout ? (crossing.radius * focal) / Math.max(dist, 1) + 5 : 0;
+      const pad = Math.max(crossing.minPad, projectedRadius);
+      const { bounds, vertices } = boxes[occupied++];
+      bounds.makeEmpty().expandByPoint(screen).expandByScalar(pad);
+      for (let k = 0; k < 4; k++) {
+        vertices[k].set(screen.x + (k & 1 ? pad : -pad), screen.y + (k & 2 ? pad : -pad));
+      }
     }
     const badgeRadius = 15; // Plus 2px of clearance in separated().
     if (showZones) for (const zone of zones) {
@@ -203,7 +273,9 @@ export function StreetLabels3D({ showZones, showProperties }: { showZones: boole
 
     for (let i = 0; i < routes.length; i++) {
       const route = routes[i];
-      if (!route.primary && !secondary) break;
+      const inFocusedZone = focusZone !== undefined && route.zones.has(focusZone) && camera.position.y < 760;
+      const routeAlpha = route.primary ? 1 : inFocusedZone ? Math.max(secondary, 0.92) : secondary;
+      if (routeAlpha <= 0.01) continue;
       const entry = atlas.entries[i];
       let first: THREE.Vector3 | undefined;
       // Retry the best pin-obstructed candidate only when no clear run fits.
@@ -226,7 +298,7 @@ export function StreetLabels3D({ showZones, showProperties }: { showZones: boole
         const sign = facing < 0 ? -1 : 1;
         const halfX = sign * width * 0.5;
         const halfZ = sign * height * 0.4 / THREE.MathUtils.lerp(1, elevation, facing ** 2);
-        const y = ground ? ground(center.x, center.z) + 0.28 : center.y;
+        const y = ground ? ground(center.x, center.z) + 0.16 : center.y;
         const { bounds: box, vertices } = boxes[occupied];
         box.makeEmpty();
         for (let k = 0; k < 4; k++) {
@@ -263,7 +335,7 @@ export function StreetLabels3D({ showZones, showProperties }: { showZones: boole
           const p = corners[k];
           positions.setXYZ(v, p.x, p.y, p.z);
           uvs.setXY(v, k & 1 ? entry.u1 : entry.u0, k & 2 ? entry.v1 : entry.v0);
-          colors.setW(v, route.primary ? 1 : secondary);
+          colors.setW(v, routeAlpha);
         }
         occupied++;
         count++;
