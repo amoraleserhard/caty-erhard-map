@@ -1675,60 +1675,6 @@ dialog:not(.lightbox) { border-radius: var(--ce-radius-lg); box-shadow: var(--ce
 }
 .avenue-marker[aria-pressed="true"] span { color: var(--ce-navy); background: var(--ce-ivory); }
 
-/* Centered anti-screenshot brand watermark across the 3D map.
-   z-index 9 keeps it above the 3D WebGL map canvas & fills/streets so every
-   screenshot carries Caty's mark, while staying behind interactive zone pills & HUD. */
-.map-watermark {
-  position: absolute;
-  inset: 0 var(--inset) 0 0;
-  z-index: 9;
-  display: grid;
-  place-items: center;
-  pointer-events: none;
-  user-select: none;
-  overflow: hidden;
-  transition: right var(--slide);
-}
-.map-watermark-inner {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  transform: rotate(-14deg);
-  text-align: center;
-  padding-inline: 16px;
-}
-.map-watermark-seal {
-  display: grid;
-  place-items: center;
-  width: clamp(38px, 4vw, 56px);
-  height: clamp(38px, 4vw, 56px);
-  border-radius: 50%;
-  border: 1.5px solid rgb(168 139 92 / 46%);
-  color: rgb(247 243 236 / 36%);
-  font: 600 clamp(15px, 1.65vw, 22px)/1 var(--ce-font);
-  letter-spacing: -.04em;
-  text-shadow: 0 1px 10px rgb(31 42 68 / 46%);
-  box-shadow: 0 1px 12px rgb(31 42 68 / 22%);
-}
-.map-watermark-name {
-  font: 600 clamp(26px, 4.5vw, 66px)/1.05 var(--ce-font);
-  letter-spacing: .24em;
-  text-indent: .24em;
-  color: rgb(247 243 236 / 31%);
-  -webkit-text-stroke: 1px rgb(31 42 68 / 30%);
-  text-shadow: 0 2px 18px rgb(31 42 68 / 42%);
-  white-space: nowrap;
-}
-.map-watermark-sub {
-  font: 500 clamp(9px, 1vw, 14px)/1.2 var(--ce-font);
-  letter-spacing: .28em;
-  text-indent: .28em;
-  color: rgb(230 217 198 / 32%);
-  text-shadow: 0 1px 10px rgb(31 42 68 / 44%);
-  white-space: nowrap;
-}
-
 .zone-panel ol button {
   padding: 10px 16px;
   border-bottom: 1px solid var(--ce-sand);
@@ -2227,7 +2173,7 @@ dialog:not(.lightbox) { border-radius: var(--ce-radius-lg); box-shadow: var(--ce
 }
 .property-sidebar header button, .property-filters button, .property-actions button { min-width: 44px; min-height: 44px; }
 .map-app[data-view="map"] .shortlist-dock { bottom: var(--footer-space); }
-.map-app:has(.zone-panel[data-open="true"]) .shortlist-dock { display: none; }
+.map-app:has(.zone-panel[data-open="true"], .street-legend-panel[data-open="true"]) .shortlist-dock { display: none; }
 .shortlist-toggle, .shortlist-quick-wa { min-height: 44px; }
 .map-app[data-drawer="true"] .masthead-right { display: none; }
 @media (pointer: coarse), (max-width: 767px) {
@@ -2277,15 +2223,13 @@ dialog:not(.lightbox) { border-radius: var(--ce-radius-lg); box-shadow: var(--ce
   .map-app[data-north-up="true"] .zone-marker { padding: 2px; gap: 0; }
   .map-app[data-north-up="true"] .zone-marker:not([data-highlight="true"]) .zone-badge-name { display: none; }
   .map-app[data-north-up="true"] .zone-marker[data-highlight="true"] { padding: 3px 8px 3px 3px; gap: 5px; }
-  .map-watermark-name { font-size: clamp(22px, 7.2vw, 34px); letter-spacing: .18em; text-indent: .18em; }
-  .map-watermark-sub { font-size: 9px; letter-spacing: .18em; text-indent: .18em; }
   .zone-panel-toggle svg:last-child, #property-toggle svg { display: none; }
   .zone-panel-toggle[aria-expanded="true"] svg:first-child { display: none; }
   .zone-panel-toggle[aria-expanded="true"] svg:last-child { display: block; }
   #layer-menu, #zone-panel-content { font-size: 15px; }
   #zone-panel-content:has(.zone-detail) { max-height: min(34dvh, 100dvh - var(--panel-top) - var(--footer-space)); }
   .property-sidebar:has([data-active="true"]) { top: auto; height: min(42dvh, 100dvh - var(--panel-top) - var(--footer-space)); }
-  .map-app:has(.property-sidebar, #layer-menu, .zone-panel[data-open="true"]) :is(.shortlist-dock, .camera-nudges) { display: none; }
+  .map-app:has(.property-sidebar, #layer-menu, .zone-panel[data-open="true"], .street-legend-panel[data-open="true"]) :is(.shortlist-dock, .camera-nudges) { display: none; }
   .map-footer { padding-inline: 8px; }
   .map-controls { font-size: 12px; padding: 3px; gap: 2px; width: min(100%, 450px); border-radius: 20px; }
   .map-controls .map-segment { flex: auto; border-radius: 16px; }
@@ -2296,6 +2240,101 @@ dialog:not(.lightbox) { border-radius: var(--ce-radius-lg); box-shadow: var(--ce
   .zone-quiz { max-height: 96dvh; }
   .zone-quiz header { gap: 6px; }
   .quiz-choices button { font-size: 16px; padding: 14px; }
+}
+
+@media print {
+  .map-watermark { display: none; }
+}
+
+/* Roundabout & iconic crossing callouts (always offset cleanly from the junction) */
+.crossing-callout {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px 5px 8px;
+  border-radius: var(--ce-radius-pill);
+  border: 1px solid var(--ce-gold);
+  background: rgba(31, 42, 68, 0.90);
+  color: var(--ce-ivory);
+  font-family: var(--ce-font);
+  box-shadow: 0 4px 14px rgba(15, 22, 38, 0.42);
+  white-space: nowrap;
+  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+
+.crossing-callout:hover,
+.crossing-callout[aria-pressed="true"] {
+  background: var(--ce-ivory);
+  color: var(--ce-navy);
+  border-color: var(--ce-navy);
+  transform: translateY(-1px);
+}
+
+.crossing-callout .crossing-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 2px solid var(--ce-gold);
+  background: transparent;
+  flex: none;
+}
+
+.crossing-callout[data-kind="crossing"] .crossing-dot {
+  border-radius: 2px;
+  transform: rotate(45deg);
+  width: 7px;
+  height: 7px;
+}
+
+.crossing-callout .crossing-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  line-height: 1.15;
+}
+
+.crossing-callout strong {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.crossing-callout small {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--ce-sand);
+}
+
+.crossing-callout:hover small,
+.crossing-callout[aria-pressed="true"] small {
+  color: var(--ce-ink);
+}
+
+.crossing-callout[data-expanded="false"] {
+  padding: 6px;
+  border-width: 1.5px;
+  box-shadow: 0 0 0 2px rgba(247, 243, 236, 0.72), 0 4px 12px rgba(15, 22, 38, 0.48);
+}
+
+.crossing-callout[data-expanded="false"] .crossing-dot {
+  width: 11px;
+  height: 11px;
+  border-width: 2.2px;
+}
+
+.crossing-callout[data-expanded="false"] .crossing-text {
+  display: none;
+}
+
+.crossing-callout[data-expanded="false"]:hover,
+.crossing-callout[data-expanded="false"]:focus-visible {
+  padding: 5px 11px 5px 8px;
+}
+
+.crossing-callout[data-expanded="false"]:hover .crossing-text,
+.crossing-callout[data-expanded="false"]:focus-visible .crossing-text {
+  display: flex;
 }
 @media (max-width: 370px) {
   .map-tools [aria-expanded], .zone-panel .zone-panel-toggle { padding: 0 7px; font-size: 12px; }
@@ -2312,4 +2351,428 @@ dialog:not(.lightbox) { border-radius: var(--ce-radius-lg); box-shadow: var(--ce
   .camera-nudges { bottom: calc(100% - 6px); }
   .property-sidebar { overflow: auto; }
   .property-results { flex-shrink: 0; }
+}
+
+/* Single centered editorial watermark ("Caty Erhard") */
+.map-watermark {
+  position: absolute;
+  inset: var(--panel-top) var(--inset) var(--footer-space) 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  user-select: none;
+  transition: right var(--slide), opacity 280ms ease;
+}
+
+.map-app[data-view="landing"] .map-watermark,
+.map-app[data-view="videos"] .map-watermark {
+  display: none;
+}
+
+.map-watermark-lockup {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 0 24px;
+  text-align: center;
+}
+
+.map-watermark-name {
+  font-family: var(--ce-font);
+  font-weight: 600;
+  font-size: clamp(1.75rem, 4.4vw, 4.15rem);
+  line-height: 1.05;
+  letter-spacing: 0.3em;
+  padding-left: 0.3em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: rgba(247, 243, 236, 0.38);
+  -webkit-text-stroke: 0.7px rgba(247, 243, 236, 0.30);
+  text-shadow:
+    0 2px 18px rgba(15, 22, 38, 0.46),
+    0 0 2px rgba(31, 42, 68, 0.40);
+}
+
+.map-watermark[data-time="day"] .map-watermark-name {
+  color: rgba(247, 243, 236, 0.44);
+  -webkit-text-stroke: 0.75px rgba(31, 42, 68, 0.25);
+  text-shadow:
+    0 2px 20px rgba(15, 22, 38, 0.56),
+    0 1px 4px rgba(15, 22, 38, 0.46);
+}
+
+.map-watermark[data-time="evening"] .map-watermark-name {
+  color: rgba(247, 243, 236, 0.33);
+  -webkit-text-stroke: 0.65px rgba(230, 217, 198, 0.26);
+  text-shadow:
+    0 2px 22px rgba(8, 12, 24, 0.70),
+    0 0 3px rgba(15, 22, 38, 0.52);
+}
+
+.map-watermark-rule {
+  width: clamp(68px, 11vw, 132px);
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(230, 217, 198, 0.52) 25%,
+    rgba(168, 139, 92, 0.65) 50%,
+    rgba(230, 217, 198, 0.52) 75%,
+    transparent
+  );
+  box-shadow: 0 1px 6px rgba(15, 22, 38, 0.35);
+}
+
+/* Left map action group: Zonas (15) + Calles (38) legend */
+.map-left-panels {
+  position: absolute;
+  top: var(--action-top);
+  left: var(--map-edge);
+  z-index: 22;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.map-left-panels > .zone-panel,
+.map-left-panels > .street-legend-panel {
+  position: static;
+  top: auto;
+  left: auto;
+  color: var(--ce-navy);
+  font: 600 15px/1.4 var(--ce-font);
+}
+
+.street-legend-panel button {
+  pointer-events: auto;
+  min-height: 44px;
+  min-width: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.street-legend-panel svg { flex: none; }
+
+.street-legend-toggle {
+  height: 48px;
+  padding: 0 18px;
+  border-radius: var(--ce-radius-pill);
+  border: 1px solid var(--ce-navy);
+  background: var(--ce-ivory);
+  color: var(--ce-navy);
+  box-shadow: var(--ce-shadow-card);
+  white-space: nowrap;
+}
+
+.street-legend-toggle[aria-expanded="true"] {
+  background: var(--ce-navy);
+  color: var(--ce-ivory);
+  border-color: var(--ce-ivory);
+}
+
+.street-legend-toggle:hover {
+  box-shadow: 0 0 0 2px var(--ce-navy), var(--ce-shadow-float);
+}
+
+.street-legend-toggle:focus-visible,
+.street-legend-content button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+.street-toggle-short { display: none; }
+
+.street-legend-content {
+  position: absolute;
+  left: 0;
+  top: calc(var(--panel-top) - var(--action-top));
+  width: min(410px, 100vw - 2 * var(--map-edge));
+  max-height: calc(100dvh - var(--panel-top) - var(--footer-space));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--ce-ivory);
+  border: 1px solid var(--ce-line);
+  border-radius: var(--ce-radius-lg);
+  box-shadow: var(--ce-shadow-float);
+  pointer-events: auto;
+}
+
+.street-legend-content[hidden] { display: none; }
+
+.street-legend-header {
+  flex: none;
+  padding: 16px 16px 12px;
+  border-bottom: 1px solid var(--ce-sand);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.street-legend-heading h2 {
+  font: 700 18px/1.2 var(--ce-font);
+  letter-spacing: -.02em;
+  color: var(--ce-navy);
+}
+
+.street-legend-heading p {
+  margin-top: 4px;
+  font: 400 12.5px/1.45 var(--ce-font);
+  color: var(--ce-muted);
+}
+
+.street-legend-filters {
+  display: flex;
+  padding: 3px;
+  gap: 4px;
+  background: var(--ce-sand);
+  border-radius: var(--ce-radius-pill);
+}
+
+.street-legend-filters button {
+  flex: 1;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: var(--ce-radius-pill);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ce-navy);
+}
+
+.street-legend-filters button[aria-pressed="true"] {
+  background: var(--ce-navy);
+  color: var(--ce-ivory);
+}
+
+.street-legend-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px 0 12px;
+  min-height: 40px;
+  border-radius: var(--ce-radius-sm);
+  border: 1px solid var(--ce-line);
+  background: #ffffff;
+  color: var(--ce-muted);
+}
+
+.street-legend-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ce-navy);
+  font: 500 13.5px/1.3 var(--ce-font);
+  outline: none;
+  user-select: text;
+}
+
+.street-legend-search input::placeholder { color: var(--ce-muted); }
+
+.street-search-clear {
+  min-width: 30px !important;
+  min-height: 30px !important;
+  border-radius: var(--ce-radius-pill);
+  color: var(--ce-navy);
+}
+
+.street-search-clear:hover { background: var(--ce-sand); }
+
+.street-legend-active {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: var(--ce-radius-sm);
+  background: rgb(230 217 198 / 65%);
+  color: var(--ce-navy);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.street-legend-active button {
+  min-height: 30px !important;
+  min-width: auto !important;
+  padding: 0 10px;
+  border-radius: var(--ce-radius-pill);
+  background: var(--ce-navy);
+  color: var(--ce-ivory);
+  font-size: 11.5px;
+}
+
+.street-legend-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ce-navy) transparent;
+}
+
+.street-legend-list button {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 9px 14px;
+  gap: 12px;
+  border-bottom: 1px solid var(--ce-sand);
+  font-weight: 500;
+  font-size: 14px;
+  color: var(--ce-navy);
+}
+
+.street-legend-list button:hover { background: var(--ce-sand); }
+
+.street-legend-list button[aria-pressed="true"] {
+  background: var(--ce-navy);
+  color: var(--ce-ivory);
+}
+
+.street-legend-list b {
+  flex: 0 0 32px;
+  display: grid;
+  place-items: center;
+  height: 32px;
+  border-radius: var(--ce-radius-pill);
+  border: 1px solid var(--ce-line);
+  background: rgba(230, 217, 198, 0.45);
+  color: var(--ce-navy);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.street-legend-list b.is-main {
+  border-color: var(--ce-gold);
+  background: var(--ce-navy);
+  color: var(--ce-ivory);
+}
+
+.street-legend-list button[aria-pressed="true"] b {
+  border-color: var(--ce-gold);
+  background: var(--ce-ivory);
+  color: var(--ce-navy);
+}
+
+.street-legend-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.3;
+}
+
+.street-main-tag {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ce-gold);
+}
+
+.street-legend-list button[aria-pressed="true"] .street-main-tag {
+  color: var(--ce-sand);
+}
+
+.street-legend-empty {
+  padding: 20px 16px;
+  text-align: center;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ce-muted);
+}
+
+.street-legend-content footer {
+  flex: none;
+  border-top: 1px solid var(--ce-gold);
+  padding: 12px 16px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--ce-navy);
+}
+
+/* Numbered pill badge inside interactive avenue markers */
+.avenue-marker[data-expanded="true"] span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 280px;
+}
+
+.avenue-marker-num {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: var(--ce-radius-pill);
+  background: var(--ce-gold);
+  color: var(--ce-navy);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.avenue-marker[aria-pressed="true"] .avenue-marker-num {
+  background: var(--ce-navy);
+  color: var(--ce-ivory);
+}
+
+@media (max-width: 767px) {
+  .map-watermark-name {
+    font-size: clamp(1.35rem, 6.4vw, 2.2rem);
+    letter-spacing: 0.22em;
+    padding-left: 0.22em;
+  }
+
+  .map-left-panels {
+    gap: 5px;
+  }
+
+  .map-left-panels > .zone-panel,
+  .map-left-panels > .street-legend-panel {
+    font-size: 13px;
+  }
+
+  .street-legend-toggle {
+    height: 44px;
+    padding: 0 9px;
+    gap: 4px;
+  }
+
+  .street-toggle-full { display: none; }
+  .street-toggle-short { display: inline; }
+  .street-legend-toggle svg { display: none; }
+
+  .street-legend-content {
+    font-size: 15px;
+    max-height: calc(100dvh - var(--panel-top) - var(--footer-space));
+  }
+
+  .street-legend-header {
+    padding: 12px 14px 10px;
+    gap: 8px;
+  }
+
+  .street-legend-heading p { display: none; }
+  .street-legend-content footer { display: none; }
+}
+
+@media (max-width: 420px) {
+  .street-legend-toggle,
+  .zone-panel .zone-panel-toggle,
+  .map-tools [aria-expanded] {
+    padding: 0 8px;
+    font-size: 12px;
+  }
 }

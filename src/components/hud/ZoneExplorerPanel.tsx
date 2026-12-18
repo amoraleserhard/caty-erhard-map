@@ -111,6 +111,7 @@ export function ZoneExplorerPanel({ focus, onFocusCity, open, onToggle, onTower,
   }, [focus]);
   const zone = focus?.zone;
   const landmark = focus?.landmark;
+  const crossing = focus?.crossing;
   const highlights = !zone ? [] : es ? zone.highlights :
     englishHighlights[zone.zone] ?? zone.highlights.map(text => text.replace(' y ', ' and '));
   const localLandmarks = landmarks.filter(l => l.zone === zone?.zone);
@@ -161,6 +162,14 @@ export function ZoneExplorerPanel({ focus, onFocusCity, open, onToggle, onTower,
               </button>
             )}
             <ShareZone zone={zone} lang={lang} />
+            {crossing && (
+              <article>
+                <h3>{crossing.name}</h3>
+                <p><strong>{es ? crossing.streetsLabel : crossing.streetsLabelEn}</strong></p>
+                <p>{es ? crossing.noteEs : crossing.noteEn}</p>
+                <button type="button" onClick={() => onFocusCity({ zone })}>{es ? 'Volver a la zona' : 'Back to zone'}</button>
+              </article>
+            )}
             {landmark && (
               <article>
                 <h3>{landmark.name}</h3>
