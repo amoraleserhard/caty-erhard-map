@@ -11,6 +11,7 @@ import {
   zones,
   type Avenue,
 } from '../../data/sanPedroZones';
+import { sanPedroCrossings } from '../../data/sanPedroCrossings';
 import { listings } from '../../data/ametriaSanPedroListings.json';
 import { terrainHeight } from './LivingCity3D';
 
@@ -23,6 +24,30 @@ const shortNames: Record<number, string> = {
   7: 'Ant. Camino a San Agustín Pte.',
   38: 'Av. Manuel Clouthier',
 };
+
+// Unified list of roundabouts & iconic crossings to keep clear of street labels
+// (combining all rendered 3D roundabouts from RoundaboutsLayer3D with key junctions).
+const EXCLUSION_ZONES = (() => {
+  const merged: { x: number; y: number; z: number; radius: number; screenRadius: number }[] = [];
+  const addUnique = (x: number, y: number, z: number, radius: number, screenRadius: number) => {
+    const existing = merged.find(item => Math.hypot(item.x - x, item.z - z) < 18);
+    if (existing) {
+      existing.radius = Math.max(existing.radius, radius);
+      existing.screenRadius = Math.max(existing.screenRadius, screenRadius);
+    } else {
+      merged.push({ x, y, z, radius, screenRadius });
+    }
+  };
+  for (const c of sanPedroCrossings) {
+    const worldR = c.kind === 'roundabout' ? Math.max(11, c.radius + 3.5) : 10;
+    const screenR = c.kind === 'roundabout' ? 13 : 10;
+    addUnique(c.worldPos[0], c.worldPos[1], c.worldPos[2], worldR, screenR);
+  }
+  for (const c of ROUNDABOUT_AND_CROSSING_EXCLUSIONS) {
+    addUnique(c.position[0], c.position[1], c.position[2], c.radius, c.screenRadius);
+  }
+  return merged;
+})();
 
 const SEGMENTS = 8;
 const VERTS_PER_LABEL = (SEGMENTS + 1) * 2;
@@ -79,19 +104,13 @@ function overlapsCrossingWorld(
   const az = center.z - tangent.z * effectiveHalfLen;
   const bx = center.x + tangent.x * effectiveHalfLen;
   const bz = center.z + tangent.z * effectiveHalfLen;
-  for (const crossing of ROUNDABOUT_AND_CROSSING_EXCLUSIONS) {
+  for (const crossing of EXCLUSION_ZONES) {
     const clearance =
-      crossing.radius * THREE.MathUtils.lerp(1.0, 0.72, overview) +
-      halfWidth * THREE.MathUtils.lerp(0.8, 0.15, overview);
+      crossing.radius * THREE.MathUtils.lerp(1.0, 0.68, overview) +
+      halfWidth * THREE.MathUtils.lerp(0.75, 0.14, overview);
     if (
-      pointToSegmentDistSqXZ(
-        crossing.position[0],
-        crossing.position[2],
-        ax,
-        az,
-        bx,
-        bz
-      ) < clearance * clearance
+      pointToSegmentDistSqXZ(crossing.x, crossing.z, ax, az, bx, bz) <
+      clearance * clearance
     ) {
       return true;
     }
@@ -273,7 +292,7 @@ function createBatch() {
   geometry.setAttribute('color', colors);
   geometry.setIndex(indices);
   const boxes = Array.from(
-    { length: maxLabels + zones.length + ROUNDABOUT_AND_CROSSING_EXCLUSIONS.length },
+    { length: maxLabels + zones.length + EXCLUSION_ZONES.length },
     () => ({
       bounds: new THREE.Box2(),
       vertices: Array.from({ length: 4 }, () => new THREE.Vector2()),
@@ -286,7 +305,7 @@ function createBatch() {
     right: new THREE.Vector3(), point: new THREE.Vector3(), screen: new THREE.Vector2(),
     samplePos: new THREE.Vector3(), sampleTan: new THREE.Vector2(),
     projection: new THREE.Matrix4(), previous: new THREE.Matrix4(),
-    width: 0, height: 0, showZones: false,
+    width: 0, height: 0, showZones: false, showAllStreets: false,
     selectedStreetNumber: undefined as number | undefined,
     atlas: null as THREE.Texture | null, ground: undefined as ReturnType<typeof terrainHeight>,
   };
@@ -313,10 +332,12 @@ export function StreetLabels3D({
   showZones,
   showProperties,
   selectedStreetNumber,
+  showAllStreets = false,
 }: {
   showZones: boolean;
   showProperties: boolean;
   selectedStreetNumber?: number;
+  showAllStreets?: boolean;
 }) {
   const scene = useThree(state => state.scene);
   const [ground, setGround] = useState<ReturnType<typeof terrainHeight>>();
@@ -355,6 +376,7 @@ export function StreetLabels3D({
       batch.atlas === atlas.texture &&
       batch.showZones === showZones &&
       batch.showProperties === showProperties &&
+      batch.showAllStreets === showAllStreets &&
       batch.selectedStreetNumber === selectedStreetNumber &&
       batch.ground === ground
     ) return;
@@ -363,11 +385,12 @@ export function StreetLabels3D({
     batch.height = size.height;
     batch.showZones = showZones;
     batch.showProperties = showProperties;
+    batch.showAllStreets = showAllStreets;
     batch.selectedStreetNumber = selectedStreetNumber;
     batch.atlas = atlas.texture;
     batch.ground = ground;
     right.setFromMatrixColumn(camera.matrixWorld, 0);
-    const secondary = 1 - THREE.MathUtils.smoothstep(camera.position.y, 320, 520);
+    const secondary = showAllStreets ? 1 : 1 - THREE.MathUtils.smoothstep(camera.position.y, 320, 520);
     const overview = THREE.MathUtils.smoothstep(camera.position.y, 400, 1350);
     const focal = size.height * camera.projectionMatrix.elements[5] / 2;
     let occupied = 0, count = 0;
@@ -391,16 +414,16 @@ export function StreetLabels3D({
       }
     };
 
-    // Reserve screen space around iconic roundabouts and crossings so labels stay clear.
-    const crossingScale = THREE.MathUtils.lerp(1.0, 0.38, overview);
-    for (const crossing of ROUNDABOUT_AND_CROSSING_EXCLUSIONS) {
+    // Reserve screen space around rendered 3D roundabouts and iconic crossings so labels stay clear.
+    const crossingScale = THREE.MathUtils.lerp(1.0, 0.35, overview);
+    for (const crossing of EXCLUSION_ZONES) {
       const r = crossing.screenRadius * crossingScale;
-      reserveBox(crossing.position, r, r);
+      reserveBox([crossing.x, crossing.y, crossing.z], r, r);
     }
 
     if (showZones) for (const zone of zones) {
       const [zx, zy, zz] = zone.centerWorld3D;
-      reserveBox([zx, zy - BADGE_LIFT + 2.4, zz], 44, 14);
+      reserveBox([zx, zy - BADGE_LIFT + 2.4, zz], 35, 11);
     }
 
     // Evaluate the selected street first so it always renders cleanly when chosen.
@@ -433,8 +456,8 @@ export function StreetLabels3D({
         const units = distance / focal;
         const facing = right.dot(tangent);
         const elevation = Math.max(0.4, (camera.position.y - center.y) / distance);
-        const height = (route.primary || isSelected ? 22 - 5 * overview : 19) * units;
-        const width = height * entry.aspect * (1 - 0.20 * overview);
+        const height = (route.primary || isSelected ? 21 - 5.5 * overview : 19) * units;
+        const width = height * entry.aspect * (1 - 0.24 * overview);
         const halfWidth = width * 0.5;
         const minSpan = isSelected
           ? 0

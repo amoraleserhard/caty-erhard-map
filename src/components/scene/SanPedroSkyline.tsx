@@ -19,10 +19,12 @@ import {
 import { t } from '../../data/i18n';
 import { CameraPreset, SceneManifest, Vec3 } from '../../types/scene';
 import { CityFocus, CityLayers, Landmark, municipio, zones } from '../../data/sanPedroZones';
+import type { SanPedroCrossing } from '../../data/sanPedroCrossings';
 import { StreetLabels3D } from './StreetLabels3D';
 import { ZonesOverlay3D } from './ZonesOverlay3D';
 import { AvenuesOverlay3D } from './AvenuesOverlay3D';
 import { LandmarksLayer3D } from './LandmarksLayer3D';
+import { RoundaboutsLayer3D } from './RoundaboutsLayer3D';
 import type { FootprintMask } from './Google3DTilesLayer';
 
 function assetUrl(relPath: string) {
@@ -77,6 +79,7 @@ interface SanPedroSkylineProps {
   focus: CityFocus | null;
   onFocusCity: (focus: CityFocus) => void;
   onLandmark: (landmark: Landmark) => void;
+  onSelectCrossing?: (crossing: SanPedroCrossing) => void;
   cameraTrigger: number;
   showTraffic?: boolean;
   extraOverlay?: React.ReactNode;
@@ -2034,6 +2037,7 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
   layers,
   onFocusCity,
   onLandmark,
+  onSelectCrossing,
   cameraTrigger,
   showTraffic = true,
   extraOverlay,
@@ -2145,9 +2149,24 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
               showZones={layers.zones}
               showProperties={!!extraOverlay}
               selectedStreetNumber={focus?.avenue?.number}
+              showAllStreets={layers.avenues === 'all'}
             />
             {layers.zones && (
               <ZonesOverlay3D terrain={googleTilesActive ? terrain : undefined} focus={focus} onFocusCity={onFocusCity} />
+            )}
+            {layers.crossings && (
+              <RoundaboutsLayer3D
+                lang={lang}
+                selectedId={focus?.crossing?.id}
+                onSelectCrossing={(crossing) => {
+                  if (onSelectCrossing) {
+                    onSelectCrossing(crossing);
+                  } else {
+                    const zone = zones.find(z => z.zone === crossing.zone) ?? zones[0];
+                    onFocusCity({ zone, crossing });
+                  }
+                }}
+              />
             )}
             {layers.avenues !== 'off' && (
               <AvenuesOverlay3D

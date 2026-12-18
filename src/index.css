@@ -2241,6 +2241,101 @@ dialog:not(.lightbox) { border-radius: var(--ce-radius-lg); box-shadow: var(--ce
   .zone-quiz header { gap: 6px; }
   .quiz-choices button { font-size: 16px; padding: 14px; }
 }
+
+@media print {
+  .map-watermark { display: none; }
+}
+
+/* Roundabout & iconic crossing callouts (always offset cleanly from the junction) */
+.crossing-callout {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px 5px 8px;
+  border-radius: var(--ce-radius-pill);
+  border: 1px solid var(--ce-gold);
+  background: rgba(31, 42, 68, 0.90);
+  color: var(--ce-ivory);
+  font-family: var(--ce-font);
+  box-shadow: 0 4px 14px rgba(15, 22, 38, 0.42);
+  white-space: nowrap;
+  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+
+.crossing-callout:hover,
+.crossing-callout[aria-pressed="true"] {
+  background: var(--ce-ivory);
+  color: var(--ce-navy);
+  border-color: var(--ce-navy);
+  transform: translateY(-1px);
+}
+
+.crossing-callout .crossing-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 2px solid var(--ce-gold);
+  background: transparent;
+  flex: none;
+}
+
+.crossing-callout[data-kind="crossing"] .crossing-dot {
+  border-radius: 2px;
+  transform: rotate(45deg);
+  width: 7px;
+  height: 7px;
+}
+
+.crossing-callout .crossing-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  line-height: 1.15;
+}
+
+.crossing-callout strong {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.crossing-callout small {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--ce-sand);
+}
+
+.crossing-callout:hover small,
+.crossing-callout[aria-pressed="true"] small {
+  color: var(--ce-ink);
+}
+
+.crossing-callout[data-expanded="false"] {
+  padding: 6px;
+  border-width: 1.5px;
+  box-shadow: 0 0 0 2px rgba(247, 243, 236, 0.72), 0 4px 12px rgba(15, 22, 38, 0.48);
+}
+
+.crossing-callout[data-expanded="false"] .crossing-dot {
+  width: 11px;
+  height: 11px;
+  border-width: 2.2px;
+}
+
+.crossing-callout[data-expanded="false"] .crossing-text {
+  display: none;
+}
+
+.crossing-callout[data-expanded="false"]:hover,
+.crossing-callout[data-expanded="false"]:focus-visible {
+  padding: 5px 11px 5px 8px;
+}
+
+.crossing-callout[data-expanded="false"]:hover .crossing-text,
+.crossing-callout[data-expanded="false"]:focus-visible .crossing-text {
+  display: flex;
+}
 @media (max-width: 370px) {
   .map-tools [aria-expanded], .zone-panel .zone-panel-toggle { padding: 0 7px; font-size: 12px; }
   .zone-panel-toggle[aria-expanded="false"] svg { display: none; }

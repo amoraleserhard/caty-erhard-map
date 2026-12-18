@@ -12,6 +12,7 @@ import {
   streets,
   zones,
 } from '../../data/sanPedroZones';
+import { sanPedroCrossings } from '../../data/sanPedroCrossings';
 import type { Vec3 } from '../../types/scene';
 import { terrainHeight } from './LivingCity3D';
 
@@ -134,12 +135,19 @@ export function AvenuesOverlay3D({
   const point = useMemo(() => new Vector3(), []);
   const lastCheck = useRef(-1);
 
-  // Reserve screen space for every visible zone pill and iconic roundabout/crossing
+  // Reserve screen space for every visible zone pill, rendered 3D roundabout, and iconic crossing
   // before placing street pills, keeping pills close to their street.
   useFrame(({ camera, size, clock }) => {
     if (clock.elapsedTime - lastCheck.current < 0.08) return;
     lastCheck.current = clock.elapsedTime;
     const occupied: { x: number; y: number; w: number; h: number }[] = [];
+    for (const crossing of sanPedroCrossings) {
+      point.fromArray(crossing.worldPos).project(camera);
+      if (Math.abs(point.z) > 1) continue;
+      const x = point.x * size.width / 2, y = -point.y * size.height / 2;
+      const pad = crossing.kind === 'roundabout' ? 24 : 18;
+      occupied.push({ x, y, w: pad, h: pad });
+    }
     for (const crossing of ROUNDABOUT_AND_CROSSING_EXCLUSIONS) {
       point.fromArray(crossing.position).project(camera);
       if (Math.abs(point.z) > 1) continue;

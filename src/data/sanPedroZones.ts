@@ -1,5 +1,6 @@
 import map from '../../data/san-pedro-map-data.json';
 import type { CameraPreset, Vec3 } from '../types/scene';
+import type { SanPedroCrossing } from './sanPedroCrossings';
 
 function vector([x, y, z]: number[]): Vec3 {
   return [x, y, z];
@@ -63,11 +64,13 @@ export interface CityFocus {
   zone: Zone;
   landmark?: Landmark;
   avenue?: Avenue;
+  crossing?: SanPedroCrossing;
 }
 export interface CityLayers {
   zones: boolean;
   avenues: 'off' | 'selected' | 'zone' | 'all';
   landmarks: boolean;
+  crossings: boolean;
 }
 
 /**
@@ -196,7 +199,12 @@ export function avenuePoint(avenue: Avenue, zone?: Zone): Vec3 {
   return bestClear ?? bestAny;
 }
 
-export function focusCamera({ zone, landmark, avenue }: CityFocus): CameraPreset {
+export function focusCamera({ zone, landmark, avenue, crossing }: CityFocus): CameraPreset {
+  if (crossing) {
+    const [x, y, z] = crossing.worldPos;
+    const dist = crossing.kind === 'roundabout' ? Math.max(96, crossing.radius * 7.8) : 112;
+    return { position: [x + dist * 0.34, y + dist * 1.05, z - dist * 0.92], target: [x, y, z] };
+  }
   if (landmark) {
     const [x, y, z] = landmark.worldPosition;
     return { position: [x + 46, y + 77, z - 112], target: [x, y, z] };
