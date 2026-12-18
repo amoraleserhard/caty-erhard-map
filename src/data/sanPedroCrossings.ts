@@ -1,22 +1,26 @@
 import type { Vec3 } from '../types/scene';
 
 /**
- * Major avenues displayed by default on the city-wide 3D overview.
- * All other 27 avenues appear progressively on zoom, when focusing a zone,
- * or on demand via the "Capas -> Todas las calles (38)" toggle.
+ * The 15 main avenues displayed by default on the city-wide 3D overview
+ * (per Caty Erhard's follow-up specification, matching source/caty-deck/streets.json).
+ * The remaining 23 streets stay in the 38-street legend and appear on zoom or selection.
  */
 export const PRIMARY_AVENUE_NUMBERS = new Set<number>([
   1,  // Av. Lázaro Cárdenas
+  3,  // Av. Real San Agustín
   4,  // Av. José Vasconcelos
   9,  // Av. Alfonso Reyes
   10, // Av. Ricardo Margáin
   11, // Av. Roberto Garza Sada
   13, // Av. Gómez Morín
+  15, // Bosques del Valle
   17, // Calzada San Pedro / Av. Mauricio Fernández Garza
   18, // Calzada del Valle
   19, // Av. Humberto Lobo
+  20, // Lomas del Valle
+  21, // Av. Santa Bárbara
   27, // Av. Morones Prieto
-  38, // Av. Manuel J. Clouthier
+  35, // José Calderón
 ]);
 
 export type CrossingKind = 'roundabout' | 'crossing';

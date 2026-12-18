@@ -1,17 +1,32 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdir, stat } from 'node:fs/promises';
+import { mkdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const out = fileURLToPath(new URL('../../deliverables/para-caty/videos/', import.meta.url));
 const previews = join(out, 'previews');
 await mkdir(previews, { recursive: true });
+const { zones } = JSON.parse(
+  await readFile(new URL('../../data/san-pedro-map-data.json', import.meta.url), 'utf8'),
+);
+function zoneClip(name, id) {
+  const zone = zones.find((z) => z.zone === id);
+  const classic = process.argv.includes('--classic');
+  const count = (classic && zone.scriptAvenueOrder.length) || zone.streetNumbers.length;
+  const start = classic ? 135 : 150 + 48 * count;
+  const step = classic ? 84 : 72;
+  return [
+    name,
+    start + step * count,
+    Array.from({ length: count }, (_, i) => (start + step * i + 60) / 30),
+  ];
+}
 const clips = [
   ['00-mapa-15-zonas', 300, [8.5]],
-  ['01-zona-01-valle-oriente', 387, [6.5, 9.3, 12.1]],
-  ['02-zona-02-campestre', 555, [6.5, 9.3, 12.1, 14.9, 17.7]],
-  ['03-zona-03-arboleda-vereda-alta', 555, [6.5, 9.3, 12.1, 14.9, 17.7]],
+  zoneClip('01-zona-01-valle-oriente', 1),
+  zoneClip('02-zona-02-campestre', 2),
+  zoneClip('03-zona-03-arboleda-vereda-alta', 3),
   ['99-pantalla-final', 180, [4]],
 ];
 for (const [clip, frames, samples] of clips) {
