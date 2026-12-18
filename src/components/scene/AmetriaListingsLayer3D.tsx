@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState } from 'react';
 import { Vector3 } from 'three';
 import { zones } from '../../data/sanPedroZones';
+import { sanPedroRoundabouts } from '../../data/sanPedroCrossings';
 import { listings } from '../../data/ametriaSanPedroListings.json';
 
 export type AmetriaListing = typeof listings[number];
@@ -51,6 +52,12 @@ function Warmup({ onWarm }: { onWarm: () => void }) {
 }
 
 const centers = zones.map(zone => new Vector3(...zone.centerWorld3D));
+const roundaboutCenters = sanPedroRoundabouts.flatMap(r => [
+  { pos: new Vector3(...r.worldPos), pad: r.featured ? 26 : 18 },
+  ...(r.featured
+    ? [{ pos: new Vector3(r.worldPos[0] + r.calloutOffset[0], r.worldPos[1] + 7.5, r.worldPos[2] + r.calloutOffset[1]), pad: 22 }]
+    : []),
+]);
 const offsets = [[0, 0], [0, -30], [-30, 0], [30, 0], [0, 30], [-24, -24], [24, -24], [-24, 24], [24, 24]];
 type Box = { x: number; y: number; w: number; h: number };
 
@@ -70,6 +77,10 @@ export function AmetriaListingsLayer3D({ filter, showZones, onWarm, onSelect }: 
       const x = (1 + point.x) * size.width / 2;
       const y = (1 - point.y) * size.height / 2;
       if (Math.abs(point.z) <= 1 && x >= 0 && x <= size.width && y >= 0 && y <= size.height) return { x, y };
+    }
+    for (const { pos, pad } of roundaboutCenters) {
+      const point = project(pos);
+      if (point) occupied.push({ ...point, w: pad, h: pad });
     }
     if (showZones) {
       for (const center of centers) {

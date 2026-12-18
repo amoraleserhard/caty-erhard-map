@@ -17,7 +17,7 @@ export const ink = '#1F2A44';
 export const paper = '#F7F3EC';
 export const linen = '#E6D9C6';
 export const body = '#2E2A27';
-const champagne = '#A88B5C';
+export const champagne = '#A88B5C';
 export const rule = '1.5px solid ' + champagne;
 
 export function Sheet({ children }: { children: ReactNode }) {

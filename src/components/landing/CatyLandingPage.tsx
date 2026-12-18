@@ -414,6 +414,7 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
             <h1>Caty Erhard</h1>
             <p className="landing-generation">{copy.generation}</p>
             <p className="landing-advisor-since">{copy.advisorSince}</p>
+            <p className="landing-promise">{copy.heroPromise}</p>
             <p className="landing-invite">{copy.heroLede}</p>
             <blockquote>{copy.sellerQuote}</blockquote>
           </div>
@@ -451,28 +452,37 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
           </div>
         </section>
 
-        <section className="landing-section landing-about" id="caty" aria-labelledby="landing-about-heading">
-          <div className="landing-split about-lead">
-            <div className="about-header">
+        <section className="landing-section landing-about" id="caty" aria-labelledby="caty-story-heading">
+          <div className="landing-split landing-about-story">
+            <div className="landing-about-lead">
               <p className="landing-kicker">{copy.storyEyebrow}</p>
-              <h2 id="landing-about-heading">{copy.workTitle}</h2>
+              <h2 id="caty-story-heading">{copy.workTitle}</h2>
               <p className="about-subhead">{copy.aboutSubhead}</p>
               <blockquote className="about-quote">
                 {lang === 'es' ? `«${copy.quote}»` : `“${copy.quote}”`}
               </blockquote>
-            </div>
-            <div className="about-story">
-              <p>{copy.bio}</p>
-              <p>{copy.aboutPositioning}</p>
-              <p>{copy.approach}</p>
-              <dl className="about-milestones">
-                {copy.aboutMilestones.map(item => (
-                  <div key={item.label}>
-                    <dt>{item.label}</dt>
-                    <dd>{item.detail}</dd>
-                  </div>
+              <ul className="landing-milestones">
+                {copy.milestones.map(item => (
+                  <li key={item.figure}>
+                    <strong>{item.figure}</strong>
+                    <div>
+                      <span className="landing-milestone-label">{item.label}</span>
+                      <p>{item.detail}</p>
+                      {item.verifyNote && <span className="landing-verify-flag">{item.verifyNote}</span>}
+                    </div>
+                  </li>
                 ))}
-              </dl>
+              </ul>
+            </div>
+            <div className="landing-about-copy">
+              <p>{copy.bio}</p>
+              <p>{copy.careerBody}</p>
+              <p>{copy.approach}</p>
+              <div className="landing-about-actions">
+                <a className="landing-text-link" href="#zonas" onClick={scrollTo('zonas')}>
+                  <MapIcon aria-hidden="true" />{copy.seeZonesCta}<ArrowRight aria-hidden="true" />
+                </a>
+              </div>
             </div>
           </div>
 
@@ -519,6 +529,19 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
               </ul>
             </div>
           </div>
+
+          <article className="landing-authorship" aria-labelledby="caty-authorship-heading">
+            <div className="landing-authorship-body">
+              <p className="landing-kicker">{copy.authorshipEyebrow}</p>
+              <h3 id="caty-authorship-heading">{copy.authorshipTitle}</h3>
+              <p>{copy.authorshipBody}</p>
+              <p>{copy.authorshipDetail}</p>
+            </div>
+            <footer className="landing-authorship-credit">
+              <strong>Caty Erhard · {copy.advisor}</strong>
+              <span>{copy.credit}</span>
+            </footer>
+          </article>
 
           <div className="about-actions">
             <a className="landing-btn" href={whatsapp(copy.whatsappPrefill)} target="_blank" rel="noopener noreferrer">
