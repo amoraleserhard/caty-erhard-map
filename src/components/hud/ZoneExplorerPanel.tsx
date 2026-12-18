@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Link2, Map, X } from 'lucide-react';
+import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Link2, Map, PlayCircle, X } from 'lucide-react';
 import { HERO_TOWERS, Language, TowerId } from '../../data/listings';
 import { landingT } from '../../data/i18n';
 import { CityFocus, Landmark, landmarks, Zone, zoneAvenues, zones } from '../../data/sanPedroZones';
@@ -13,6 +13,7 @@ interface PanelProps {
   onLandmark: (landmark: Landmark) => void;
   lang: Language;
   onOpenQuiz: () => void;
+  onStartReveal?: (zone: Zone) => void;
 }
 
 export function mapCredit(lang: Language) {
@@ -98,7 +99,7 @@ const englishLandmarks: Record<string, string> = {
   'consulado-eeuu': 'Consular offices on Prolongación Alfonso Reyes in Valle Poniente.',
 };
 
-export function ZoneExplorerPanel({ focus, onFocusCity, open, onToggle, onTower, onLandmark, lang, onOpenQuiz }: PanelProps) {
+export function ZoneExplorerPanel({ focus, onFocusCity, open, onToggle, onTower, onLandmark, lang, onOpenQuiz, onStartReveal }: PanelProps) {
   const es = lang === 'es';
   const copy = landingT(lang);
   const [listing, setListing] = useState(!focus);
@@ -153,6 +154,12 @@ export function ZoneExplorerPanel({ focus, onFocusCity, open, onToggle, onTower,
               <ChevronLeft size={16} /> {es ? 'Todas las zonas' : 'All zones'}
             </button>
             <h2><small>{copy.zone} {String(zone.zone).padStart(2, '0')}</small>{zone.name}</h2>
+            {onStartReveal && (
+              <button type="button" className="zone-reveal-launch" onClick={() => onStartReveal(zone)}>
+                <PlayCircle size={18} aria-hidden="true" />
+                <span>{es ? 'Presentar zona paso a paso' : 'Step-by-step zone reveal'}</span>
+              </button>
+            )}
             <ShareZone zone={zone} lang={lang} />
             {landmark && (
               <article>

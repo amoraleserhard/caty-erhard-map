@@ -23,6 +23,9 @@ import { StreetLabels3D } from './StreetLabels3D';
 import { ZonesOverlay3D } from './ZonesOverlay3D';
 import { AvenuesOverlay3D } from './AvenuesOverlay3D';
 import { LandmarksLayer3D } from './LandmarksLayer3D';
+import { ZoneRevealOverlay3D } from './ZoneRevealOverlay3D';
+import type { Zone } from '../../data/sanPedroZones';
+import type { ZoneRevealState } from '../../data/zoneReveal';
 import type { FootprintMask } from './Google3DTilesLayer';
 
 function assetUrl(relPath: string) {
@@ -90,6 +93,8 @@ interface SanPedroSkylineProps {
   useGoogleTiles?: boolean;
   googleMapsApiKey?: string;
   paused?: boolean;
+  zoneReveal?: ZoneRevealState | null;
+  onRevealZoneChange?: (zone: Zone) => void;
 }
 
 interface LightingConfig {
@@ -2047,6 +2052,8 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
   useGoogleTiles = false,
   googleMapsApiKey,
   paused = false,
+  zoneReveal = null,
+  onRevealZoneChange,
 }) => {
   const [atmosphere] = useState(() => createAtmosphere(timeOfDay));
   const [initialPosition] = useState(() => activeCamera.position);
@@ -2139,16 +2146,23 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
         />
 
         {!tourActive && !selectedTower && (
-          <>
-            <StreetLabels3D key={String(googleTilesActive)} showZones={layers.zones} showProperties={!!extraOverlay} />
-            {layers.zones && (
-              <ZonesOverlay3D terrain={googleTilesActive ? terrain : undefined} focus={focus} onFocusCity={onFocusCity} />
-            )}
-            {layers.avenues !== 'off' && (
-              <AvenuesOverlay3D showZones={layers.zones} all={layers.avenues === 'all'} focus={focus} onFocusCity={onFocusCity} />
-            )}
-            {layers.landmarks && <LandmarksLayer3D selected={focus?.landmark} onLandmark={onLandmark} />}
-          </>
+          zoneReveal ? (
+            <ZoneRevealOverlay3D
+              reveal={zoneReveal}
+              onChangeZone={zone => onRevealZoneChange?.(zone)}
+            />
+          ) : (
+            <>
+              <StreetLabels3D key={String(googleTilesActive)} showZones={layers.zones} showProperties={!!extraOverlay} />
+              {layers.zones && (
+                <ZonesOverlay3D terrain={googleTilesActive ? terrain : undefined} focus={focus} onFocusCity={onFocusCity} />
+              )}
+              {layers.avenues !== 'off' && (
+                <AvenuesOverlay3D showZones={layers.zones} all={layers.avenues === 'all'} focus={focus} onFocusCity={onFocusCity} />
+              )}
+              {layers.landmarks && <LandmarksLayer3D selected={focus?.landmark} onLandmark={onLandmark} />}
+            </>
+          )
         )}
 
         {extraOverlay && <OptionalLayer>{extraOverlay}</OptionalLayer>}
