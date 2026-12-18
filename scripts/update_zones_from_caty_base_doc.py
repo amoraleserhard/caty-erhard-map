@@ -436,36 +436,141 @@ ZONE_COLORS = {
     15: ("#227C6C", "#58D6BE"),
 }
 
-# Updated street memberships and reveal order verified directly against Caty's 113-slide
-# Canva presentation (using canonical street names from source/caty-deck/streets.json).
-# All 38 streets remain mapped across the 15 zones; Zones 1-3 preserve Episode 1 script notes.
+# Updated street memberships verified geometrically against Caty's corrected polygons.
+# Kept strictly separate from `deckStreetOrder` so `primaryZoneForStreet`, map street pills,
+# and landing cards always anchor each street to its true interior/home zone (never a bordering context road).
 UPDATED_STREETS = {
-    1:  {"streetNumbers": [1, 2, 4, 3, 9, 32, 34]},
-    2:  {"streetNumbers": [3, 7, 6, 5, 8, 9, 10]},
-    3:  {"streetNumbers": [4, 10, 13, 9, 11]},
-    4:  {"streetNumbers": [11, 13, 12, 14, 33]},
-    5:  {"streetNumbers": [4, 9, 11, 13, 14]},
-    6:  {"streetNumbers": [1, 4, 18, 27, 10, 13, 17, 16, 19]},
-    7:  {"streetNumbers": [4, 18, 13, 17, 19, 30]},
-    8:  {"streetNumbers": [4, 9, 11, 15, 20, 30]},
-    9:  {
-        "streetNumbers": [4, 9, 11, 19, 30, 31],
-        "highlights": ["Av. José Vasconcelos, Av. Alfonso Reyes, Av. Roberto Garza Sada, Av. Humberto Lobo y Av. del Rosario"],
+    6: {
+        "streetNumbers": [16, 17, 18, 4, 13, 10, 19, 27],
+    },
+    7: {
+        "streetNumbers": [17, 18, 4, 19],
+    },
+    9: {
+        "streetNumbers": [30, 9, 11],
+        "highlights": ["Av. del Rosario, Av. Alfonso Reyes y Av. Roberto Garza Sada"],
     },
     10: {
-        "streetNumbers": [4, 9, 21, 31, 22, 23],
+        "streetNumbers": [9, 4, 23, 31],
         "highlights": [
-            "Av. José Vasconcelos, Av. Alfonso Reyes, Av. Santa Bárbara, Av. Conquistadores, Genaro Garza García y 2 de Abril",
+            "Av. Alfonso Reyes, Av. José Vasconcelos, 2 de Abril y Av. Conquistadores",
         ],
     },
     11: {
         "streetNumbers": [9, 22],
         "highlights": ["Av. Alfonso Reyes y Genaro Garza García"],
     },
-    12: {"streetNumbers": [4, 18, 9, 19, 21, 28, 23, 22, 24, 25, 26, 27]},
-    13: {"streetNumbers": [4, 9, 27, 28, 35, 23]},
-    14: {"streetNumbers": [27, 29, 24, 37, 38]},
-    15: {"streetNumbers": [9, 36, 27, 35]},
+}
+
+# Authoritative Canva / 116-slide PDF deck reference ("San Pedro editado por Caty", design DAGME6btQbQ)
+# Slide ranges and step-by-step street reveal order verified visually slide-by-slide from:
+#   - source/caty-deck/caty-deck-light.pdf (116 slides; +3 intro/legend pages vs Canva 113 map slides)
+#   - source/caty-deck/caty-canva-2026-12-18/p001.png .. p113.png (Canva DAGME6btQbQ view export)
+DECK_REFERENCE_META = {
+    "designId": "DAGME6btQbQ",
+    "title": "San Pedro editado por Caty",
+    "pdfPages": 116,
+    "canvaPages": 113,
+    "deckZoneOrder": [1, 2, 4, 3, 5, 8, 7, 6, 9, 10, 11, 12, 13, 14, 15],
+}
+
+# Per-zone authoritative deck metadata and slide-by-slide street reveal order.
+# These include framing/border context arteries drawn by Caty on each zone's Canva slides
+# and are used exclusively by the step-by-step zone reveal & video cues (not primary-zone ownership).
+CANVA_DECK_ZONES = {
+    1: {
+        "deckSectionName": "VALLE OTE",
+        "deckPdfSlides": [8, 13],
+        "deckCanvaSlides": [5, 10],
+        "deckStreetOrder": [1, 2, 4, 3, 9],
+    },
+    2: {
+        "deckSectionName": "CAMPESTRE S.A.",
+        "deckPdfSlides": [14, 23],
+        "deckCanvaSlides": [11, 20],
+        "deckStreetOrder": [3, 6, 7, 8, 5, 9, 4, 2, 10],
+    },
+    3: {
+        "deckSectionName": "ARBOLEDA",
+        "deckPdfSlides": [30, 36],
+        "deckCanvaSlides": [27, 33],
+        "deckStreetOrder": [4, 10, 13, 9, 11, 12],
+    },
+    4: {
+        "deckSectionName": "CHIPINQUE",
+        "deckPdfSlides": [24, 29],
+        "deckCanvaSlides": [21, 26],
+        "deckStreetOrder": [11, 13, 12, 33, 14],
+    },
+    5: {
+        "deckSectionName": "CARRIZALEJO",
+        "deckPdfSlides": [37, 44],
+        "deckCanvaSlides": [34, 41],
+        "deckStreetOrder": [4, 9, 11, 15, 13, 14, 17],
+    },
+    6: {
+        # PDF 59-68 (10 slides): bare + 8 unique streets + 1 framing duplicate between PDF 62 & 63
+        "deckSectionName": "SANTA ENGRACIA",
+        "deckPdfSlides": [59, 68],
+        "deckCanvaSlides": [56, 65],
+        "deckStreetOrder": [1, 4, 18, 10, 13, 17, 16, 27],
+    },
+    7: {
+        "deckSectionName": "LOS RIOS",
+        "deckPdfSlides": [52, 58],
+        "deckCanvaSlides": [49, 55],
+        "deckStreetOrder": [4, 18, 13, 17, 19, 30],
+    },
+    8: {
+        "deckSectionName": "Bosques-Lomas",
+        "deckPdfSlides": [45, 51],
+        "deckCanvaSlides": [42, 48],
+        "deckStreetOrder": [4, 9, 11, 15, 20, 30],
+    },
+    9: {
+        "deckSectionName": "PEDREGAL",
+        "deckPdfSlides": [69, 74],
+        "deckCanvaSlides": [66, 71],
+        "deckStreetOrder": [4, 9, 11, 19, 30],
+    },
+    10: {
+        # PDF 75-82 (8 slides): bare + 6 unique streets (#4,#9,#21,#31,#23,#22); PDF 78-82 has framing
+        # repeats where #31 is toggled on 78/79 and 81/82 repeat the 6-street final frame.
+        "deckSectionName": "MIRASIERRA",
+        "deckPdfSlides": [75, 82],
+        "deckCanvaSlides": [72, 79],
+        "deckStreetOrder": [4, 9, 21, 31, 23, 22],
+    },
+    11: {
+        "deckSectionName": "LA CIMA",
+        "deckPdfSlides": [83, 85],
+        "deckCanvaSlides": [80, 82],
+        "deckStreetOrder": [9, 22],
+    },
+    12: {
+        "deckSectionName": "CALLEJONES",
+        "deckPdfSlides": [86, 97],
+        "deckCanvaSlides": [83, 94],
+        "deckStreetOrder": [4, 30, 9, 27, 28, 21, 24, 22, 23, 25, 26],
+    },
+    13: {
+        "deckSectionName": "VALLE PTE JIMENEZ",
+        "deckPdfSlides": [98, 104],
+        "deckCanvaSlides": [95, 101],
+        "deckStreetOrder": [4, 9, 27, 28, 35, 23],
+    },
+    14: {
+        "deckSectionName": "SAN PEDRO PTE",
+        "deckPdfSlides": [105, 110],
+        "deckCanvaSlides": [102, 107],
+        "deckStreetOrder": [27, 28, 29, 37, 38],
+    },
+    15: {
+        "deckSectionName": "SANTA CATARINA",
+        "deckPdfSlides": [111, 115],
+        "deckCanvaSlides": [108, 112],
+        "deckStreetOrder": [9, 27, 36, 35],
+    },
 }
 
 # Camera offsets (from build_san_pedro_map_data.py)
@@ -490,6 +595,9 @@ CAMERA_OFFSETS = {
 
 def main():
     data = json.loads(DATA_PATH.read_text())
+    valid_street_ids = {s["number"] for s in data["streets"]}
+    covered_street_ids = set()
+
     data["meta"]["authoritativeBaseDoc"] = {
         "title": "San Pedro editado por Caty (Canva, 113 láminas)",
         "url": "https://www.canva.com/design/DAGME6btQbQ/T1amDXWQUyGJ0iVz1h6MAg/view",
@@ -497,8 +605,8 @@ def main():
         "pageCount": 113,
         "overviewPages": [1, 2, 3, 4],
     }
+    data["meta"]["deckReference"] = DECK_REFERENCE_META
 
-    covered_streets = set()
     for z in data["zones"]:
         zn = z["zone"]
         poly_aerial = ZONE_POLYGONS_AERIAL_PX[zn]
@@ -564,17 +672,31 @@ def main():
         if zn in UPDATED_STREETS:
             for k, v in UPDATED_STREETS[zn].items():
                 z[k] = v
-        covered_streets.update(z["streetNumbers"])
+
+        deck_ref = CANVA_DECK_ZONES[zn]
+        assert len(deck_ref["deckStreetOrder"]) == len(set(deck_ref["deckStreetOrder"])), f"Duplicate in Zone {zn} deckStreetOrder"
+        assert set(deck_ref["deckStreetOrder"]).issubset(valid_street_ids), f"Invalid street in Zone {zn} deckStreetOrder"
+        assert len(z["streetNumbers"]) == len(set(z["streetNumbers"])), f"Duplicate in Zone {zn} streetNumbers"
+        assert set(z["streetNumbers"]).issubset(valid_street_ids), f"Invalid street in Zone {zn} streetNumbers"
+        z["deckSectionName"] = deck_ref["deckSectionName"]
+        z["deckPdfSlides"] = deck_ref["deckPdfSlides"]
+        z["deckCanvaSlides"] = deck_ref["deckCanvaSlides"]
+        z["deckStreetOrder"] = deck_ref["deckStreetOrder"]
+        covered_street_ids.update(z["streetNumbers"])
 
         print(
-            f"Zone {zn:2d}: {len(poly_aerial):2d} verts ({len(poly_world_3d):3d} draped) "
-            f"center3D={center_world_3d} minRbDist={min_rb:.1f}u streets={z['streetNumbers']}"
+            f"Zone {zn:2d} ({deck_ref['deckSectionName']:17s} PDF {deck_ref['deckPdfSlides'][0]:3d}-{deck_ref['deckPdfSlides'][1]:3d}): "
+            f"{len(poly_aerial):2d} verts ({len(poly_world_3d):3d} draped) "
+            f"minRbDist={min_rb:.1f}u deckOrder={z['deckStreetOrder']}"
         )
 
-    missing_streets = set(range(1, 39)) - covered_streets
-    assert not missing_streets, f"Missing streets from zone memberships: {sorted(missing_streets)}"
+    assert covered_street_ids == valid_street_ids, (
+        f"Missing streets in zone coverage: {sorted(valid_street_ids - covered_street_ids)}"
+    )
+    assert set(DECK_REFERENCE_META["deckZoneOrder"]) == set(range(1, 16)), "deckZoneOrder must cover all 15 zones"
+
     DATA_PATH.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
-    print(f"\nUpdated {DATA_PATH} successfully (all 15 zones & all 38 streets verified)!")
+    print(f"\nUpdated {DATA_PATH} successfully! (15/15 zones, {len(covered_street_ids)}/38 streets covered)")
 
 
 if __name__ == "__main__":

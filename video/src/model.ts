@@ -105,12 +105,15 @@ type Timing = Partial<
 
 /**
  * Returns the streets of a zone in the exact order Caty names them in her script.
- * Zones without a finalized script fall back to their canonical `streetNumbers` list.
+ * Zones without a finalized script follow the authoritative slide-by-slide street
+ * reveal order extracted from Caty's Canva deck (`deckStreetOrder`, falling back
+ * to `streetNumbers`).
  */
 export function cues(zone: Zone, _style: Style = 'deck') {
+  const deckOrder = zone.deckStreetOrder?.length ? zone.deckStreetOrder : zone.streetNumbers;
   const order = zone.scriptAvenueOrder.length
     ? zone.scriptAvenueOrder
-    : zone.streetNumbers.map((streetNumber) => ({
+    : deckOrder.map((streetNumber) => ({
         streetNumber,
         displayName: '',
         note: 'Zona ' + pad(zone.zone) + ' · ' + zone.shortName,

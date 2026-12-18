@@ -137,6 +137,9 @@ export function isNearCrossing(x: number, z: number, extraPadding = 0): boolean 
 export const cityCredit = map.meta.credit +
   ' · Clasificación propia de 15 zonas y 38 calles (división oficial municipal: 6 sectores).';
 
+export const deckReference = map.meta.deckReference;
+export const DECK_ZONE_ORDER: readonly number[] = map.meta.deckReference.deckZoneOrder;
+
 // The western edge reaches x = -2006. Center the whole footprint, facing south.
 export const municipio: CameraPreset = {
   position: [-600, 1480, -2080],

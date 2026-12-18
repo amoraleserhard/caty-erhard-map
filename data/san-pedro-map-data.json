@@ -30,6 +30,29 @@
         25.607211180528914
       ]
     },
+    "deckReference": {
+      "designId": "DAGME6btQbQ",
+      "title": "San Pedro editado por Caty",
+      "pdfPages": 116,
+      "canvaPages": 113,
+      "deckZoneOrder": [
+        1,
+        2,
+        4,
+        3,
+        5,
+        8,
+        7,
+        6,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ]
+    },
     "authoritativeBaseDoc": {
       "title": "San Pedro editado por Caty (Canva, 113 láminas)",
       "url": "https://www.canva.com/design/DAGME6btQbQ/T1amDXWQUyGJ0iVz1h6MAg/view",
@@ -61,9 +84,7 @@
       "streetNumbers": [
         1,
         2,
-        4,
         3,
-        9,
         32,
         34
       ],
@@ -1734,6 +1755,22 @@
         "width": 871.3,
         "height": 839.0
       },
+      "deckSectionName": "VALLE OTE",
+      "deckPdfSlides": [
+        8,
+        13
+      ],
+      "deckCanvaSlides": [
+        5,
+        10
+      ],
+      "deckStreetOrder": [
+        1,
+        2,
+        4,
+        3,
+        9
+      ],
       "canvaSectionSlide": "p005-VALLE-OTE.png",
       "canvaPageRange": [
         5,
@@ -1755,12 +1792,12 @@
         "Las Calzadas con lotes amplios y servicios subterráneos"
       ],
       "streetNumbers": [
-        3,
-        7,
-        6,
-        5,
-        8,
         9,
+        3,
+        5,
+        6,
+        7,
+        8,
         10
       ],
       "scriptAvenueOrder": [
@@ -3260,6 +3297,26 @@
         "width": 665.2,
         "height": 1062.7
       },
+      "deckSectionName": "CAMPESTRE S.A.",
+      "deckPdfSlides": [
+        14,
+        23
+      ],
+      "deckCanvaSlides": [
+        11,
+        20
+      ],
+      "deckStreetOrder": [
+        3,
+        6,
+        7,
+        8,
+        5,
+        9,
+        4,
+        2,
+        10
+      ],
       "canvaSectionSlide": "p012.png",
       "canvaPageRange": [
         11,
@@ -3282,10 +3339,10 @@
       ],
       "streetNumbers": [
         4,
-        10,
-        13,
         9,
-        11
+        11,
+        10,
+        13
       ],
       "scriptAvenueOrder": [
         {
@@ -3914,6 +3971,23 @@
         "width": 249.0,
         "height": 463.1
       },
+      "deckSectionName": "ARBOLEDA",
+      "deckPdfSlides": [
+        30,
+        36
+      ],
+      "deckCanvaSlides": [
+        27,
+        33
+      ],
+      "deckStreetOrder": [
+        4,
+        10,
+        13,
+        9,
+        11,
+        12
+      ],
       "canvaSectionSlide": "p027-ARBOLEDA.png",
       "canvaPageRange": [
         27,
@@ -3933,9 +4007,7 @@
       ],
       "streetNumbers": [
         11,
-        13,
         12,
-        14,
         33
       ],
       "scriptAvenueOrder": [],
@@ -5326,6 +5398,22 @@
         "width": 904.8,
         "height": 691.2
       },
+      "deckSectionName": "CHIPINQUE",
+      "deckPdfSlides": [
+        24,
+        29
+      ],
+      "deckCanvaSlides": [
+        21,
+        26
+      ],
+      "deckStreetOrder": [
+        11,
+        13,
+        12,
+        33,
+        14
+      ],
       "canvaSectionSlide": "p021-CHIPINQUE.png",
       "canvaPageRange": [
         21,
@@ -6116,6 +6204,24 @@
         "width": 377.4,
         "height": 452.4
       },
+      "deckSectionName": "CARRIZALEJO",
+      "deckPdfSlides": [
+        37,
+        44
+      ],
+      "deckCanvaSlides": [
+        34,
+        41
+      ],
+      "deckStreetOrder": [
+        4,
+        9,
+        11,
+        15,
+        13,
+        14,
+        17
+      ],
       "canvaSectionSlide": "p034-CARRIZALEJO.png",
       "canvaPageRange": [
         34,
@@ -6134,15 +6240,14 @@
         "Av. Fuentes del Valle, Calzada San Pedro y Calzada del Valle"
       ],
       "streetNumbers": [
-        1,
-        4,
-        18,
-        27,
-        10,
-        13,
-        17,
         16,
-        19
+        17,
+        18,
+        4,
+        13,
+        10,
+        19,
+        27
       ],
       "scriptAvenueOrder": [],
       "polygonPx": [
@@ -7139,6 +7244,25 @@
         "width": 797.8,
         "height": 439.0
       },
+      "deckSectionName": "SANTA ENGRACIA",
+      "deckPdfSlides": [
+        59,
+        68
+      ],
+      "deckCanvaSlides": [
+        56,
+        65
+      ],
+      "deckStreetOrder": [
+        1,
+        4,
+        18,
+        10,
+        13,
+        17,
+        16,
+        27
+      ],
       "canvaSectionSlide": "p056-SANTA-ENGRACIA.png",
       "canvaPageRange": [
         56,
@@ -7157,12 +7281,10 @@
         "Calzada del Valle, Calzada San Pedro y Av. Humberto Lobo"
       ],
       "streetNumbers": [
-        4,
-        18,
-        13,
         17,
-        19,
-        30
+        18,
+        4,
+        19
       ],
       "scriptAvenueOrder": [],
       "polygonPx": [
@@ -8096,6 +8218,23 @@
         "width": 808.7,
         "height": 394.5
       },
+      "deckSectionName": "LOS RIOS",
+      "deckPdfSlides": [
+        52,
+        58
+      ],
+      "deckCanvaSlides": [
+        49,
+        55
+      ],
+      "deckStreetOrder": [
+        4,
+        18,
+        13,
+        17,
+        19,
+        30
+      ],
       "canvaSectionSlide": "p049-LOS-RIOS.png",
       "canvaPageRange": [
         49,
@@ -8114,12 +8253,11 @@
         "Bosques del Valle, Lomas del Valle, Av. Alfonso Reyes y Av. Roberto Garza Sada"
       ],
       "streetNumbers": [
-        4,
-        9,
-        11,
         15,
         20,
-        30
+        9,
+        11,
+        4
       ],
       "scriptAvenueOrder": [],
       "polygonPx": [
@@ -9514,6 +9652,23 @@
         "width": 426.2,
         "height": 620.1
       },
+      "deckSectionName": "Bosques-Lomas",
+      "deckPdfSlides": [
+        45,
+        51
+      ],
+      "deckCanvaSlides": [
+        42,
+        48
+      ],
+      "deckStreetOrder": [
+        4,
+        9,
+        11,
+        15,
+        20,
+        30
+      ],
       "canvaSectionSlide": "p042-Bosques-Lomas.png",
       "canvaPageRange": [
         42,
@@ -9529,15 +9684,12 @@
       "stroke": "#5E9CF6",
       "summary": "Zona 9 del mapa propio de Caty Erhard: Pedregal / El Rosario (episodio pendiente de guion).",
       "highlights": [
-        "Av. José Vasconcelos, Av. Alfonso Reyes, Av. Roberto Garza Sada, Av. Humberto Lobo y Av. del Rosario"
+        "Av. del Rosario, Av. Alfonso Reyes y Av. Roberto Garza Sada"
       ],
       "streetNumbers": [
-        4,
-        9,
-        11,
-        19,
         30,
-        31
+        9,
+        11
       ],
       "scriptAvenueOrder": [],
       "polygonPx": [
@@ -10790,6 +10942,22 @@
         "width": 358.6,
         "height": 665.2
       },
+      "deckSectionName": "PEDREGAL",
+      "deckPdfSlides": [
+        69,
+        74
+      ],
+      "deckCanvaSlides": [
+        66,
+        71
+      ],
+      "deckStreetOrder": [
+        4,
+        9,
+        11,
+        19,
+        30
+      ],
       "canvaSectionSlide": "p066-PEDREGAL.png",
       "canvaPageRange": [
         66,
@@ -10805,15 +10973,13 @@
       "stroke": "#D49A6A",
       "summary": "Zona 10 del mapa propio de Caty Erhard: Mirasierra / Palo Blanco (episodio pendiente de guion).",
       "highlights": [
-        "Av. José Vasconcelos, Av. Alfonso Reyes, Av. Santa Bárbara, Av. Conquistadores, Genaro Garza García y 2 de Abril"
+        "Av. Alfonso Reyes, Av. José Vasconcelos, 2 de Abril y Av. Conquistadores"
       ],
       "streetNumbers": [
-        4,
         9,
-        21,
-        31,
-        22,
-        23
+        4,
+        23,
+        31
       ],
       "scriptAvenueOrder": [],
       "polygonPx": [
@@ -11360,6 +11526,23 @@
         "width": 422.9,
         "height": 223.4
       },
+      "deckSectionName": "MIRASIERRA",
+      "deckPdfSlides": [
+        75,
+        82
+      ],
+      "deckCanvaSlides": [
+        72,
+        79
+      ],
+      "deckStreetOrder": [
+        4,
+        9,
+        21,
+        31,
+        23,
+        22
+      ],
       "canvaSectionSlide": "p072-MIRASIERRA.png",
       "canvaPageRange": [
         72,
@@ -12249,6 +12432,19 @@
         "width": 437.8,
         "height": 660.3
       },
+      "deckSectionName": "LA CIMA",
+      "deckPdfSlides": [
+        83,
+        85
+      ],
+      "deckCanvaSlides": [
+        80,
+        82
+      ],
+      "deckStreetOrder": [
+        9,
+        22
+      ],
       "canvaSectionSlide": "p080-LA-CIMA.png",
       "canvaPageRange": [
         80,
@@ -12268,13 +12464,9 @@
       ],
       "streetNumbers": [
         4,
-        18,
-        9,
-        19,
         21,
-        28,
-        23,
         22,
+        23,
         24,
         25,
         26,
@@ -13250,6 +13442,28 @@
         "width": 719.3,
         "height": 442.8
       },
+      "deckSectionName": "CALLEJONES",
+      "deckPdfSlides": [
+        86,
+        97
+      ],
+      "deckCanvaSlides": [
+        83,
+        94
+      ],
+      "deckStreetOrder": [
+        4,
+        30,
+        9,
+        27,
+        28,
+        21,
+        24,
+        22,
+        23,
+        25,
+        26
+      ],
       "canvaSectionSlide": "p083-CALLEJONES.png",
       "canvaPageRange": [
         83,
@@ -13268,12 +13482,10 @@
         "Jiménez, Av. Morones Prieto, Av. José Vasconcelos y Av. Alfonso Reyes"
       ],
       "streetNumbers": [
-        4,
-        9,
-        27,
         28,
-        35,
-        23
+        27,
+        4,
+        9
       ],
       "scriptAvenueOrder": [],
       "polygonPx": [
@@ -14098,6 +14310,23 @@
         "width": 376.0,
         "height": 510.6
       },
+      "deckSectionName": "VALLE PTE JIMENEZ",
+      "deckPdfSlides": [
+        98,
+        104
+      ],
+      "deckCanvaSlides": [
+        95,
+        101
+      ],
+      "deckStreetOrder": [
+        4,
+        9,
+        27,
+        28,
+        35,
+        23
+      ],
       "canvaSectionSlide": "p095-VALLE-PTE-JIMENEZ.png",
       "canvaPageRange": [
         95,
@@ -14116,11 +14345,10 @@
         "Av. Manuel J. Clouthier, Enrique García Leal y Autopista Monterrey–Saltillo"
       ],
       "streetNumbers": [
-        27,
-        29,
-        24,
+        38,
         37,
-        38
+        29,
+        27
       ],
       "scriptAvenueOrder": [],
       "polygonPx": [
@@ -15050,6 +15278,22 @@
         "width": 658.3,
         "height": 568.8
       },
+      "deckSectionName": "SAN PEDRO PTE",
+      "deckPdfSlides": [
+        105,
+        110
+      ],
+      "deckCanvaSlides": [
+        102,
+        107
+      ],
+      "deckStreetOrder": [
+        27,
+        28,
+        29,
+        37,
+        38
+      ],
       "canvaSectionSlide": "p102-SAN-PEDRO-PTE.png",
       "canvaPageRange": [
         102,
@@ -15069,9 +15313,9 @@
       ],
       "streetNumbers": [
         9,
-        36,
         27,
-        35
+        35,
+        36
       ],
       "scriptAvenueOrder": [],
       "polygonPx": [
@@ -16053,6 +16297,21 @@
         "width": 717.6,
         "height": 457.6
       },
+      "deckSectionName": "SANTA CATARINA",
+      "deckPdfSlides": [
+        111,
+        115
+      ],
+      "deckCanvaSlides": [
+        108,
+        112
+      ],
+      "deckStreetOrder": [
+        9,
+        27,
+        36,
+        35
+      ],
       "canvaSectionSlide": "p108-SANTA-CATARINA.png",
       "canvaPageRange": [
         108,

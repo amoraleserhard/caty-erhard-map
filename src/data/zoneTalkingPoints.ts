@@ -112,7 +112,8 @@ export function getZoneStreetSequence(zone: Zone): ZoneStreetStep[] {
       .filter((step): step is ZoneStreetStep => step !== null);
   }
 
-  return zone.streetNumbers
+  const deckOrder = zone.deckStreetOrder?.length ? zone.deckStreetOrder : zone.streetNumbers;
+  return deckOrder
     .map((streetNumber) => {
       const avenue = streets.find((s) => s.number === streetNumber);
       if (!avenue) return null;
