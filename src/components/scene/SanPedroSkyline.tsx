@@ -2242,4 +2242,14 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
   );
 };
 
+export {
+  LIGHTING_PRESETS,
+  SUPERSEDED_PERIMETER_NODES,
+  createAtmosphere,
+  LightingRig,
+  CityGround,
+  DistrictModel,
+  OptionalLayer,
+};
+
 export default SanPedroSkyline;

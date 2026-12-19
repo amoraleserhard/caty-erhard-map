@@ -97,8 +97,7 @@ const PenthouseModel: React.FC<ModelProps> = ({ modelUrl, enableShadows, onLoade
       if (obj instanceof THREE.Mesh) {
         const isGlass = obj.name.includes('Glazing') || obj.parent?.name.includes('Glazing');
         const isHorizon = obj.name.includes('Horizon') || obj.parent?.name.includes('Horizon');
-        const isTowerShell = obj.name === 'TowerExteriorShell' || obj.parent?.name === 'TowerExteriorShell';
-        obj.castShadow = enableShadows && !isGlass && !isHorizon && !isTowerShell;
+        obj.castShadow = enableShadows && !isGlass && !isHorizon;
         obj.receiveShadow = enableShadows && !isHorizon;
       }
     });
@@ -370,8 +369,8 @@ export const PenthouseTour3DScene: React.FC<PenthouseTour3DSceneProps> = ({
         camera={{
           position: config.revealStartPosition,
           fov: 46,
-          near: 0.25,
-          far: 260,
+          near: 0.15,
+          far: 180,
         }}
         gl={{
           antialias: true,
@@ -393,7 +392,7 @@ export const PenthouseTour3DScene: React.FC<PenthouseTour3DSceneProps> = ({
         className="tour3d-canvas"
       >
         <color attach="background" args={[theme.bg]} />
-        <fog attach="fog" args={[theme.fog, 64, 195]} />
+        <fog attach="fog" args={[theme.fog, 36, 98]} />
         <ToneUpdater exposure={theme.exposure} />
 
         <hemisphereLight args={[theme.hemiSky, theme.hemiGround, theme.hemiIntensity]} />

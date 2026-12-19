@@ -41,6 +41,7 @@ interface TowerShowcaseHeroProps {
   open: boolean;
   onEnterMap: (target?: LandingMapTarget) => void;
   onOpenLightbox?: (photos: string[], index: number, title: string) => void;
+  onSceneReady?: () => void;
 }
 
 const assetUrl = (path: string) =>
@@ -111,6 +112,7 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
   open,
   onEnterMap,
   onOpenLightbox,
+  onSceneReady,
 }) => {
   const copy = landingT(lang);
   const ui = t(lang);
@@ -392,7 +394,8 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
 
   const handleSceneLoaded = useCallback(() => {
     setSceneLoaded(true);
-  }, []);
+    onSceneReady?.();
+  }, [onSceneReady]);
 
   const handleWebGLFailure = useCallback(() => {
     setWebglFailed(true);

@@ -24,7 +24,7 @@
   transition-delay: 0s, .65s;
 }
 .landing, .landing :is(main,section)[tabindex] { outline: none; }
-.landing :is(main,section,.landing-zone-list,.landing-houses) { scroll-margin-top: var(--nav); }
+.landing :is(main,section,.landing-zone-list,.landing-houses,.showcase-stage) { scroll-margin-top: var(--nav); }
 .landing :is(a,button):focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
 .landing .landing-btn:focus-visible, .landing .landing-bookmark:focus-visible { outline-offset: -5px; }
 .landing .lucide { width: 18px; height: 18px; stroke-width: 1.65; flex: none; }
@@ -1645,7 +1645,7 @@
   .landing-nav-videos-mobile .lucide { width: 14px; height: 14px; }
   .landing .landing-nav-cta { padding: 10px 12px; gap: 6px; font-size: 11px; min-height: 40px; }
   .landing-nav-cta .lucide { width: 14px; height: 14px; }
-  .showcase-viewport { height: clamp(500px, 74svh, 620px); }
+  .showcase-viewport { height: clamp(490px, calc(100svh - 196px), 600px); }
   .showcase-top-bar {
     position: relative;
     top: auto;
@@ -1653,8 +1653,8 @@
     right: auto;
     display: flex;
     flex-direction: column;
-    padding: 10px var(--edge);
-    gap: 8px;
+    padding: 8px var(--edge);
+    gap: 7px;
     background: var(--ce-navy);
     border-bottom: 1px solid rgb(168 139 92 / 30%);
     pointer-events: auto;
@@ -1674,14 +1674,18 @@
   .showcase-mode-group { display: contents; }
   .showcase-tabs button {
     justify-content: center;
-    min-height: 42px;
-    padding: 0 6px;
+    text-align: center;
+    min-height: 44px;
+    padding: 6px 6px;
     font-size: 12.5px;
-    gap: 4px;
+    line-height: 1.18;
+    white-space: normal;
+    gap: 5px;
     border-radius: var(--ce-radius-sm);
     background: rgb(247 243 236 / 10%);
     border: 1px solid rgb(230 217 198 / 18%);
   }
+  .showcase-tabs button .lucide { display: none; }
   .showcase-top-right {
     width: 100%;
     justify-content: space-between;
@@ -1691,7 +1695,7 @@
     padding: 2px 4px;
     border-radius: var(--ce-radius-sm);
   }
-  .showcase-tools button { min-width: 40px; min-height: 40px; }
+  .showcase-tools button { min-width: 44px; min-height: 44px; }
   .showcase-tab-visit {
     flex: 1;
     justify-content: center;
@@ -1705,20 +1709,21 @@
   .showcase-identity {
     left: var(--edge);
     right: var(--edge);
-    bottom: 58px;
+    bottom: 64px;
     max-width: none;
   }
-  .showcase-identity h1 { font-size: min(13.5vw, 56px); }
-  .showcase-generation { font-size: 15.5px; margin-top: 6px; }
-  .showcase-since { font-size: 14px; }
-  .showcase-promise { font-size: 16.5px; margin-top: 8px; }
-  .showcase-hero-footer { margin-top: 14px; gap: 12px 16px; }
-  .showcase-explore-btn { min-height: 44px; padding: 0 18px; font-size: 14px; }
+  .showcase-identity h1 { font-size: min(13vw, 52px); }
+  .showcase-generation { font-size: 15px; margin-top: 5px; }
+  .showcase-since { font-size: 13.5px; }
+  .showcase-promise { font-size: 15.5px; margin-top: 7px; }
+  .showcase-hero-footer { margin-top: 12px; gap: 10px 14px; }
+  .showcase-explore-btn { min-height: 44px; padding: 0 16px; font-size: 14px; }
   .showcase-hero-stats { padding-left: 0; border-left: 0; gap: 16px; }
   .showcase-hero-stats strong { font-size: 18px; }
   .showcase-micro-disclaimer { display: none; }
   .showcase-azimuth-pill {
-    right: var(--edge);
+    left: var(--edge);
+    right: auto;
     bottom: 12px;
     min-height: 38px;
     padding: 0 13px;

@@ -62,6 +62,7 @@ interface CatyLandingPageProps {
   highlightedHouseId?: string | null;
   open: boolean;
   mapReady: boolean;
+  onHeroSceneReady?: () => void;
   onChangeLang: (lang: Language) => void;
   onChangeCurrency: (currency: Currency) => void;
   onToggleShortlist: (id: string) => void;
@@ -293,7 +294,7 @@ function PropertyCard(props: CardProps) {
 }
 
 export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
-  const { lang, currency, highlightedHouseId, open, mapReady, onChangeLang, onChangeCurrency,
+  const { lang, currency, highlightedHouseId, open, mapReady, onHeroSceneReady, onChangeLang, onChangeCurrency,
     onClearHighlightedHouse, onEnterMap, onOpenVideos, onOpenQuiz, onOpenLightbox } = props;
   const copy = landingT(lang);
   const ui = t(lang);
@@ -410,6 +411,7 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
           open={open}
           onEnterMap={onEnterMap}
           onOpenLightbox={onOpenLightbox}
+          onSceneReady={onHeroSceneReady}
         />
 
         <section className="landing-hero-bridge" aria-label={copy.navStory}>

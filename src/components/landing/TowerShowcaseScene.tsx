@@ -1,16 +1,34 @@
-import React, { ComponentRef, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import React, { ComponentRef, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Environment, Lightformer, OrbitControls, useGLTF } from '@react-three/drei';
-import { Bloom, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing';
+import { OrbitControls, useGLTF } from '@react-three/drei';
+import {
+  Bloom,
+  EffectComposer,
+  HueSaturation,
+  N8AO,
+  SMAA,
+  ToneMapping,
+  Vignette,
+} from '@react-three/postprocessing';
 import { ToneMappingMode } from 'postprocessing';
 import * as THREE from 'three';
-import { Language } from '../../data/listings';
+import { Language, TimeOfDay } from '../../data/listings';
 import {
   ListingTour3DConfig,
   Tour3DStop,
   releaseTour3DAsset,
   retainTour3DAsset,
 } from '../../data/penthouseTour3d';
+import {
+  CityGround,
+  DistrictModel,
+  LIGHTING_PRESETS,
+  LightingRig,
+  OptionalLayer,
+  SUPERSEDED_PERIMETER_NODES,
+  createAtmosphere,
+} from '../scene/SanPedroSkyline';
+import { InstancedTrees3D } from '../scene/InstancedTrees3D';
 
 export type ShowcaseMode = 'tower' | 'cutaway';
 export type ShowcaseLightingMode = 'sunset' | 'day';
@@ -55,163 +73,31 @@ interface TowerShowcaseSceneProps {
 const withBase = (p: string) =>
   /^https?:\/\//.test(p) ? p : `${import.meta.env.BASE_URL}${p.replace(/^\/+/, '')}`;
 
-// Harmonized strictly to Caty's brand palette (#1F2A44, #F7F3EC, #E6D9C6, #2E2A27, #A88B5C).
-// Golden-hour afternoon sun over San Pedro & Sierra Madre — zero harsh orange, zero black+gold.
-const SHOWCASE_LIGHTING: Record<
-  ShowcaseLightingMode,
-  {
-    zenith: string;
-    midSky: string;
-    horizon: string;
-    sunGlow: string;
-    fog: string;
-    sunColor: string;
-    sunIntensity: number;
-    sunPos: [number, number, number];
-    fillColor: string;
-    fillIntensity: number;
-    hemiSky: string;
-    hemiGround: string;
-    hemiIntensity: number;
-    interiorGlow: number;
-    envIntensity: number;
-    exposure: number;
-  }
-> = {
-  sunset: {
-    zenith: '#4E6B8A',
-    midSky: '#98B0C6',
-    horizon: '#EAE0D2',
-    sunGlow: '#F7EFE2',
-    fog: '#DFD7CA',
-    sunColor: '#F7E7CE',
-    sunIntensity: 3.15,
-    sunPos: [-65, 42, 72],
-    fillColor: '#A9C0DA',
-    fillIntensity: 0.92,
-    hemiSky: '#D5E1EC',
-    hemiGround: '#5B5349',
-    hemiIntensity: 1.02,
-    interiorGlow: 2.6,
-    envIntensity: 0.85,
-    exposure: 1.04,
-  },
-  day: {
-    zenith: '#5D84AD',
-    midSky: '#AEC8DF',
-    horizon: '#EFF2F5',
-    sunGlow: '#FAF8F3',
-    fog: '#DCE6EE',
-    sunColor: '#FFFBF4',
-    sunIntensity: 3.35,
-    sunPos: [55, 76, 60],
-    fillColor: '#CBE0F2',
-    fillIntensity: 0.98,
-    hemiSky: '#F0F6FB',
-    hemiGround: '#7B746A',
-    hemiIntensity: 1.15,
-    interiorGlow: 1.0,
-    envIntensity: 0.95,
-    exposure: 1.0,
-  },
-};
+// Real San Pedro world-space coordinates for public/models/tower-arbol.glb
+// (1 world unit = 5 m; shaft center [-16.36, 14.15, 46.54], footprint 6.28 x 8.28, rooftop parapet y = 27.22).
+const ARBOL_X = -16.36;
+const ARBOL_Z = 46.54;
+// Penthouse GLB plinth spans local y = -0.54..-0.05; at scale 0.31, y = 27.38 seats its bottom at 27.213 flush on the 27.22 parapet.
+const PENTHOUSE_MOUNT_POS: [number, number, number] = [ARBOL_X, 27.38, ARBOL_Z];
+// Rotate -90 deg around Y so the 26.2m x 18.2m conceptual model aligns with tower-arbol's 8.28 (Z) x 6.28 (X) crown
+// and places the panoramic pergola terrace on the SW corner facing Arboleda Park and the Sierra Madre (+Z).
+const PENTHOUSE_MOUNT_ROT: [number, number, number] = [0, -Math.PI / 2, 0];
+const PENTHOUSE_MOUNT_SCALE = 0.31;
 
-const TOWER_REVEAL_START: [number, number, number] = [44, 18, 126];
-const TOWER_REVEAL_TARGET: [number, number, number] = [-6, -16, 0];
+// Cloud-descent entrance camera above northwest Arboleda looking south-southeast toward Torre Árbol & Sierra Madre.
+const TOWER_REVEAL_START: [number, number, number] = [-58, 36, -6];
+const TOWER_REVEAL_TARGET: [number, number, number] = [-19, 16, ARBOL_Z];
 
-const SKY_VERTEX_SHADER = `
-varying vec3 vWorldPos;
-void main() {
-  vec4 wp = modelMatrix * vec4(position, 1.0);
-  vWorldPos = wp.xyz;
-  gl_Position = projectionMatrix * viewMatrix * wp;
+const CITY_LANDMARK_EXCLUSIONS = ['Club Campestre de Monterrey', 'Punto Valle Town Center'];
+
+// Keep N8AO on the main depth buffer without double-rendering transparent layers.
+function configureSceneDepth(
+  pass: { autoDetectTransparency: boolean; configuration: { transparencyAware: boolean } } | null
+) {
+  if (!pass) return;
+  pass.autoDetectTransparency = false;
+  pass.configuration.transparencyAware = false;
 }
-`;
-
-const SKY_FRAGMENT_SHADER = `
-uniform vec3 uZenith;
-uniform vec3 uMidSky;
-uniform vec3 uHorizon;
-uniform vec3 uSunGlow;
-uniform vec3 uSunDir;
-uniform float uTime;
-varying vec3 vWorldPos;
-
-void main() {
-  vec3 dir = normalize(vWorldPos);
-  float h = clamp(dir.y * 0.5 + 0.5, 0.0, 1.0);
-  // Horizon sits near dir.y = -0.04 so lower valley mist blends cleanly with fog
-  float elev = clamp((dir.y + 0.06) / 0.72, 0.0, 1.0);
-  vec3 col = mix(uHorizon, uMidSky, smoothstep(0.0, 0.42, elev));
-  col = mix(col, uZenith, smoothstep(0.36, 1.0, elev));
-
-  // Soft low-frequency horizon cloud wisps
-  float az = atan(dir.z, dir.x);
-  float wisp1 = sin(az * 4.0 + uTime * 0.04) * cos(dir.y * 18.0 + 0.8);
-  float wisp2 = sin(az * 7.0 - uTime * 0.025 + 1.9) * sin(dir.y * 26.0);
-  float cloudMask = smoothstep(0.02, 0.16, dir.y) * (1.0 - smoothstep(0.22, 0.56, dir.y));
-  float clouds = clamp((wisp1 * 0.5 + wisp2 * 0.5) * 0.5 + 0.5, 0.0, 1.0) * cloudMask;
-  col = mix(col, uSunGlow, clouds * 0.22);
-
-  // Restrained sun atmospheric scattering glow
-  float sunAmt = max(dot(dir, normalize(uSunDir)), 0.0);
-  col += uSunGlow * pow(sunAmt, 10.0) * 0.22;
-  col += uSunGlow * pow(sunAmt, 64.0) * 0.24;
-
-  gl_FragColor = vec4(col, 1.0);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-}
-`;
-
-const AtmosphericSkyDome: React.FC<{
-  lightingMode: ShowcaseLightingMode;
-  reducedMotion: boolean;
-}> = ({ lightingMode, reducedMotion }) => {
-  const theme = SHOWCASE_LIGHTING[lightingMode];
-  const matRef = useRef<THREE.ShaderMaterial>(null);
-
-  const uniforms = useMemo(
-    () => ({
-      uZenith: { value: new THREE.Color(theme.zenith) },
-      uMidSky: { value: new THREE.Color(theme.midSky) },
-      uHorizon: { value: new THREE.Color(theme.horizon) },
-      uSunGlow: { value: new THREE.Color(theme.sunGlow) },
-      uSunDir: { value: new THREE.Vector3(...theme.sunPos).normalize() },
-      uTime: { value: 0 },
-    }),
-    []
-  );
-
-  useEffect(() => {
-    uniforms.uZenith.value.set(theme.zenith);
-    uniforms.uMidSky.value.set(theme.midSky);
-    uniforms.uHorizon.value.set(theme.horizon);
-    uniforms.uSunGlow.value.set(theme.sunGlow);
-    uniforms.uSunDir.value.set(...theme.sunPos).normalize();
-  }, [theme, uniforms]);
-
-  useFrame((_, delta) => {
-    if (!reducedMotion && matRef.current) {
-      matRef.current.uniforms.uTime.value += Math.min(delta, 0.05);
-    }
-  });
-
-  return (
-    <mesh scale={[380, 380, 380]} frustumCulled={false}>
-      <sphereGeometry args={[1, 32, 20]} />
-      <shaderMaterial
-        ref={matRef}
-        vertexShader={SKY_VERTEX_SHADER}
-        fragmentShader={SKY_FRAGMENT_SHADER}
-        uniforms={uniforms}
-        side={THREE.BackSide}
-        depthWrite={false}
-        fog={false}
-      />
-    </mesh>
-  );
-};
 
 interface ClonedRoofMaterial {
   material: THREE.Material;
@@ -219,37 +105,47 @@ interface ClonedRoofMaterial {
   baseTransparent: boolean;
 }
 
-interface TowerModelProps {
+const CoreReadyBeacon: React.FC<{ onLoaded?: () => void }> = ({ onLoaded }) => {
+  const gl = useThree((state) => state.gl);
+  const firedRef = useRef(false);
+
+  useEffect(() => {
+    gl.shadowMap.needsUpdate = true;
+    if (firedRef.current) return;
+    firedRef.current = true;
+    onLoaded?.();
+  }, [gl, onLoaded]);
+
+  return null;
+};
+
+interface PerchedPenthouseCutawayProps {
   modelUrl: string;
-  mode: ShowcaseMode;
   roofOpen: boolean;
-  crownHovered: boolean;
   enableShadows: boolean;
   reducedMotion: boolean;
-  onCrownHover: (hovered: boolean) => void;
-  onCrownClick: () => void;
-  onLoaded?: () => void;
+  penthouseGroupRef: React.RefObject<THREE.Group | null>;
+  onReady?: () => void;
 }
 
-const TowerCutawayModel: React.FC<TowerModelProps> = ({
+const PerchedPenthouseCutaway: React.FC<PerchedPenthouseCutawayProps> = ({
   modelUrl,
-  mode,
   roofOpen,
-  crownHovered,
   enableShadows,
   reducedMotion,
-  onCrownHover,
-  onCrownClick,
-  onLoaded,
+  penthouseGroupRef,
+  onReady,
 }) => {
   const gltf = useGLTF(modelUrl);
   const scene = useMemo(() => gltf.scene.clone(true), [gltf.scene]);
   const roofGroupRef = useRef<THREE.Object3D | null>(null);
+  const interiorLightRef = useRef<THREE.PointLight | null>(null);
   const roofMatsRef = useRef<ClonedRoofMaterial[]>([]);
   const roofProgressRef = useRef(roofOpen ? 1 : 0);
-  const { invalidate } = useThree();
+  const lastVisibleRef = useRef(roofOpen);
+  const { gl, invalidate } = useThree();
 
-  // Retain shared glTF asset via ref-counted cache owner; dispose only when last consumer unmounts.
+  // Ref-counted shared GLTF cache owner (coexists safely with ListingDrawer's PenthouseTour3D).
   useEffect(() => {
     retainTour3DAsset(modelUrl);
     return () => {
@@ -284,11 +180,15 @@ const TowerCutawayModel: React.FC<TowerModelProps> = ({
     };
   }, [gltf.scene, modelUrl]);
 
-  // Clone roof materials ONCE per scene instance (isolated from shadow-flag updates on resize).
+  // Clone roof materials ONCE per scene instance (isolated from shadow-flag updates on resize)
+  // and hide the standalone HorizonContext since the real San Pedro city surrounds the tower.
   useEffect(() => {
     const clonedRoofMats: ClonedRoofMaterial[] = [];
     const roofObj = scene.getObjectByName('RoofCutawayGroup') ?? null;
     roofGroupRef.current = roofObj;
+
+    const horizonObj = scene.getObjectByName('SanPedro_HorizonContext');
+    if (horizonObj) horizonObj.visible = false;
 
     if (roofObj) {
       roofObj.traverse((obj) => {
@@ -313,7 +213,12 @@ const TowerCutawayModel: React.FC<TowerModelProps> = ({
     }
 
     roofMatsRef.current = clonedRoofMats;
-    onLoaded?.();
+    if (penthouseGroupRef.current) {
+      const initialVis = roofProgressRef.current > 0.005 || roofOpen;
+      penthouseGroupRef.current.visible = initialVis;
+      lastVisibleRef.current = initialVis;
+    }
+    onReady?.();
 
     return () => {
       for (const item of clonedRoofMats) {
@@ -322,7 +227,7 @@ const TowerCutawayModel: React.FC<TowerModelProps> = ({
       roofMatsRef.current = [];
       roofGroupRef.current = null;
     };
-  }, [scene, onLoaded]);
+  }, [scene, penthouseGroupRef, onReady]);
 
   // Update shadow flags independently without re-cloning roof materials.
   useEffect(() => {
@@ -334,15 +239,18 @@ const TowerCutawayModel: React.FC<TowerModelProps> = ({
       obj.castShadow = enableShadows && !isGlass && !isHorizon;
       obj.receiveShadow = enableShadows && !isHorizon;
     });
-  }, [scene, enableShadows]);
+    gl.shadowMap.needsUpdate = true;
+  }, [scene, enableShadows, gl]);
 
   useEffect(() => {
+    gl.shadowMap.needsUpdate = true;
     invalidate();
-  }, [roofOpen, reducedMotion, invalidate]);
+  }, [roofOpen, reducedMotion, gl, invalidate]);
 
   useFrame((_, rawDelta) => {
+    const group = penthouseGroupRef.current;
     const roofObj = roofGroupRef.current;
-    if (!roofObj) return;
+    if (!group || !roofObj) return;
 
     const target = roofOpen ? 1 : 0;
     if (reducedMotion) {
@@ -351,7 +259,6 @@ const TowerCutawayModel: React.FC<TowerModelProps> = ({
       const dt = Math.min(rawDelta, 0.05);
       const diff = target - roofProgressRef.current;
       if (Math.abs(diff) > 0.001) {
-        // Coordinated ~1.15s roof-lift cadence
         const step = 1 - Math.exp(-3.1 * dt);
         roofProgressRef.current += diff * step;
       } else {
@@ -360,7 +267,19 @@ const TowerCutawayModel: React.FC<TowerModelProps> = ({
     }
 
     const p = THREE.MathUtils.clamp(roofProgressRef.current, 0, 1);
+    const shouldShow = roofOpen || p > 0.005;
+    if (shouldShow !== lastVisibleRef.current) {
+      group.visible = shouldShow;
+      lastVisibleRef.current = shouldShow;
+      gl.shadowMap.needsUpdate = true;
+    }
+
     const eased = p * p * (3 - 2 * p);
+    // Tween constant-mounted interior fill light intensity (zero NUM_POINT_LIGHTS shader recompile)
+    if (interiorLightRef.current) {
+      interiorLightRef.current.intensity = shouldShow ? eased * 14 : 0;
+    }
+    if (!shouldShow) return;
 
     roofObj.position.y = eased * 13.5;
     const fade = 1 - THREE.MathUtils.clamp((p - 0.16) / 0.78, 0, 1);
@@ -379,49 +298,79 @@ const TowerCutawayModel: React.FC<TowerModelProps> = ({
   });
 
   return (
-    <group>
-      <primitive object={scene} />
+    <group
+      ref={penthouseGroupRef}
+      position={PENTHOUSE_MOUNT_POS}
+      rotation={PENTHOUSE_MOUNT_ROT}
+      scale={PENTHOUSE_MOUNT_SCALE}
+    >
+      <primitive object={scene} dispose={null} />
+      {/* Always-mounted interior fill light tweened in useFrame to avoid city-wide shader recompilation */}
+      <pointLight
+        ref={interiorLightRef}
+        position={[1.5, 4.8, 1.2]}
+        intensity={0}
+        distance={12}
+        decay={2}
+        color="#FFF2DC"
+      />
+    </group>
+  );
+};
 
-      {/* Interactive Penthouse Crown Hover Proxy & Subtle Champagne Rim Glow (exterior mode) */}
-      {mode === 'tower' && (
-        <group position={[0, 1.85, 0]}>
-          <mesh
-            onPointerOver={(e) => {
-              e.stopPropagation();
-              onCrownHover(true);
-            }}
-            onPointerOut={(e) => {
-              e.stopPropagation();
-              onCrownHover(false);
-            }}
-            onClick={(e) => {
-              e.stopPropagation();
-              if (e.delta > 4) return;
-              onCrownClick();
-            }}
-          >
-            <boxGeometry args={[26.6, 5.2, 18.6]} />
-            <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-          </mesh>
+interface CrownInteractiveProxyProps {
+  visible: boolean;
+  crownHovered: boolean;
+  onCrownHover: (hovered: boolean) => void;
+  onCrownClick: () => void;
+}
 
-          {crownHovered && (
-            <mesh>
-              <boxGeometry args={[26.8, 5.1, 18.8]} />
-              <meshBasicMaterial
-                color="#E6D9C6"
-                transparent
-                opacity={0.14}
-                depthWrite={false}
-              />
-            </mesh>
-          )}
-        </group>
+const CrownInteractiveProxy: React.FC<CrownInteractiveProxyProps> = ({
+  visible,
+  crownHovered,
+  onCrownHover,
+  onCrownClick,
+}) => {
+  if (!visible) return null;
+
+  return (
+    <group position={[ARBOL_X, 25.85, ARBOL_Z]}>
+      <mesh
+        onPointerOver={(e) => {
+          e.stopPropagation();
+          onCrownHover(true);
+        }}
+        onPointerOut={(e) => {
+          e.stopPropagation();
+          onCrownHover(false);
+        }}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (e.delta > 4) return;
+          onCrownClick();
+        }}
+      >
+        <boxGeometry args={[6.9, 3.6, 8.9]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
+
+      {crownHovered && (
+        <mesh>
+          <boxGeometry args={[6.8, 3.3, 8.7]} />
+          <meshBasicMaterial
+            color="#E6D9C6"
+            transparent
+            opacity={0.18}
+            depthWrite={false}
+          />
+        </mesh>
       )}
     </group>
   );
 };
 
 interface ShowcaseCameraRigProps {
+  coreReady: boolean;
   mode: ShowcaseMode;
   cameraNonce: number;
   zoomRequest: ShowcaseZoomRequest | null;
@@ -432,6 +381,7 @@ interface ShowcaseCameraRigProps {
 }
 
 const ShowcaseCameraRig: React.FC<ShowcaseCameraRigProps> = ({
+  coreReady,
   mode,
   cameraNonce,
   zoomRequest,
@@ -442,14 +392,23 @@ const ShowcaseCameraRig: React.FC<ShowcaseCameraRigProps> = ({
 }) => {
   const { camera, gl, invalidate } = useThree();
   const controlsRef = useRef<ComponentRef<typeof OrbitControls>>(null);
-  const desiredPos = useRef(new THREE.Vector3(38, -20, 114));
-  const desiredTarget = useRef(new THREE.Vector3(-8, -36, 0));
-  const isAnimating = useRef(!reducedMotion);
+  const flightRef = useRef({
+    active: false,
+    elapsed: 0,
+    duration: 1.35,
+    startPos: new THREE.Vector3(...TOWER_REVEAL_START),
+    startTarget: new THREE.Vector3(...TOWER_REVEAL_TARGET),
+    endPos: new THREE.Vector3(-52.5, 19.0, 5.5),
+    endTarget: new THREE.Vector3(-21.5, 14.5, ARBOL_Z),
+  });
   const userHasOrbited = useRef(false);
-  const hasMounted = useRef(false);
+  const hasRevealedRef = useRef(false);
+  const prevModeRef = useRef(mode);
+  const prevNonceRef = useRef(cameraNonce);
+  const prevCompactRef = useRef(isCompact);
   const lastZoomSeq = useRef(0);
   const lastReportedDeg = useRef<number>(-1);
-  const initialAzimuthRef = useRef<number | null>(null);
+  const initialAzimuthRef = useRef<number>(0);
   const offsetVec = useMemo(() => new THREE.Vector3(), []);
 
   // Preserve native vertical page scrolling on touch devices (zero scroll-hijacking).
@@ -466,86 +425,155 @@ const ShowcaseCameraRig: React.FC<ShowcaseCameraRigProps> = ({
     return () => cancelAnimationFrame(frame);
   }, [gl, mode, isCompact]);
 
+  const applyModeLimits = (controls: ComponentRef<typeof OrbitControls>, nextMode: ShowcaseMode) => {
+    controls.minDistance = nextMode === 'cutaway' ? 5.5 : 22;
+    controls.maxDistance = nextMode === 'cutaway' ? 28 : 130;
+    controls.minPolarAngle = 0.2;
+    controls.maxPolarAngle = nextMode === 'tower' ? Math.PI * 0.475 : Math.PI * 0.44;
+  };
+
   const computeTargetPose = (
     nextMode: ShowcaseMode,
     compact: boolean
   ): { pos: [number, number, number]; target: [number, number, number] } => {
     if (nextMode === 'cutaway') {
-      // Commanding ~58° overhead architectural dollhouse angle filling the viewport
+      // Swoop directly atop real Torre Árbol: ~44–48° architectural dollhouse cutaway
+      // with real Arboleda, Club Campestre, and Sierra Madre stretching behind the terrace.
       return compact
-        ? { pos: [17.5, 27.5, 24.0], target: [-0.8, 0.4, 0.4] }
-        : { pos: [13.0, 22.8, 18.8], target: [-0.8, 0.4, 0.4] };
+        ? { pos: [-24.6, 38.8, 39.8], target: [ARBOL_X, 27.7, ARBOL_Z] }
+        : { pos: [-23.4, 36.2, 41.2], target: [ARBOL_X, 27.7, ARBOL_Z] };
     }
-    // Tall architectural full-bleed exterior framing: tower offset slightly right on desktop
-    // with generous sky breathing room above crown & full stepped Arboleda arrival podium below.
+    // Commanding real-San-Pedro establishing shot: Torre Árbol framed center-right on desktop
+    // with clean sky clearance under the top pill bar, real Arboleda park below & Sierra Madre behind.
     return compact
-      ? { pos: [36, -18, 146], target: [0, -37, 0] }
-      : { pos: [42, -16, 134], target: [-10, -35, 0] };
+      ? { pos: [-58, 20.5, -4.0], target: [ARBOL_X, 11.5, ARBOL_Z] }
+      : { pos: [-52.5, 19.0, 5.5], target: [-21.5, 14.5, ARBOL_Z] };
   };
 
-  // Atmospheric cloud-descent reveal on first mount.
+  // Hold camera at cloud-descent start before coreReady, then play visible 1.35s reveal
+  // right as the 3-layer CSS clouds part.
   useEffect(() => {
-    if (hasMounted.current) return;
-    hasMounted.current = true;
+    const restPose = computeTargetPose('tower', isCompact);
+    initialAzimuthRef.current = Math.atan2(
+      restPose.pos[0] - restPose.target[0],
+      restPose.pos[2] - restPose.target[2]
+    );
+
+    if (!coreReady) {
+      if (!reducedMotion) {
+        camera.position.set(...TOWER_REVEAL_START);
+        if (controlsRef.current) {
+          controlsRef.current.target.set(...TOWER_REVEAL_TARGET);
+        }
+        camera.lookAt(...TOWER_REVEAL_TARGET);
+      }
+      return;
+    }
+    if (hasRevealedRef.current) return;
+    hasRevealedRef.current = true;
+
     const pose = computeTargetPose(mode, isCompact);
-    desiredPos.current.set(...pose.pos);
-    desiredTarget.current.set(...pose.target);
+    const flight = flightRef.current;
+    flight.endPos.set(...pose.pos);
+    flight.endTarget.set(...pose.target);
 
     if (reducedMotion) {
-      camera.position.copy(desiredPos.current);
+      camera.position.copy(flight.endPos);
       if (controlsRef.current) {
-        controlsRef.current.target.copy(desiredTarget.current);
+        controlsRef.current.target.copy(flight.endTarget);
+        applyModeLimits(controlsRef.current, mode);
+        controlsRef.current.enableDamping = false;
         controlsRef.current.update();
       }
-      isAnimating.current = false;
+      flight.active = false;
     } else {
       camera.position.set(...TOWER_REVEAL_START);
+      flight.startPos.set(...TOWER_REVEAL_START);
+      flight.startTarget.set(...TOWER_REVEAL_TARGET);
+      flight.elapsed = 0;
+      flight.duration = 1.35;
+      flight.active = true;
       if (controlsRef.current) {
-        controlsRef.current.target.set(...TOWER_REVEAL_TARGET);
-        controlsRef.current.update();
+        controlsRef.current.minDistance = 3;
+        controlsRef.current.maxDistance = 180;
+        controlsRef.current.maxPolarAngle = Math.PI * 0.495;
+        controlsRef.current.target.copy(flight.startTarget);
       }
-      isAnimating.current = true;
+      camera.lookAt(flight.startTarget);
     }
     invalidate();
-  }, [camera, mode, isCompact, reducedMotion, invalidate]);
+  }, [coreReady, camera, mode, isCompact, reducedMotion, invalidate]);
 
-  // Choreographed smooth transition when switching between Tower and Cutaway or resetting angle.
+  // Choreographed facade glide only when mode, cameraNonce, or compact breakpoint actually changes after reveal.
   useEffect(() => {
+    const changed =
+      prevModeRef.current !== mode ||
+      prevNonceRef.current !== cameraNonce ||
+      prevCompactRef.current !== isCompact;
+    prevModeRef.current = mode;
+    prevNonceRef.current = cameraNonce;
+    prevCompactRef.current = isCompact;
+
+    if (!hasRevealedRef.current || !changed) return;
+
     const pose = computeTargetPose(mode, isCompact);
-    desiredPos.current.set(...pose.pos);
-    desiredTarget.current.set(...pose.target);
+    const flight = flightRef.current;
+    const controls = controlsRef.current;
+    flight.endPos.set(...pose.pos);
+    flight.endTarget.set(...pose.target);
+
     if (reducedMotion) {
-      camera.position.copy(desiredPos.current);
-      if (controlsRef.current) {
-        controlsRef.current.target.copy(desiredTarget.current);
-        controlsRef.current.update();
+      camera.position.copy(flight.endPos);
+      if (controls) {
+        controls.target.copy(flight.endTarget);
+        applyModeLimits(controls, mode);
+        controls.enableDamping = false;
+        controls.update();
       }
-      isAnimating.current = false;
+      flight.active = false;
     } else {
-      isAnimating.current = true;
+      flight.startPos.copy(camera.position);
+      flight.startTarget.copy(controls ? controls.target : flight.endTarget);
+      flight.elapsed = 0;
+      flight.duration = 1.25;
+      flight.active = true;
+      if (controls) {
+        controls.minDistance = 3;
+        controls.maxDistance = 180;
+        controls.maxPolarAngle = Math.PI * 0.495;
+      }
     }
     invalidate();
   }, [mode, cameraNonce, isCompact, reducedMotion, camera, invalidate]);
 
-  // Explicit +/- button zoom (keeps mouse wheel free for page scrolling).
+  // Explicit +/- button zoom (keeps mouse wheel free for page scrolling and preserves destination target mid-flight).
   useEffect(() => {
     if (!zoomRequest || zoomRequest.seq === lastZoomSeq.current) return;
     lastZoomSeq.current = zoomRequest.seq;
     const controls = controlsRef.current;
     if (!controls) return;
-    const minDist = mode === 'cutaway' ? 14 : 62;
-    const maxDist = mode === 'cutaway' ? 48 : 165;
-    offsetVec.copy(camera.position).sub(controls.target);
+    const minDist = mode === 'cutaway' ? 6.0 : 24;
+    const maxDist = mode === 'cutaway' ? 26 : 120;
+    const flight = flightRef.current;
+    const baseTarget = flight.active ? flight.endTarget : controls.target;
+    const basePos = flight.active ? flight.endPos : camera.position;
+    offsetVec.copy(basePos).sub(baseTarget);
     const nextLen = THREE.MathUtils.clamp(offsetVec.length() * zoomRequest.factor, minDist, maxDist);
     offsetVec.setLength(nextLen);
-    desiredPos.current.copy(controls.target).add(offsetVec);
-    desiredTarget.current.copy(controls.target);
+    flight.startPos.copy(camera.position);
+    flight.startTarget.copy(controls.target);
+    flight.endTarget.copy(baseTarget);
+    flight.endPos.copy(baseTarget).add(offsetVec);
     if (reducedMotion) {
-      camera.position.copy(desiredPos.current);
+      camera.position.copy(flight.endPos);
+      controls.target.copy(flight.endTarget);
+      applyModeLimits(controls, mode);
       controls.update();
-      isAnimating.current = false;
+      flight.active = false;
     } else {
-      isAnimating.current = true;
+      flight.elapsed = 0;
+      flight.duration = 0.38;
+      flight.active = true;
     }
     invalidate();
   }, [zoomRequest, mode, reducedMotion, camera, offsetVec, invalidate]);
@@ -554,24 +582,29 @@ const ShowcaseCameraRig: React.FC<ShowcaseCameraRigProps> = ({
     const controls = controlsRef.current;
     if (!controls) return;
     const dt = Math.min(rawDelta, 0.05);
+    const flight = flightRef.current;
 
-    if (isAnimating.current) {
-      const alpha = 1 - Math.exp(-3.4 * dt);
-      camera.position.lerp(desiredPos.current, alpha);
-      controls.target.lerp(desiredTarget.current, alpha);
+    if (flight.active) {
+      flight.elapsed += dt;
+      const t = Math.min(1, flight.elapsed / flight.duration);
+      const ease = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      camera.position.lerpVectors(flight.startPos, flight.endPos, ease);
+      controls.target.lerpVectors(flight.startTarget, flight.endTarget, ease);
+      camera.lookAt(controls.target);
 
-      if (
-        camera.position.distanceTo(desiredPos.current) < 0.06 &&
-        controls.target.distanceTo(desiredTarget.current) < 0.06
-      ) {
-        camera.position.copy(desiredPos.current);
-        controls.target.copy(desiredTarget.current);
-        isAnimating.current = false;
+      if (t >= 1) {
+        flight.active = false;
+        camera.position.copy(flight.endPos);
+        controls.target.copy(flight.endTarget);
+        applyModeLimits(controls, mode);
+        // Flush any residual damping delta cleanly on landing
+        controls.enableDamping = false;
+        controls.update();
+        controls.enableDamping = !reducedMotion;
       }
-      controls.update();
-    } else if (mode === 'tower' && !userHasOrbited.current && !reducedMotion) {
-      // Gentle architectural showroom orbit until user drags
-      const angle = 0.065 * dt;
+    } else if (coreReady && mode === 'tower' && !userHasOrbited.current && !reducedMotion) {
+      // Gentle showroom orbit around real Torre Árbol until user drags
+      const angle = 0.045 * dt;
       const cos = Math.cos(angle);
       const sin = Math.sin(angle);
       const dx = camera.position.x - controls.target.x;
@@ -581,12 +614,12 @@ const ShowcaseCameraRig: React.FC<ShowcaseCameraRigProps> = ({
       controls.update();
     }
 
-    // Live integer azimuth telemetry for the 360° pill (zero per-frame React churn)
-    if (onAzimuthUpdate) {
-      const az = controls.getAzimuthalAngle();
-      if (initialAzimuthRef.current === null) {
-        initialAzimuthRef.current = az;
-      }
+    // Live integer azimuth telemetry for the 360° pill (anchored to resting pose = 000°)
+    if (onAzimuthUpdate && coreReady) {
+      const az = Math.atan2(
+        camera.position.x - controls.target.x,
+        camera.position.z - controls.target.z
+      );
       const rawDeg = THREE.MathUtils.radToDeg(az - initialAzimuthRef.current);
       const deg = ((Math.round(rawDeg) % 360) + 360) % 360;
       if (deg !== lastReportedDeg.current) {
@@ -605,12 +638,27 @@ const ShowcaseCameraRig: React.FC<ShowcaseCameraRigProps> = ({
       enableZoom={false}
       enablePan={false}
       rotateSpeed={0.62}
-      minDistance={12}
-      maxDistance={172}
-      minPolarAngle={0.22}
-      maxPolarAngle={mode === 'tower' ? Math.PI * 0.505 : Math.PI * 0.44}
       onStart={() => {
-        isAnimating.current = false;
+        const wasFlying = flightRef.current.active;
+        flightRef.current.active = false;
+        const controls = controlsRef.current;
+        if (controls) {
+          if (wasFlying) {
+            // Avoid a single-frame distance/polar snap if the user grabs mid-glide
+            const curDist = camera.position.distanceTo(controls.target);
+            const baseMin = mode === 'cutaway' ? 5.5 : 22;
+            const baseMax = mode === 'cutaway' ? 28 : 130;
+            controls.minDistance = Math.min(baseMin, curDist);
+            controls.maxDistance = Math.max(baseMax, curDist);
+            controls.minPolarAngle = 0.2;
+            controls.maxPolarAngle = Math.max(
+              mode === 'tower' ? Math.PI * 0.475 : Math.PI * 0.44,
+              controls.getPolarAngle()
+            );
+          } else {
+            applyModeLimits(controls, mode);
+          }
+        }
         userHasOrbited.current = true;
         onUserInteract();
       }}
@@ -620,6 +668,7 @@ const ShowcaseCameraRig: React.FC<ShowcaseCameraRigProps> = ({
 
 interface NumberedHotspotProjectorProps {
   stops: Tour3DStop[];
+  penthouseGroupRef: React.RefObject<THREE.Group | null>;
   pinRefs: React.MutableRefObject<Record<string, HTMLButtonElement | null>>;
   pinCoordsRef: React.MutableRefObject<Record<string, { x: number; y: number; w: number; h: number }>>;
   enabled: boolean;
@@ -627,6 +676,7 @@ interface NumberedHotspotProjectorProps {
 
 const NumberedHotspotProjector: React.FC<NumberedHotspotProjectorProps> = ({
   stops,
+  penthouseGroupRef,
   pinRefs,
   pinCoordsRef,
   enabled,
@@ -636,8 +686,13 @@ const NumberedHotspotProjector: React.FC<NumberedHotspotProjectorProps> = ({
 
   useFrame(() => {
     if (!enabled) return;
+    const group = penthouseGroupRef.current;
     const width = size.width;
     const height = size.height;
+
+    if (group) {
+      group.updateWorldMatrix(true, false);
+    }
 
     for (const stop of stops) {
       if (!stop.showHotspot) continue;
@@ -645,6 +700,19 @@ const NumberedHotspotProjector: React.FC<NumberedHotspotProjectorProps> = ({
       if (!el) continue;
 
       projected.set(stop.hotspotPosition[0], stop.hotspotPosition[1], stop.hotspotPosition[2]);
+      if (group) {
+        group.localToWorld(projected);
+      } else {
+        // Fallback transform matching PENTHOUSE_MOUNT_POS / ROT (-90 deg Y) / SCALE (0.31)
+        const lx = projected.x;
+        const ly = projected.y;
+        const lz = projected.z;
+        projected.set(
+          PENTHOUSE_MOUNT_POS[0] - lz * PENTHOUSE_MOUNT_SCALE,
+          PENTHOUSE_MOUNT_POS[1] + ly * PENTHOUSE_MOUNT_SCALE,
+          PENTHOUSE_MOUNT_POS[2] + lx * PENTHOUSE_MOUNT_SCALE
+        );
+      }
       projected.project(camera);
 
       const inFront = projected.z >= -1 && projected.z <= 1;
@@ -672,15 +740,11 @@ const NumberedHotspotProjector: React.FC<NumberedHotspotProjectorProps> = ({
   return null;
 };
 
-const RendererToneSync: React.FC<{ exposure: number; useComposer: boolean }> = ({
-  exposure,
-  useComposer,
-}) => {
+const RendererToneSync: React.FC<{ useComposer: boolean }> = ({ useComposer }) => {
   const { gl } = useThree();
   useEffect(() => {
-    gl.toneMapping = useComposer ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
-    gl.toneMappingExposure = exposure;
-  }, [gl, exposure, useComposer]);
+    gl.toneMapping = useComposer ? THREE.NoToneMapping : THREE.AgXToneMapping;
+  }, [gl, useComposer]);
   return null;
 };
 
@@ -706,12 +770,55 @@ export const TowerShowcaseScene: React.FC<TowerShowcaseSceneProps> = ({
   onSceneLoaded,
   onWebGLFailure,
 }) => {
+  const timeOfDay: TimeOfDay = lightingMode === 'sunset' ? 'golden' : 'day';
+  const [atmosphere] = useState(() => createAtmosphere(timeOfDay));
+  const [coreReady, setCoreReady] = useState(false);
+  const [loadStage, setLoadStage] = useState(0);
+  const [penthouseReady, setPenthouseReady] = useState(false);
+  const [penthouseRequested, setPenthouseRequested] = useState(mode === 'cutaway');
+  const lighting = LIGHTING_PRESETS[timeOfDay];
   const modelUrl = useMemo(() => withBase(config.modelUrl), [config.modelUrl]);
-  const theme = SHOWCASE_LIGHTING[lightingMode];
   const enableShadows = !isCompact;
   const useComposer = !isCompact;
   const roofOpen = mode === 'cutaway';
-  const showHotspots = roofOpen;
+  const showHotspots = roofOpen && penthouseReady;
+  const modelProps = { timeOfDay, atmosphere };
+
+  useEffect(() => {
+    if (roofOpen) setPenthouseRequested(true);
+  }, [roofOpen]);
+
+  // Idle-stage surrounding city layers after the 6.7 MB core commits.
+  // Mobile skips heavy meshopt fabric & city-landmarks to stay lightweight and prevent WebGL OOM.
+  useEffect(() => {
+    if (!coreReady) return;
+    const maxStage = isCompact ? 1 : 2;
+    if (loadStage >= maxStage) return;
+    let idleId: number | undefined;
+    const advance = () => setLoadStage((s) => Math.min(maxStage, s + 1));
+    const timer = window.setTimeout(() => {
+      if (window.requestIdleCallback) {
+        idleId = window.requestIdleCallback(advance, { timeout: 120 });
+      } else {
+        advance();
+      }
+    }, loadStage === 0 ? 160 : 320);
+    return () => {
+      window.clearTimeout(timer);
+      if (idleId !== undefined) window.cancelIdleCallback(idleId);
+    };
+  }, [coreReady, loadStage, isCompact]);
+
+  const handleCoreLoaded = useCallback(() => {
+    setCoreReady(true);
+    onSceneLoaded?.();
+  }, [onSceneLoaded]);
+
+  const handlePenthouseReady = useCallback(() => {
+    setPenthouseReady(true);
+  }, []);
+
+  const mountPenthouse = penthouseRequested || (!isCompact && loadStage >= 1);
 
   const numberedStops = useMemo(
     () =>
@@ -727,6 +834,7 @@ export const TowerShowcaseScene: React.FC<TowerShowcaseSceneProps> = ({
 
   const defaultFeaturedStopIdx = numberedStops[1]?.stopIdx ?? numberedStops[0]?.stopIdx ?? 0;
   const [featuredPinIdx, setFeaturedPinIdx] = useState<number>(defaultFeaturedStopIdx);
+  const penthouseGroupRef = useRef<THREE.Group | null>(null);
   const pinRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const pinCoordsRef = useRef<Record<string, { x: number; y: number; w: number; h: number }>>({});
   const failureRef = useRef(onWebGLFailure);
@@ -781,32 +889,37 @@ export const TowerShowcaseScene: React.FC<TowerShowcaseSceneProps> = ({
     <>
       <Canvas
         frameloop={paused ? 'demand' : 'always'}
-        shadows={enableShadows}
-        dpr={isCompact ? [1, 1.25] : [1, 1.5]}
+        shadows={enableShadows ? { type: THREE.PCFShadowMap, autoUpdate: false } : false}
+        dpr={isCompact ? [1, 1.25] : [1, 1.4]}
         camera={{
           position: TOWER_REVEAL_START,
           fov: 40,
-          near: 0.4,
-          far: 520,
+          near: 0.25,
+          far: 12000,
         }}
         gl={{
-          antialias: true,
+          antialias: isCompact,
           powerPreference: 'high-performance',
-          toneMapping: useComposer ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping,
-          toneMappingExposure: theme.exposure,
+          toneMapping: useComposer ? THREE.NoToneMapping : THREE.AgXToneMapping,
+          toneMappingExposure: lighting.exposure,
         }}
         onCreated={({ gl }) => {
           const dom = gl.domElement;
           dom.style.touchAction = 'pan-y';
+          if (dom.parentElement) dom.parentElement.style.touchAction = 'pan-y';
+          canvasElRef.current = dom;
           const onLost = (event: Event) => {
             event.preventDefault();
             if (unmountingRef.current) return;
             if (contextLossTimerRef.current !== null) {
               window.clearTimeout(contextLossTimerRef.current);
             }
+            // Allow transient mobile Safari tab-switch context restoration before switching to fallback.
             contextLossTimerRef.current = window.setTimeout(() => {
               contextLossTimerRef.current = null;
-              if (!unmountingRef.current) failureRef.current();
+              if (!unmountingRef.current) {
+                failureRef.current();
+              }
             }, 1800);
           };
           const onRestored = () => {
@@ -815,93 +928,89 @@ export const TowerShowcaseScene: React.FC<TowerShowcaseSceneProps> = ({
               contextLossTimerRef.current = null;
             }
           };
-          canvasElRef.current = dom;
           contextLostRef.current = onLost;
           contextRestoredRef.current = onRestored;
-          dom.addEventListener('webglcontextlost', onLost);
-          dom.addEventListener('webglcontextrestored', onRestored);
+          dom.addEventListener('webglcontextlost', onLost, false);
+          dom.addEventListener('webglcontextrestored', onRestored, false);
         }}
         className="showcase-canvas"
       >
-        <fog attach="fog" args={[theme.fog, 118, 355]} />
-        <RendererToneSync exposure={theme.exposure} useComposer={useComposer} />
+        <RendererToneSync useComposer={useComposer} />
+        <LightingRig timeOfDay={timeOfDay} atmosphere={atmosphere} />
 
-        <AtmosphericSkyDome lightingMode={lightingMode} reducedMotion={reducedMotion} />
+        {/* Stage 0 core (~6.7 MB): real Sierra Madre terrain, Arboleda roads/parks, and real hero towers */}
+        <Suspense fallback={null}>
+          <CityGround {...modelProps} />
+          <DistrictModel url="models/tower-arbol.glb" {...modelProps} castShadow={enableShadows} />
+          <DistrictModel url="models/tower-dahlia.glb" {...modelProps} castShadow={enableShadows} />
+          <DistrictModel url="models/tower-punto-central.glb" {...modelProps} castShadow={enableShadows} />
+          <CoreReadyBeacon onLoaded={handleCoreLoaded} />
+        </Suspense>
 
-        {/* Procedural studio/skybox PMREM environment so glass, water & stone catch real sky reflections */}
-        <Environment resolution={128} frames={1} environmentIntensity={theme.envIntensity}>
-          <Lightformer
-            form="ring"
-            intensity={1.7}
-            color="#F7EFE2"
-            position={[-40, 38, 45]}
-            scale={36}
-            target={[0, 0, 0]}
-          />
-          <Lightformer
-            form="rect"
-            intensity={1.25}
-            color="#C5D8EA"
-            position={[35, 55, -25]}
-            rotation={[Math.PI / 2, 0, 0]}
-            scale={[90, 90, 1]}
-          />
-          <Lightformer
-            form="rect"
-            intensity={0.6}
-            color="#E6D9C6"
-            position={[0, -35, 0]}
-            rotation={[-Math.PI / 2, 0, 0]}
-            scale={[110, 110, 1]}
-          />
-        </Environment>
+        {/* Stage 1 (idle-staged after core, ~3.6 MB): Arboleda/Campestre corridor, skyline silhouettes & real trees */}
+        {loadStage >= 1 && (
+          <>
+            <OptionalLayer>
+              <DistrictModel url="models/modern-corridor-2026.glb" {...modelProps} castShadow={enableShadows} />
+            </OptionalLayer>
+            <OptionalLayer>
+              <DistrictModel url="models/corridor-landmarks-2026.glb" {...modelProps} castShadow={enableShadows} />
+            </OptionalLayer>
+            <OptionalLayer>
+              <DistrictModel
+                url="models/skyline-2026-perimeter.glb"
+                excludeNodes={SUPERSEDED_PERIMETER_NODES}
+                {...modelProps}
+                castShadow={enableShadows}
+              />
+            </OptionalLayer>
+            <OptionalLayer>
+              <InstancedTrees3D url={withBase('models/gta-trees-2026.json')} timeOfDay={timeOfDay} />
+            </OptionalLayer>
+          </>
+        )}
 
-        <hemisphereLight args={[theme.hemiSky, theme.hemiGround, theme.hemiIntensity]} />
-        <directionalLight
-          position={theme.sunPos}
-          intensity={theme.sunIntensity}
-          color={theme.sunColor}
-          castShadow={enableShadows}
-          shadow-mapSize-width={1024}
-          shadow-mapSize-height={1024}
-          shadow-camera-left={-32}
-          shadow-camera-right={32}
-          shadow-camera-top={32}
-          shadow-camera-bottom={-32}
-          shadow-camera-near={12}
-          shadow-camera-far={220}
-          shadow-bias={-0.0005}
-        />
-        <directionalLight
-          position={[55, 36, -65]}
-          intensity={theme.fillIntensity}
-          color={theme.fillColor}
+        {/* Stage 2 (desktop-only idle stage): dense San Pedro neighborhood fabric & extended landmarks */}
+        {!isCompact && loadStage >= 2 && (
+          <>
+            <OptionalLayer>
+              <DistrictModel
+                url="models/city-landmarks-2026.glb"
+                excludeNodes={CITY_LANDMARK_EXCLUSIONS}
+                {...modelProps}
+                castShadow={enableShadows}
+              />
+            </OptionalLayer>
+            <OptionalLayer>
+              <DistrictModel url="models/gta-fabric-central-2026.glb" {...modelProps} castShadow={false} />
+            </OptionalLayer>
+          </>
+        )}
+
+        {/* Interactive crown hover/click proxy right on top of real Torre Árbol */}
+        <CrownInteractiveProxy
+          visible={mode === 'tower'}
+          crownHovered={crownHovered}
+          onCrownHover={onCrownHover}
+          onCrownClick={onCrownClick}
         />
 
-        {/* Warm recessed penthouse illumination visible when roof lifts */}
-        <pointLight
-          position={[-1.2, 2.9, -1.6]}
-          intensity={theme.interiorGlow}
-          distance={14}
-          decay={2}
-          color="#F7E4C4"
-        />
-        <pointLight
-          position={[5.2, 2.9, 1.6]}
-          intensity={theme.interiorGlow * 0.92}
-          distance={15}
-          decay={2}
-          color="#F5E1BE"
-        />
-        <pointLight
-          position={[-9.4, 2.8, 1.4]}
-          intensity={theme.interiorGlow * 0.85}
-          distance={12}
-          decay={2}
-          color="#F5E1BE"
-        />
+        {/* Conceptual 687 m² penthouse cutaway mounted directly atop real Torre Árbol's crown */}
+        {mountPenthouse && (
+          <OptionalLayer>
+            <PerchedPenthouseCutaway
+              modelUrl={modelUrl}
+              roofOpen={roofOpen}
+              enableShadows={enableShadows}
+              reducedMotion={reducedMotion}
+              penthouseGroupRef={penthouseGroupRef}
+              onReady={handlePenthouseReady}
+            />
+          </OptionalLayer>
+        )}
 
         <ShowcaseCameraRig
+          coreReady={coreReady}
           mode={mode}
           cameraNonce={cameraNonce}
           zoomRequest={zoomRequest}
@@ -911,47 +1020,48 @@ export const TowerShowcaseScene: React.FC<TowerShowcaseSceneProps> = ({
           onUserInteract={onUserInteract}
         />
 
-        <Suspense fallback={null}>
-          <TowerCutawayModel
-            modelUrl={modelUrl}
-            mode={mode}
-            roofOpen={roofOpen}
-            crownHovered={crownHovered}
-            enableShadows={enableShadows}
-            reducedMotion={reducedMotion}
-            onCrownHover={onCrownHover}
-            onCrownClick={onCrownClick}
-            onLoaded={onSceneLoaded}
-          />
-        </Suspense>
-
         <NumberedHotspotProjector
           stops={config.stops}
+          penthouseGroupRef={penthouseGroupRef}
           pinRefs={pinRefs}
           pinCoordsRef={pinCoordsRef}
           enabled={showHotspots}
         />
 
         {useComposer && (
-          <EffectComposer multisampling={4}>
-            <Bloom
-              mipmapBlur
-              luminanceThreshold={1.08}
-              luminanceSmoothing={0.28}
-              intensity={0.22}
+          <EffectComposer multisampling={0}>
+            <N8AO
+              ref={configureSceneDepth}
+              halfRes
+              aoRadius={4.0}
+              distanceFalloff={1.3}
+              intensity={1.55}
+              aoSamples={6}
+              denoiseSamples={4}
+              color="#181f2c"
             />
-            <Vignette eskil={false} offset={0.26} darkness={0.22} />
-            <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+            <Bloom
+              intensity={lighting.bloomIntensity}
+              luminanceThreshold={1.05}
+              luminanceSmoothing={0.12}
+              mipmapBlur
+            />
+            <HueSaturation saturation={0.11} />
+            <ToneMapping mode={ToneMappingMode.AGX} />
+            <Vignette eskil={false} offset={0.23} darkness={0.15} />
+            <SMAA />
           </EffectComposer>
         )}
       </Canvas>
 
-      {/* Minimal Circular Numbered Hotspots (01–07) with Animated Concentric Sonar Rings */}
+      {/* Minimal circular numbered 01–07 architectural pins over perched Penthouse Cutaway */}
       {showHotspots && (
         <div className="showcase-hotspots-layer">
           {numberedStops.map(({ stop, stopIdx, badge }) => {
-            const active = activeRoomIdx === stopIdx || hoveredRoomIdx === stopIdx;
-            const pulsing = !reducedMotion && (active || featuredPinIdx === stopIdx);
+            const isActive = activeRoomIdx === stopIdx;
+            const isHovered = hoveredRoomIdx === stopIdx;
+            const isFeatured = featuredPinIdx === stopIdx;
+            const showPulse = !reducedMotion && (isFeatured || isActive || isHovered);
             return (
               <button
                 key={stop.id}
@@ -960,22 +1070,23 @@ export const TowerShowcaseScene: React.FC<TowerShowcaseSceneProps> = ({
                 }}
                 type="button"
                 className="showcase-circle-pin"
-                data-active={active}
-                data-pulsing={pulsing}
+                data-pin={badge}
                 data-room-badge={badge}
-                aria-pressed={activeRoomIdx === stopIdx}
+                data-active={isActive}
                 aria-label={`${badge} · ${stop.label[lang]}`}
                 style={{ opacity: 0, visibility: 'hidden', pointerEvents: 'none' }}
-                tabIndex={-1}
-                onMouseEnter={() => emitHover(stop.id, stopIdx, badge)}
+                onPointerEnter={() => emitHover(stop.id, stopIdx, badge)}
+                onPointerLeave={() => onHoverRoom(null)}
                 onFocus={() => emitHover(stop.id, stopIdx, badge)}
-                onMouseLeave={() => onHoverRoom(null)}
                 onBlur={() => onHoverRoom(null)}
-                onClick={() => onSelectRoom(stopIdx)}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onSelectRoom(stopIdx);
+                }}
               >
-                {pulsing && (
+                {showPulse && (
                   <>
-                    <span className="showcase-pin-ring showcase-pin-ring-a" aria-hidden="true" />
+                    <span className="showcase-pin-ring" aria-hidden="true" />
                     <span className="showcase-pin-ring showcase-pin-ring-b" aria-hidden="true" />
                   </>
                 )}
@@ -988,5 +1099,3 @@ export const TowerShowcaseScene: React.FC<TowerShowcaseSceneProps> = ({
     </>
   );
 };
-
-export default TowerShowcaseScene;

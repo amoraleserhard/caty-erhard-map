@@ -773,29 +773,11 @@ def build_penthouse() -> None:
     g.add_material("Slab_Obsidian", "1f2a44", roughness=0.52, metallic=0.16)
     g.add_material("Trim_Gold", "a88b5c", roughness=0.32, metallic=0.78)
 
-    # Roof cutaway crown & exterior Torre Árbol shaft materials
+    # Roof cutaway crown materials (harmonized to Caty's palette)
     g.add_material("Roof_Stone", "eee7dc", roughness=0.58)
     g.add_material("Roof_Cornice", "1f2a44", roughness=0.42, metallic=0.18)
     g.add_material("Roof_TrimChampagne", "a88b5c", roughness=0.26, metallic=0.82)
     g.add_material("Roof_SkylightGlass", "7a9bb2", roughness=0.06, metallic=0.12, alpha=0.34, double_sided=True)
-
-    g.add_material("Tower_Precast", "ebe3d6", roughness=0.56)
-    g.add_material("Tower_PrecastShade", "d7cbb8", roughness=0.62)
-    g.add_material("Tower_SoffitWood", "8d6a4c", roughness=0.48)
-    g.add_material("Tower_MullionNavy", "1f2a44", roughness=0.36, metallic=0.32)
-    g.add_material("Tower_InteriorCore", "1a2232", roughness=0.78)
-    g.add_material("Tower_InteriorWall", "dcd3c4", roughness=0.82)
-    g.add_material("Tower_InteriorDim", "2d3544", roughness=0.75)
-    g.add_material("Tower_ReflectiveGlass", "6a88a0", roughness=0.08, metallic=0.18, alpha=0.32, double_sided=True)
-    g.add_material("Tower_WarmBayGlow", "fff3dc", roughness=0.22, emission_hex="f7dfb2", emission_strength=2.25)
-    g.add_material("Tower_SoftBayGlow", "f2e2c8", roughness=0.30, emission_hex="ebd09e", emission_strength=1.15)
-    g.add_material("Tower_LobbyGlow", "fff5e2", roughness=0.18, emission_hex="fae5be", emission_strength=2.45)
-    g.add_material("Arboleda_PlazaStone", "dfd5c4", roughness=0.72)
-    g.add_material("Arboleda_RoadAsphalt", "343b46", roughness=0.86)
-    g.add_material("Arboleda_ParkGround", "455d46", roughness=0.90)
-    g.add_material("Arboleda_ValleyGround", "3a4b44", roughness=0.94)
-    g.add_material("Water_Pool", "3f7484", roughness=0.06, metallic=0.22)
-    g.add_material("Foliage_CanopyDark", "2c4730", roughness=0.82)
 
     g.add_material("Wood_SmokedOak", "3b3835", roughness=0.46)
     g.add_material("Wood_Walnut", "8d5e3b", roughness=0.44)
@@ -840,7 +822,6 @@ def build_penthouse() -> None:
     FURN = "Penthouse_Staging"
     GLASS = "Penthouse_Glazing"
     ROOF = "RoofCutawayGroup"
-    TOWER = "TowerExteriorShell"
     CTX = "SanPedro_HorizonContext"
 
     def wall(x0: float, x1: float, z0: float, z1: float, mat: str = "Wall_Plaster", h: float = H) -> None:
@@ -1138,259 +1119,42 @@ def build_penthouse() -> None:
     g.add_box(ROOF, -10.8, -4.4, roof_y1, roof_y1 + 0.78, -7.7, -5.0, "Roof_Cornice")
     g.add_box(ROOF, -10.9, -4.3, roof_y1 + 0.76, roof_y1 + 0.86, -7.8, -4.9, "Roof_Stone")
 
-    # 11. Torre Árbol Architectural Exterior Shaft, Recessed Lit Interiors & Arboleda Podium (TowerExteriorShell)
-    # Schematic 36-level architectural rhythm with real recessed apartment bays behind reflective curtain glazing,
-    # paired vertical limestone piers with central shadow reveal, stepped garden podium, pool terrace, and Arboleda park.
-    tower_top_y = -0.54
-    shaft_base_y = -68.0
-    podium_base_y = -78.0
-    ground_y = -78.4
-
-    # Upper crown transfer collar under the penthouse deck
-    g.add_box(TOWER, -12.6, 12.6, -1.25, tower_top_y, -8.6, 8.6, "Tower_MullionNavy")
-    g.add_box(TOWER, -12.95, 12.95, -1.60, -1.25, -8.95, 8.95, "Tower_Precast")
-    g.add_box(TOWER, -13.0, 13.0, -1.66, -1.58, -9.0, 9.0, "Roof_TrimChampagne")
-
-    # Recessed central elevator/structural core (leaves real 2.6m deep perimeter apartment bays on all 4 sides!)
-    g.add_box(TOWER, -8.4, 8.4, shaft_base_y, -1.60, -4.8, 4.8, "Tower_InteriorCore")
-
-    # Continuous full-height reflective glazing curtain walls wrapping the recessed bays (parallax depth!)
-    g.add_box(GLASS, -11.65, 11.65, shaft_base_y, -1.60, 7.62, 7.68, "Tower_ReflectiveGlass")
-    g.add_box(GLASS, -11.65, 11.65, shaft_base_y, -1.60, -7.68, -7.62, "Tower_ReflectiveGlass")
-    g.add_box(GLASS, 11.62, 11.68, shaft_base_y, -1.60, -7.65, 7.65, "Tower_ReflectiveGlass")
-    g.add_box(GLASS, -11.68, -11.62, shaft_base_y, -1.60, -7.65, 7.65, "Tower_ReflectiveGlass")
-
-    # Paired vertical limestone structural piers + signature central recessed Azul Tinta shadow reveal
-    for px, pw in ((-12.05, 0.72), (-6.35, 0.54), (-1.10, 0.42), (0.68, 0.42), (5.81, 0.54), (11.33, 0.72)):
-        g.add_box(TOWER, px, px + pw, shaft_base_y, -1.60, 7.52, 8.12, "Tower_Precast")
-        g.add_box(TOWER, px, px + pw, shaft_base_y, -1.60, -8.12, -7.52, "Tower_Precast")
-    # Deep central vertical shadow joint splitting the twin facade bays (iconic Torre Árbol cue)
-    g.add_box(TOWER, -0.68, 0.68, shaft_base_y, -1.60, 7.30, 7.72, "Tower_MullionNavy")
-    g.add_box(TOWER, -0.68, 0.68, shaft_base_y, -1.60, -7.72, -7.30, "Tower_MullionNavy")
-    # East & West vertical piers + central reveal
-    for pz, pd in ((-7.95, 0.68), (-3.10, 0.48), (2.62, 0.48), (7.27, 0.68)):
-        g.add_box(TOWER, 11.52, 12.10, shaft_base_y, -1.60, pz, pz + pd, "Tower_Precast")
-        g.add_box(TOWER, -12.10, -11.52, shaft_base_y, -1.60, pz, pz + pd, "Tower_Precast")
-    g.add_box(TOWER, 11.32, 11.74, shaft_base_y, -1.60, -0.58, 0.58, "Tower_MullionNavy")
-    g.add_box(TOWER, -11.74, -11.32, shaft_base_y, -1.60, -0.58, 0.58, "Tower_MullionNavy")
-
-    # Slender Champaña vertical accent fins framing the outer projecting bays
-    for mx in (-9.2, -3.6, 3.6, 9.2):
-        g.add_box(TOWER, mx - 0.05, mx + 0.05, shaft_base_y, -1.60, 7.68, 7.82, "Roof_TrimChampagne")
-        g.add_box(TOWER, mx - 0.05, mx + 0.05, shaft_base_y, -1.60, -7.82, -7.68, "Roof_TrimChampagne")
-
-    # 22 crisp residential tiers below the penthouse with TRUE recessed lit rooms, timber soffits & glass balconies
-    tier_count = 22
-    tier_h = (abs(shaft_base_y) - 1.60) / tier_count
-    bay_rng = np.random.default_rng(2026)
-
-    for tier in range(tier_count):
-        ty = -1.60 - (tier + 1) * tier_h
-        slab_top = ty + 0.30
-        ceil_y = ty + tier_h - 0.24
-
-        # Main floor plate slab + recessed interior soffit
-        g.add_box(TOWER, -12.25, 12.25, ty, slab_top, -8.25, 8.25, "Tower_Precast")
-        g.add_box(TOWER, -11.75, 11.75, ty - 0.10, ty, -7.78, 7.78, "Tower_MullionNavy")
-
-        # Recessed interior room divider walls perpendicular to glass (creates authentic depth while orbiting!)
-        for rx in (-6.0, 0.0, 6.0):
-            g.add_box(TOWER, rx - 0.14, rx + 0.14, slab_top, ceil_y, 4.8, 7.45, "Tower_InteriorWall")
-            g.add_box(TOWER, rx - 0.14, rx + 0.14, slab_top, ceil_y, -7.45, -4.8, "Tower_InteriorWall")
-        for rz in (-3.0, 3.0):
-            g.add_box(TOWER, 8.4, 11.45, slab_top, ceil_y, rz - 0.14, rz + 0.14, "Tower_InteriorWall")
-            g.add_box(TOWER, -11.45, -8.4, slab_top, ceil_y, rz - 0.14, rz + 0.14, "Tower_InteriorWall")
-
-        # Varied warm illuminated apartment interiors set BACK behind the glass (real parallax + gentle bloom!)
-        lit_pattern = (tier * 7 + 3) % 5
-        # South facade bays (+Z)
-        for bx0, bx1, seed_off in ((-11.1, -6.4, 0), (-5.6, -1.2, 1), (1.2, 5.6, 2), (6.4, 11.1, 3)):
-            roll = (tier * 13 + seed_off * 5) % 7
-            if roll in (0, 2, 4) or (tier < 3 and seed_off in (1, 2)):
-                glow_mat = "Tower_WarmBayGlow" if (roll == 0 or tier < 2) else "Tower_SoftBayGlow"
-                # Warm illuminated ceiling cove + back wall wash inside the recessed room
-                g.add_box(TOWER, bx0 + 0.25, bx1 - 0.25, ceil_y - 0.16, ceil_y, 5.15, 7.15, glow_mat)
-                g.add_box(TOWER, bx0 + 0.35, bx1 - 0.35, slab_top + 0.25, ceil_y - 0.25, 4.82, 5.05, glow_mat)
-                # Subtle interior silhouette table/sofa block for believable depth
-                mid_x = 0.5 * (bx0 + bx1)
-                g.add_box(TOWER, mid_x - 1.0, mid_x + 1.0, slab_top, slab_top + 0.72, 5.85, 6.65, "Tower_InteriorDim")
-        # North facade bays (-Z)
-        for bx0, bx1, seed_off in ((-11.1, -6.4, 1), (-5.6, -1.2, 3), (1.2, 5.6, 0), (6.4, 11.1, 2)):
-            roll = (tier * 11 + seed_off * 7) % 6
-            if roll in (0, 3):
-                glow_mat = "Tower_WarmBayGlow" if roll == 0 else "Tower_SoftBayGlow"
-                g.add_box(TOWER, bx0 + 0.25, bx1 - 0.25, ceil_y - 0.16, ceil_y, -7.15, -5.15, glow_mat)
-                g.add_box(TOWER, bx0 + 0.35, bx1 - 0.35, slab_top + 0.25, ceil_y - 0.25, -5.05, -4.82, glow_mat)
-        # East & West side bays (+X / -X)
-        if lit_pattern in (0, 2, 4):
-            g.add_box(TOWER, 8.75, 11.15, ceil_y - 0.16, ceil_y, -2.6, 2.6, "Tower_WarmBayGlow" if lit_pattern == 0 else "Tower_SoftBayGlow")
-            g.add_box(TOWER, 8.42, 8.65, slab_top + 0.25, ceil_y - 0.25, -2.4, 2.4, "Tower_SoftBayGlow")
-        if lit_pattern in (1, 3):
-            g.add_box(TOWER, -11.15, -8.75, ceil_y - 0.16, ceil_y, -2.6, 2.6, "Tower_SoftBayGlow")
-
-        # Sculpted cantilevered corner/front terraces with warm timber soffits & glass balustrades
-        if tier % 2 == 0:
-            # South-East & South-West projecting terraces
-            g.add_box(TOWER, -12.6, -1.35, ty, slab_top + 0.04, 7.65, 9.35, "Tower_PrecastShade")
-            g.add_box(TOWER, -12.5, -1.45, ty - 0.05, ty, 7.70, 9.25, "Tower_SoffitWood")
-            g.add_box(GLASS, -12.55, -1.40, slab_top + 0.04, slab_top + 1.08, 9.28, 9.33, "Glass_Railing")
-
-            g.add_box(TOWER, 1.35, 13.05, ty, slab_top + 0.04, 7.65, 9.35, "Tower_PrecastShade")
-            g.add_box(TOWER, 1.45, 12.95, ty - 0.05, ty, 7.70, 9.25, "Tower_SoffitWood")
-            g.add_box(GLASS, 1.40, 13.00, slab_top + 0.04, slab_top + 1.08, 9.28, 9.33, "Glass_Railing")
-            g.add_box(TOWER, -12.6, 13.05, slab_top + 0.02, slab_top + 0.08, 9.27, 9.36, "Roof_TrimChampagne")
-        else:
-            # North & East cantilevered terraces for full 360° visual richness
-            g.add_box(TOWER, -12.6, 12.6, ty, slab_top + 0.04, -9.25, -7.65, "Tower_PrecastShade")
-            g.add_box(TOWER, -12.5, 12.5, ty - 0.05, ty, -9.18, -7.70, "Tower_SoffitWood")
-            g.add_box(GLASS, -12.55, 12.55, slab_top + 0.04, slab_top + 1.08, -9.23, -9.18, "Glass_Railing")
-
-            g.add_box(TOWER, 11.65, 13.15, ty, slab_top + 0.04, -4.8, 7.65, "Tower_PrecastShade")
-            g.add_box(GLASS, 13.08, 13.13, slab_top + 0.04, slab_top + 1.08, -4.75, 7.60, "Glass_Railing")
-
-        # Sky-garden planters on every 5th terrace for Arboleda botanical character
-        if tier in (3, 8, 13, 18):
-            for sx in (-10.8, 10.8):
-                g.add_box(TOWER, sx - 1.2, sx + 1.2, slab_top + 0.04, slab_top + 0.56, 8.35, 9.15, "Travertine_Light")
-                g.add_ellipsoid(TOWER, sx, slab_top + 0.95, 8.75, 0.95, 0.58, 0.45, "Foliage_Lush", 8, 6)
-
-    # 4-Tier Stepped Landscaped Podium (levels 1–4, glowing arrival lobby, rooftop garden setbacks)
-    podium_tiers = [
-        (-15.5, 15.5, -11.5, 11.5, -70.6, shaft_base_y),
-        (-19.5, 19.5, -14.2, 14.2, -73.2, -70.6),
-        (-24.0, 24.0, -16.8, 16.8, -75.8, -73.2),
-        (-28.5, 28.5, -19.2, 19.2, podium_base_y, -75.8),
-    ]
-    for idx_p, (px0, px1, pz0, pz1, py0, py1) in enumerate(podium_tiers):
-        # Recessed glowing lobby/amenity glazing band + limestone cornice slab
-        g.add_box(TOWER, px0 + 0.9, px1 - 0.9, py0 + 0.15, py1 - 0.36, pz0 + 0.9, pz1 - 0.9, "Tower_InteriorCore")
-        g.add_box(TOWER, px0 + 1.3, px1 - 1.3, py0 + 0.35, py1 - 0.55, pz0 + 0.82, pz1 - 0.82, "Tower_LobbyGlow" if idx_p >= 2 else "Tower_SoftBayGlow")
-        g.add_box(GLASS, px0 + 0.5, px1 - 0.5, py0 + 0.15, py1 - 0.36, pz1 - 0.56, pz1 - 0.50, "Tower_ReflectiveGlass")
-        g.add_box(GLASS, px0 + 0.5, px1 - 0.5, py0 + 0.15, py1 - 0.36, pz0 + 0.50, pz0 + 0.56, "Tower_ReflectiveGlass")
-        g.add_box(TOWER, px0, px1, py1 - 0.38, py1, pz0, pz1, "Tower_Precast")
-        g.add_box(TOWER, px0 - 0.06, px1 + 0.06, py1 - 0.44, py1 - 0.37, pz0 - 0.06, pz1 + 0.06, "Roof_TrimChampagne")
-        # Planted greenery border on each podium setback roof
-        g.add_box(TOWER, px0 + 0.5, px1 - 0.5, py1, py1 + 0.32, pz1 - 1.4, pz1 - 0.3, "Foliage_CanopyDark")
-        g.add_box(TOWER, px0 + 0.5, px1 - 0.5, py1, py1 + 0.32, pz0 + 0.3, pz0 + 1.4, "Foliage_CanopyDark")
-
-    # Signature Arrival Porte-Cochère Canopy & Motor Court (+Z front elevation)
-    g.add_box(TOWER, -8.8, 8.8, -74.6, -74.1, 18.8, 25.6, "Tower_Precast")
-    g.add_box(TOWER, -8.5, 8.5, -74.7, -74.55, 19.1, 25.3, "Tower_LobbyGlow")
-    for cx in (-7.8, 7.8):
-        g.add_box(TOWER, cx - 0.36, cx + 0.36, podium_base_y, -74.6, 24.4, 25.1, "Tower_Precast")
-    # Circular landscaped arrival motor court & central water feature
-    g.add_cylinder(TOWER, 0.0, 29.5, ground_y, ground_y + 0.14, 11.5, "Arboleda_RoadAsphalt", segments=28)
-    g.add_cylinder(TOWER, 0.0, 29.5, ground_y + 0.14, ground_y + 0.48, 4.4, "Arboleda_PlazaStone", segments=24)
-    g.add_cylinder(TOWER, 0.0, 29.5, ground_y + 0.46, ground_y + 0.54, 3.6, "Water_Pool", segments=24)
-    g.add_box(TOWER, -46.0, 46.0, ground_y + 0.02, ground_y + 0.14, 34.5, 42.5, "Arboleda_RoadAsphalt")
-
-    # Arboleda Pool Terrace & Clubhouse Deck (-Z rear park elevation — rewarding 180° orbit!)
-    g.add_box(TOWER, -24.5, 24.5, podium_base_y, -77.35, -34.5, -18.8, "Arboleda_PlazaStone")
-    g.add_box(TOWER, -17.5, 17.5, -77.42, -77.26, -31.8, -21.2, "Water_Pool")
-    g.add_box(TOWER, -17.8, 17.8, -77.36, -77.22, -32.1, -31.7, "Travertine_Light")
-    g.add_box(TOWER, -17.8, 17.8, -77.36, -77.22, -21.3, -20.9, "Travertine_Light")
-    # Poolside lounge chaises & glowing terrace bollards
-    for chx in (-11.0, -7.2, -3.4, 3.4, 7.2, 11.0):
-        g.add_box(TOWER, chx - 0.65, chx + 0.65, -77.35, -76.95, -20.4, -19.2, "Fabric_Linen")
-    for bx in (-22.0, -11.0, 0.0, 11.0, 22.0):
-        g.add_box(TOWER, bx - 0.18, bx + 0.18, -77.35, -76.55, -33.6, -33.2, "Tower_WarmBayGlow")
-        g.add_box(TOWER, bx - 0.18, bx + 0.18, ground_y + 0.14, ground_y + 0.95, 33.8, 34.2, "Tower_WarmBayGlow")
-
-    # Broad San Pedro Valley & Arboleda Park Ground Plane (continuous lush landscape — zero floating edge!)
-    g.add_box(TOWER, -34.0, 34.0, ground_y + 0.04, podium_base_y, -35.0, 34.5, "Arboleda_PlazaStone")
-    g.add_box(TOWER, -95.0, 95.0, ground_y - 0.35, ground_y + 0.04, -85.0, 85.0, "Arboleda_ParkGround")
-    g.add_box(TOWER, -240.0, 240.0, ground_y - 0.95, ground_y - 0.35, -240.0, 240.0, "Arboleda_ValleyGround")
-
-    # Multi-layered Organic Arboleda Park Trees (3-cluster sculpted canopies around podium, park & pool)
-    park_rng = np.random.default_rng(707)
-    park_trees = [
-        # Front court & promenade flankers
-        (-32.0, 22.0), (-25.0, 28.0), (-17.5, 31.5), (17.5, 31.5), (25.5, 28.0), (33.0, 21.5),
-        (-36.0, 12.0), (-35.0, 1.0), (-36.5, -10.5), (-34.0, -22.0), (-29.5, -32.0),
-        (36.0, 12.0), (35.5, 0.5), (36.5, -11.0), (34.5, -22.5), (29.5, -32.5),
-        # Rear Arboleda central park grove behind pool terrace
-        (-22.0, -40.0), (-11.0, -42.5), (0.0, -44.0), (11.5, -42.0), (22.5, -39.5),
-        (-42.0, -36.0), (-48.0, -18.0), (-46.0, 8.0), (-44.0, 28.0),
-        (42.0, -36.0), (48.0, -18.0), (46.0, 8.0), (44.0, 28.0),
-        # Outer Valle del Campestre tree belt
-        (-62.0, -24.0), (-58.0, 16.0), (-30.0, -56.0), (0.0, -58.0), (32.0, -54.0),
-        (60.0, -22.0), (58.0, 18.0), (-20.0, 48.0), (22.0, 49.0),
-    ]
-    for tx, tz in park_trees:
-        base_r = float(park_rng.uniform(2.6, 4.1))
-        trunk_h = float(park_rng.uniform(2.4, 4.0))
-        g.add_cylinder(TOWER, tx, tz, ground_y, ground_y + trunk_h, 0.34, "Wood_SmokedOak", segments=7)
-        # 3 overlapping foliage clusters per tree for natural silhouette
-        g.add_ellipsoid(TOWER, tx, ground_y + trunk_h + base_r * 0.55, tz, base_r * 1.05, base_r * 0.78, base_r * 0.98, "Foliage_CanopyDark", 7, 5)
-        g.add_ellipsoid(TOWER, tx + base_r * 0.38, ground_y + trunk_h + base_r * 0.78, tz - base_r * 0.22, base_r * 0.72, base_r * 0.58, base_r * 0.68, "Foliage_Lush", 6, 4)
-        g.add_ellipsoid(TOWER, tx - base_r * 0.34, ground_y + trunk_h + base_r * 0.92, tz + base_r * 0.25, base_r * 0.60, base_r * 0.48, base_r * 0.58, "Foliage_Highlight", 6, 4)
-
-    # 12. Layered San Pedro Skyline, Sierra Madre & Cerro de la Silla Horizon Context
-    # Inner Sierra Madre foothills (South/West sweep)
+    # 11. Lightweight Fallback Horizon Context (used ONLY in standalone ListingDrawer PenthouseTour3D;
+    # hidden in Hero mode where the real San Pedro 3D city & Sierra Madre surround Torre Árbol!)
     sierra_near = []
-    for deg in range(-30, 210, 10):
+    for deg in range(-15, 165, 10):
         rad = math.radians(deg)
-        dist = 165.0 + 12.0 * math.sin(rad * 3.0)
+        dist = 58.0 + 5.0 * math.sin(rad * 3.0)
         ridge_h = (
-            -18.0
-            + 26.0 * math.pow(max(0.0, math.sin(rad)), 1.25)
-            + 12.0 * math.sin(rad * 4.5 + 0.6) ** 2
-            + 6.5 * math.cos(rad * 7.0)
+            6.5
+            + 6.2 * math.pow(max(0.0, math.sin(rad)), 1.4)
+            + 4.5 * math.sin(rad * 4.5 + 0.6) ** 2
+            + 3.0 * math.cos(rad * 7.0)
         )
         sierra_near.append((math.cos(rad) * dist, math.sin(rad) * dist, ridge_h))
-    g.add_mountain_ridge(CTX, sierra_near, base_y=ground_y - 2.0, thickness=28.0, mat="Horizon_SierraNear")
+    g.add_mountain_ridge(CTX, sierra_near, base_y=-16.0, thickness=12.0, mat="Horizon_SierraNear")
 
-    # Distant atmospheric Sierra Madre + iconic Cerro de la Silla twin peaks
     silla_pts = [
-        (165.0, -78.0, -42.0),
-        (178.0, -40.0, -6.0),
-        (188.0, -10.0, 26.0),
-        (192.0, 12.0, 14.0),
-        (190.0, 34.0, 34.0),
-        (182.0, 62.0, 6.0),
-        (168.0, 95.0, -42.0),
+        (60.0, -26.0, -4.0),
+        (64.0, -14.0, 4.5),
+        (68.0, -4.0, 13.8),
+        (70.0, 4.5, 9.2),
+        (69.0, 13.5, 15.2),
+        (66.0, 23.0, 6.8),
+        (60.0, 34.0, -3.0),
     ]
-    g.add_mountain_ridge(CTX, silla_pts, base_y=ground_y - 2.0, thickness=32.0, mat="Horizon_SierraFar")
+    g.add_mountain_ridge(CTX, silla_pts, base_y=-16.0, thickness=14.0, mat="Horizon_SierraFar")
 
-    # Northern Monterrey / Valle Oriente distant mountain ridge so 360° orbit has zero empty horizon
-    north_ridge = []
-    for deg in range(195, 355, 12):
-        rad = math.radians(deg)
-        dist = 185.0 + 14.0 * math.cos(rad * 2.5)
-        ridge_h = -34.0 + 18.0 * abs(math.sin(rad * 2.2)) + 8.0 * math.cos(rad * 5.0) ** 2
-        north_ridge.append((math.cos(rad) * dist, math.sin(rad) * dist, ridge_h))
-    g.add_mountain_ridge(CTX, north_ridge, base_y=ground_y - 2.0, thickness=30.0, mat="Horizon_SierraFar")
-
-    # Rich San Pedro / Valle Oriente / Arboleda neighbor skyline silhouettes (24 varied towers)
-    skyline_towers = [
-        # Arboleda & Campestre mid-ground neighbors (lower than Torre Árbol crown so hero dominates!)
-        (56.0, 44.0, 9.5, 8.2, ground_y, -26.0, "Horizon_Helicon"),
-        (76.0, 24.0, 9.0, 8.6, ground_y, -32.0, "Horizon_CityTower"),
-        (70.0, -28.0, 10.5, 8.0, ground_y, -35.0, "Horizon_CityTower"),
-        (-58.0, 38.0, 9.4, 8.4, ground_y, -30.0, "Horizon_CityTower"),
-        (-66.0, -18.0, 10.2, 8.0, ground_y, -34.0, "Horizon_CityTower"),
-        (-48.0, -54.0, 8.8, 7.8, ground_y, -38.0, "Horizon_CityTower"),
-        (44.0, -58.0, 9.6, 8.2, ground_y, -36.0, "Horizon_CityTower"),
-        # Distant Valle Oriente / Monterrey dramatic skyline ring (Torre KOI / Sofía / Metropolitans inspired)
-        (112.0, -52.0, 12.0, 10.0, ground_y, -6.0, "Horizon_Helicon"),
-        (124.0, -30.0, 10.5, 9.5, ground_y, -16.0, "Horizon_CityTower"),
-        (118.0, -8.0, 11.2, 9.2, ground_y, -22.0, "Horizon_CityTower"),
-        (106.0, 42.0, 11.5, 9.6, ground_y, -24.0, "Horizon_CityTower"),
-        (86.0, 74.0, 10.0, 8.8, ground_y, -32.0, "Horizon_CityTower"),
-        (36.0, 96.0, 11.0, 8.8, ground_y, -38.0, "Horizon_CityTower"),
-        (-16.0, 98.0, 11.4, 9.0, ground_y, -34.0, "Horizon_CityTower"),
-        (-68.0, 84.0, 10.2, 8.6, ground_y, -36.0, "Horizon_CityTower"),
-        (-102.0, 48.0, 10.8, 9.2, ground_y, -28.0, "Horizon_CityTower"),
-        (-114.0, 8.0, 11.5, 9.4, ground_y, -22.0, "Horizon_Helicon"),
-        (-106.0, -44.0, 10.6, 8.8, ground_y, -28.0, "Horizon_CityTower"),
-        (-76.0, -86.0, 11.0, 9.2, ground_y, -32.0, "Horizon_CityTower"),
-        (-24.0, -96.0, 10.2, 8.8, ground_y, -36.0, "Horizon_CityTower"),
-        (28.0, -94.0, 11.4, 9.0, ground_y, -30.0, "Horizon_CityTower"),
-        (78.0, -82.0, 10.8, 9.2, ground_y, -24.0, "Horizon_CityTower"),
+    drawer_towers = [
+        (26.0, 22.0, 4.6, 3.8, -16.0, -1.2, "Horizon_Helicon"),
+        (33.5, 11.0, 4.2, 4.2, -16.0, -2.5, "Horizon_CityTower"),
+        (31.0, -9.5, 5.4, 3.6, -16.0, -3.2, "Horizon_CityTower"),
+        (-26.0, 20.0, 4.8, 4.4, -16.0, -2.2, "Horizon_CityTower"),
+        (-30.0, -6.0, 5.6, 3.8, -16.0, -3.0, "Horizon_CityTower"),
     ]
-    for tx, tz, tw, td, ty0, ty1, tmat in skyline_towers:
+    for tx, tz, tw, td, ty0, ty1, tmat in drawer_towers:
         g.add_box(CTX, tx - tw * 0.5, tx + tw * 0.5, ty0, ty1, tz - td * 0.5, tz + td * 0.5, tmat)
-        g.add_box(CTX, tx - tw * 0.46, tx + tw * 0.46, ty1, ty1 + 0.38, tz - td * 0.46, tz + td * 0.46, "Horizon_CityGlow")
+        g.add_box(CTX, tx - tw * 0.48, tx + tw * 0.48, ty1, ty1 + 0.14, tz - td * 0.48, tz + td * 0.48, "Horizon_CityGlow")
 
     verts, tris, byte_len = g.export_glb(OUT_GLB)
     print(

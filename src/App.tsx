@@ -180,8 +180,8 @@ export const App: React.FC = () => {
   };
   const [manifest, setManifest] = useState<SceneManifest | null>(null);
   const [sceneReady, setSceneReady] = useState(false);
-  const [sceneWarm, setSceneWarm] = useState(false);
   const [sceneFailed, setSceneFailed] = useState(false);
+  const [heroCoreReady, setHeroCoreReady] = useState(false);
   const [tour3DActive, setTour3DActive] = useState(false);
   const [lang, setLang] = useState<Language>(() => initialLink.lang ?? 'es');
   const [currency, setCurrency] = useState<Currency>('MXN');
@@ -299,19 +299,15 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('afterprint', onAfterPrint);
   }, []);
 
-  // Start after the first landing paint, independently of slow photos or fonts.
+  // Mount the full SanPedroSkyline WebGL canvas strictly while view === 'map' so only
+  // one city WebGL context runs at a time (hero and map share the same in-memory useGLTF cache).
   useEffect(() => {
-    // Phones load WebGL on demand to keep the landing page lightweight.
-    if (shouldMountScene || !window.matchMedia('(min-width: 768px)').matches) return;
-    let timer: number | undefined;
-    const frame = requestAnimationFrame(() => {
-      timer = window.setTimeout(() => setShouldMountScene(true), 600);
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-      window.clearTimeout(timer);
-    };
-  }, [shouldMountScene]);
+    if (view === 'map') {
+      if (!shouldMountScene) setShouldMountScene(true);
+    } else {
+      setSceneReady(false);
+    }
+  }, [view, shouldMountScene]);
 
   useEffect(() => {
     if (!shouldMountScene || manifest) return;
@@ -638,8 +634,6 @@ export const App: React.FC = () => {
     });
   }, []);
 
-  const handleSceneWarm = useCallback(() => setSceneWarm(true), []);
-
   const handleSceneReady = useCallback(() => {
     setSceneReady(true);
   }, []);
@@ -681,7 +675,13 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('keydown', onKey);
   }, [view, quizOpen, lightbox, activeHouseVideo, property, panel, selectedTower, zoneReveal, handleCloseDrawer]);
 
-  const mapReady = sceneReady && !sceneFailed && (sceneWarm || !showProperties || view === 'map');
+  const handleHeroCoreReady = useCallback(() => {
+    setHeroCoreReady(true);
+  }, []);
+
+  const mapReady =
+    !sceneFailed &&
+    (view === 'landing' ? heroCoreReady : sceneReady);
 
   return (
     <>
@@ -693,16 +693,15 @@ export const App: React.FC = () => {
         data-view={view}
         data-printing-dossier={Boolean(printableProperty)}
       >
-        {/* 3D Interactive Skyline Viewport — lazy-loaded after hero paint */}
+        {/* 3D Interactive Skyline Viewport — mounted only while view === 'map' (shares cached GLBs with landing hero) */}
         <div className="map-scene" inert={view !== 'map'}>
           <SceneErrorBoundary lang={lang} onError={() => setSceneFailed(true)}>
-            {shouldMountScene && manifest && (
+            {shouldMountScene && view === 'map' && manifest && (
               <Suspense fallback={null}>
                 <SanPedroSkyline
                   manifest={manifest}
                   extraOverlay={showProperties && !selectedTower && !tourActive && !zoneReveal && (
                     <AmetriaListingsLayer3D filter={propertyFilter === 'caty' ? 'all' : propertyFilter} showZones={layers.zones}
-                      onWarm={view === 'landing' && !sceneWarm ? handleSceneWarm : undefined}
                       onSelect={handleProperty} />
                   )}
                   timeOfDay={timeOfDay}
@@ -719,7 +718,7 @@ export const App: React.FC = () => {
                   tourActive={tourActive}
                   useGoogleTiles={useGoogleTiles}
                   googleMapsApiKey={GOOGLE_MAPS_API_KEY}
-                  paused={view !== 'map' || tour3DActive}
+                  paused={tour3DActive}
                   lang={lang}
                   onSelectTower={handleMapTower}
                   onHoverTower={setHoveredTower}
@@ -912,6 +911,7 @@ export const App: React.FC = () => {
           highlightedHouseId={highlightedHouseId}
           open={view === 'landing'}
           mapReady={mapReady}
+          onHeroSceneReady={handleHeroCoreReady}
           onChangeLang={setLang}
           onChangeCurrency={setCurrency}
           onToggleShortlist={handleToggleShortlist}
