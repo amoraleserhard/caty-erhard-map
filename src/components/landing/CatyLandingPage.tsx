@@ -405,48 +405,65 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
       </header>
 
       <main id="landing-main" inert={menuOpen}>
-        <section className="landing-hero">
-          <div className="landing-intro">
-            <p className="landing-kicker">{copy.heroEyebrow}</p>
-            <h1>Caty Erhard</h1>
-            <p className="landing-generation">{copy.generation}</p>
-            <p className="landing-advisor-since">{copy.advisorSince}</p>
-            <p className="landing-promise">{copy.heroPromise}</p>
-            <p className="landing-invite">{copy.heroLede}</p>
-            <div className="landing-author-row">
-              <div className="landing-portrait-badge">
-                <img
-                  src={assetUrl('assets/brand/caty-portrait.webp')}
-                  alt={copy.portraitAlt}
-                  width="1000"
-                  height="1000"
-                  fetchPriority="high"
-                />
-              </div>
+        <TowerShowcaseHero
+          lang={lang}
+          open={open}
+          onEnterMap={onEnterMap}
+          onOpenLightbox={onOpenLightbox}
+        />
+
+        <section className="landing-hero-bridge" aria-label={copy.navStory}>
+          <div className="landing-bridge-author">
+            <div className="landing-portrait-badge">
+              <img
+                src={assetUrl('assets/brand/caty-portrait.webp')}
+                alt={copy.portraitAlt}
+                width="1000"
+                height="1000"
+                loading="lazy"
+              />
+            </div>
+            <div>
               <blockquote>{copy.sellerQuote}</blockquote>
+              <p className="landing-bridge-lede">{copy.heroLede}</p>
             </div>
           </div>
-          <div className="landing-showcase-slot">
-            <TowerShowcaseHero
-              lang={lang}
-              open={open}
-              onEnterMap={onEnterMap}
-              onOpenLightbox={onOpenLightbox}
-            />
-          </div>
-          <div className="landing-invitations">
-            <a className="landing-btn" href="#propiedades" onClick={scrollTo('propiedades')}>
-              {copy.heroPrimary}<ArrowRight />
-            </a>
-            <button className="landing-text-link" type="button" onClick={enter}>
-              <MapIcon />{copy.heroSecondary}<ArrowUpRight />
-            </button>
-            <button className="landing-text-link landing-videos-link" type="button" onClick={openVideos}>
-              <Film />{copy.heroVideosCta}<ArrowRight />
-            </button>
-            <button className="landing-text-link landing-quiz" type="button" aria-haspopup="dialog" onClick={onOpenQuiz}>
-              {copy.openQuiz}<ArrowRight />
-            </button>
+
+          <div className="landing-bridge-actions">
+            <div className="landing-invitations">
+              <a className="landing-btn" href="#propiedades" onClick={scrollTo('propiedades')}>
+                {copy.heroPrimary}<ArrowRight />
+              </a>
+              <button className="landing-text-link" type="button" onClick={enter}>
+                <MapIcon />{copy.heroSecondary}<ArrowUpRight />
+              </button>
+              <button className="landing-text-link landing-videos-link" type="button" onClick={openVideos}>
+                <Film />{copy.heroVideosCta}<ArrowRight />
+              </button>
+              <button className="landing-text-link landing-quiz" type="button" aria-haspopup="dialog" onClick={onOpenQuiz}>
+                {copy.openQuiz}<ArrowRight />
+              </button>
+            </div>
+
+            <div className="showcase-towers-strip">
+              <span className="showcase-towers-label">{copy.showcaseOtherTowersLabel}</span>
+              <div className="showcase-towers-pills">
+                {(['torre-dana', 'torre-la-nube', 'torre-dahlia', 'punto-central'] as TowerId[]).map((towerId) => {
+                  const tower = HERO_TOWERS[towerId];
+                  return (
+                    <button
+                      key={towerId}
+                      type="button"
+                      onClick={() => onEnterMap({ tower: towerId })}
+                    >
+                      <span>{tower.name}</span>
+                      <small>{tower.levels} {lang === 'es' ? 'niveles' : 'floors'}</small>
+                      <ArrowUpRight size={14} aria-hidden="true" />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </section>
 
