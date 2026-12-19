@@ -3,7 +3,6 @@ import {
   ArrowUp,
   Download,
   Images,
-  ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   Bookmark,
@@ -46,6 +45,7 @@ import {
   BuyerAlerts, CommonQuestions, FloatingChat, SellerStrategy, ZoneTools,
   type Comparison, propertyCount, whatsapp,
 } from './LeadConversionBlocks';
+import { TowerShowcaseHero } from './TowerShowcaseHero';
 import './landing.css';
 
 export type LandingMapTarget =
@@ -302,9 +302,6 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [comparison, setComparison] = useState<Comparison>();
   const [filter, setFilter] = useState<PortfolioFilter>('all');
-  const [plate, setPlate] = useState(0);
-  const featured = towers[plate];
-  const step = (delta: number) => setPlate(n => (n + delta + towers.length) % towers.length);
   const filters: Record<PortfolioFilter, string> = {
     all: copy.filterAll, sale: copy.filterSale, rent: copy.filterRent, houses: copy.filterHouses,
   };
@@ -416,26 +413,27 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
             <p className="landing-advisor-since">{copy.advisorSince}</p>
             <p className="landing-promise">{copy.heroPromise}</p>
             <p className="landing-invite">{copy.heroLede}</p>
-            <blockquote>{copy.sellerQuote}</blockquote>
-          </div>
-          <figure className="landing-feature">
-            <button type="button" className="landing-feature-image" aria-label={`${copy.viewGallery} · ${featured.name}`}
-              onClick={() => onOpenLightbox?.(featured.units[0].photos, 0, featured.name)}>
-              <img key={featured.id} src={assetUrl(featured.units[0].photos[0])} alt={featured.name}
-                fetchPriority="high" decoding="async" />
-            </button>
-            <div className="landing-portrait">
-              <img src={assetUrl('assets/brand/caty-portrait.webp')} alt={copy.portraitAlt}
-                width="1000" height="1000" fetchPriority="high" />
+            <div className="landing-author-row">
+              <div className="landing-portrait-badge">
+                <img
+                  src={assetUrl('assets/brand/caty-portrait.webp')}
+                  alt={copy.portraitAlt}
+                  width="1000"
+                  height="1000"
+                  fetchPriority="high"
+                />
+              </div>
+              <blockquote>{copy.sellerQuote}</blockquote>
             </div>
-            <figcaption>
-              <button type="button" aria-live="polite" onClick={() => onEnterMap({ tower: featured.id })}>
-                {featured.name}<ArrowUpRight />
-              </button>
-              <button type="button" aria-label={ui.prevPhotoAria} onClick={() => step(-1)}><ArrowLeft /></button>
-              <button type="button" aria-label={ui.nextPhotoAria} onClick={() => step(1)}><ArrowRight /></button>
-            </figcaption>
-          </figure>
+          </div>
+          <div className="landing-showcase-slot">
+            <TowerShowcaseHero
+              lang={lang}
+              open={open}
+              onEnterMap={onEnterMap}
+              onOpenLightbox={onOpenLightbox}
+            />
+          </div>
           <div className="landing-invitations">
             <a className="landing-btn" href="#propiedades" onClick={scrollTo('propiedades')}>
               {copy.heroPrimary}<ArrowRight />
