@@ -134,11 +134,11 @@ const northUpCity: CameraPreset = {
   target: municipio.target,
 };
 
-// Oblique panorama from northern San Pedro looking south across Arboleda,
-// Campestre, and Chipinque toward the Sierra Madre and La M against the sky.
+// Oblique panorama from northern San Pedro looking SSW down the Av. Gómez Morín /
+// Roberto Garza Sada / Chipinque corridor toward La M (matching caty-la-m-7.jpg angle).
 const sierraMadreCity: CameraPreset = {
-  position: [-210, 255, -540],
-  target: [-145, 90, 740],
+  position: [-145, 225, -420],
+  target: [-355, 108, 860],
 };
 
 // Oblique panorama from western/central San Pedro looking east across Arboleda,

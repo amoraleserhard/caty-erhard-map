@@ -17,12 +17,16 @@ export interface ValleyAtmosphere {
   uNight: { value: number };
 }
 
-// World-space anchor for "La M" (Cerro de la M) on the Sierra Madre crest directly above
-// Parque Ecológico Chipinque / Zone 4 (+X East, +Y Up, +Z South; 1 world unit = 5 m).
-export const LA_M_CENTER_X = -155;
-export const LA_M_CENTER_Z = 1095;
-// Natural WNW-ESE strike angle of the Sierra Madre front above Chipinque (~24 deg).
-const STRIKE_RAD = 0.42;
+// World-space anchor for "La M" (Cerro de la M / Sierra Madre front above Chipinque & Zone 4).
+// Coordinate convention: +X East, +Y Up, +Z South (1 world unit = 5 m).
+// Looking south (+Z) from San Pedro: +u (East) is LEFT on screen, -u (West) is RIGHT on screen.
+// Triangulated directly from Caty's reference photo caty-la-m-7.jpg (Av. Gómez Morín #1270,
+// ~250 m north of Av. Roberto Garza Sada, looking straight SSW down Gómez Morín toward Chipinque)
+// and caty-la-m-1..6.jpg (Valle de San Ángel / Chipinque road & San Pedro panorama).
+export const LA_M_CENTER_X = -375;
+export const LA_M_CENTER_Z = 970;
+// Natural WNW-ESE strike angle of the Sierra Madre front above Zone 4 / Chipinque (~29 deg).
+const STRIKE_RAD = 0.51;
 const COS_S = Math.cos(STRIKE_RAD);
 const SIN_S = Math.sin(STRIKE_RAD);
 
@@ -45,7 +49,7 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
-// Deterministic multi-octave geological noise for authentic Sierra Madre limestone crags.
+// Deterministic multi-octave geological noise for authentic Sierra Madre limestone crags & crevices.
 function hash2(ix: number, iz: number): number {
   const s = Math.sin(ix * 127.1 + iz * 311.7) * 43758.5453123;
   return s - Math.floor(s);
@@ -94,134 +98,216 @@ function ridgedFbm(x: number, z: number, octaves = 4): number {
 }
 
 /**
- * Natural rugged Sierra Madre "La M" crest profile along strike `u` (world units).
- * Proportioned to real Cerro de Chipinque limestone geology (NOT smooth geometric cones):
- * - Broad, craggy twin limestone summit massifs at u = +134 (East) and u = -132 (West)
- *   reaching y ~ 348 / 340 (~2,350 m visual relief above San Pedro valley)
- * - Deep, crisp V-shaped central pass at u = 0 dropping to y ~ 236
- * - Steep outer limestone walls dropping to natural flanking passes at |u| ~ 265 (y ~ 214)
+ * Photo-calibrated crest silhouette of La M above Chipinque, measured directly from Caty's
+ * 7 reference photos (caty-la-m-1..7.jpg) and scaled to the true angular width (~13° for the
+ * 3-buttress crown + ~12° for the stepped western escarpment) seen from Av. Gómez Morín #1270.
+ *
+ * Ordered from WEST (-u, RIGHT on screen when facing south) to EAST (+u, LEFT on screen):
+ *   1. Western Sierra Madre high cliff wall (u = -310..-165, joining the real DEM peak at (-585,800))
+ *   2. Right (West) Buttress (u = -160..-82): chunky broad flat-topped pale-limestone monolith
+ *      with bright chalky vertical cliff face
+ *   3. Notch 2 — West V-cleft (u = -73): crisp deep V-notch cutting down to the green Meseta shelf
+ *   4. Center Buttress (u = -65..+10): chunky rounded-flat monolith, sheer vertical east wall,
+ *      gently sloping west crown, slightly lower than Left Buttress
+ *   5. Notch 1 — East V-cleft (u = +18): deepest, sharpest V-notch aligned just right of Gómez Morín
+ *   6. Left (East) Buttress (u = +26..+168): widest & tallest broad crenellated limestone dome
+ *      (~44% of La M crown width) straddling the Av. Gómez Morín axis, with west-shoulder turret
+ *   7. Far-east approach ridge (u = +175..+275): forested shoulder blending into eastern Chipinque DEM
  */
+const PHOTO_CREST_PROFILE: readonly [number, number][] = [
+  // Western Sierra Madre continuation (high stepped cliff wall from caty-la-m-6 & 7)
+  [-310, 232],
+  [-278, 266],
+  [-248, 288],
+  [-220, 294],
+  [-195, 290],
+  [-176, 298],
+  [-162, 304],
+  // Right (West) Buttress — broad, chunky flat-topped pale-limestone monolith
+  [-148, 312],
+  [-130, 315],
+  [-110, 316],
+  [-94, 315],
+  [-85, 308],
+  [-79, 284],
+  // Notch 2 — crisp deep West V-cleft cutting cleanly to the green Meseta treeline shelf
+  [-75, 264],
+  [-72, 256],
+  [-66, 270],
+  // Center Buttress — chunky blocky dome with sheer East/+u wall and gently sloping West crown
+  [-56, 296],
+  [-44, 309],
+  [-30, 316],
+  [-15, 318],
+  [-3, 316],
+  [5, 304],
+  [10, 278],
+  // Notch 1 — deepest, sharpest East V-cleft cutting right down to the Meseta apron
+  [14, 256],
+  [18, 246],
+  [25, 262],
+  // Left (East) Buttress — widest & tallest broad crenellated dome + west-shoulder turret
+  [37, 292],
+  [46, 310],
+  [53, 318], // signature small rocky turret on west shoulder (visible in all 7 photos)
+  [60, 315],
+  [71, 327],
+  [83, 334], // twin crown crag (west)
+  [96, 336], // main highest summit crag
+  [109, 328], // subtle crown dip
+  [122, 331], // east crown crag
+  [136, 322],
+  [150, 302],
+  [164, 276],
+  [178, 256],
+  // Far-east forested approach ridge with lower rocky hump blending into eastern Chipinque DEM
+  [196, 252],
+  [218, 264],
+  [244, 254],
+  [275, 232],
+];
+
+function samplePhotoCrest(u: number): number {
+  const pts = PHOTO_CREST_PROFILE;
+  if (u <= pts[0][0]) return pts[0][1];
+  if (u >= pts[pts.length - 1][0]) return pts[pts.length - 1][1];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [u0, y0] = pts[i];
+    const [u1, y1] = pts[i + 1];
+    if (u >= u0 && u <= u1) {
+      const t = (u - u0) / (u1 - u0);
+      // Blended linear+cosine preserves crisp cliff corners and sharp V-notch bottoms.
+      const s = t * 0.58 + (0.5 - 0.5 * Math.cos(t * Math.PI)) * 0.42;
+      return y0 + (y1 - y0) * s;
+    }
+  }
+  return pts[pts.length - 1][1];
+}
+
+// Gaussian weights around the two iconic V-notches (u = +18 East cleft, u = -72 West cleft).
+function notchWeights(u: number): { n1: number; n2: number; anyNotch: number } {
+  const n1 = Math.exp(-Math.pow((u - 18) / 14, 2));
+  const n2 = Math.exp(-Math.pow((u + 72) / 12, 2));
+  return { n1, n2, anyNotch: Math.max(n1, n2) };
+}
+
 function mCrestHeight(u: number): number {
-  const eastPeakU = 134;
-  const westPeakU = -132;
-  const centralNotch = 232;
-  const outerPass = 210;
-
-  // Compute each massif shoulder with a slightly rounded-craggy summit crest (avoiding needle tips)
-  // while keeping steep, taut diagonal M flanks into the central V and outer passes.
-  const isEast = u >= 0;
-  const peakU = isEast ? eastPeakU : westPeakU;
-  const peakH = isEast ? 350 : 342;
-  const distFromPeak = Math.abs(u - peakU);
-  const innerSide = Math.abs(u) < Math.abs(peakU);
-
-  // Soft-top peak plateau (~22 units wide) so summits read as rugged limestone massifs, not sharp cones.
-  const effDist = Math.max(0, distFromPeak - 11);
-  const span = innerSide ? Math.abs(peakU) - 11 : 138;
-  const t = Math.max(0, 1 - effDist / span);
-  // Crisp S-taper near the pass floor, strong steep straight walls forming the letter M.
-  const shaped = Math.pow(t, 1.05) * (0.88 + 0.12 * smoothstep(0, 0.35, t));
-
-  const baseH = innerSide ? centralNotch : outerPass;
-  let h = baseH + (peakH - baseH) * shaped;
-
-  // Natural rocky sub-peaks / crag shoulders on the outer flanks (characteristic of Chipinque ridge).
-  h += 16 * Math.exp(-Math.pow((u - 196) / 28, 2));
-  h += 14 * Math.exp(-Math.pow((u + 194) / 28, 2));
-  // Subtle natural rocky outcrop halfway down each inner V wall.
-  h += 7 * Math.exp(-Math.pow((u - 62) / 20, 2));
-  h += 6 * Math.exp(-Math.pow((u + 66) / 20, 2));
-
-  // Strong multi-scale jagged limestone serration along the entire ridge crest
-  // (gently tamed right at the bottom of the V notch so the V stays crisp and unmistakable).
-  const vClarity = smoothstep(10, 42, Math.abs(u));
-  const macroCrag = fbm(u * 0.026, 4.7, 4) * 11.5 * vClarity;
-  const microCrag = (ridgedFbm(u * 0.072, 2.3, 3) - 0.38) * 11.0 * (0.45 + 0.55 * vClarity);
-  return h + macroCrag + microCrag;
+  const base = samplePhotoCrest(u);
+  const { n1, n2 } = notchWeights(u);
+  // Keep both V-notch floors razor-clean while adding organic limestone serration
+  // across the crenellated Left Dome, Center/Right monoliths, and western escarpment.
+  const notchGuard = Math.min(1 - 0.90 * n1, 1 - 0.88 * n2);
+  const leftCrenellation = smoothstep(32, 68, u) * (1 - smoothstep(132, 165, u));
+  const macroCrag = fbm(u * 0.044, 4.7, 3) * (4.2 + 3.0 * leftCrenellation) * notchGuard;
+  const microCrag = (ridgedFbm(u * 0.115, 2.3, 3) - 0.42) * (4.8 + 3.0 * leftCrenellation) * notchGuard;
+  return base + macroCrag + microCrag;
 }
 
 /**
  * Sample sculpted height (world Y) and geological rock/forest shading masks on the La M massif.
+ * Models the two distinct geological tiers visible across Caty's 7 reference photos:
+ *   1. Lush dark-green forested Meseta de Chipinque apron with vertical fluted buttress spurs (v < -28)
+ *   2. Sheer, blocky, steep-walled weathered limestone monoliths rising sharply above the treeline
  */
 function sampleLaM(u: number, v: number): {
   y: number;
   limestone: number;
+  paleScar: number;
   couloir: number;
   ridgeHighlight: number;
   rockRib: number;
 } {
-  // Organic sinuous ridge line matching the Sierra Madre front.
-  const crestV = 14 * Math.sin(u * 0.0095) - 16 * Math.exp(-Math.pow(u / 76, 2));
+  // Subtle natural sinuosity along the Sierra Madre front.
+  const crestV = 7 * Math.sin(u * 0.011) - 5 * Math.exp(-Math.pow((u - 18) / 36, 2));
   const dv = v - crestV;
 
   const crestY = mCrestHeight(u);
+  const { n1, n2, anyNotch } = notchWeights(u);
 
-  const eastPeak = Math.exp(-Math.pow((u - 134) / 76, 2));
-  const westPeak = Math.exp(-Math.pow((u + 132) / 76, 2));
-  const peakMass = Math.max(eastPeak, westPeak);
-  const centralCouloir = Math.exp(-Math.pow(u / 48, 2));
+  const leftMass = smoothstep(28, 76, u) * (1 - smoothstep(135, 175, u));
+  const centerMass = smoothstep(-66, -34, u) * (1 - smoothstep(-4, 12, u));
+  const rightMass = smoothstep(-156, -126, u) * (1 - smoothstep(-88, -76, u));
+  const westWallMass = smoothstep(-270, -220, u) * (1 - smoothstep(-168, -152, u));
+  const buttressMask = Math.max(leftMass, centerMass, rightMass, westWallMass * 0.75);
 
-  // Broad rocky buttresses project northward below each peak; the central V carves a dramatic canyon
-  // down toward Chipinque so the M shape reads strongly from both oblique AND high aerial angles.
-  const northSpan = 178 + 46 * peakMass - 50 * centralCouloir;
-  const southSpan = 152 + 28 * peakMass - 28 * centralCouloir;
+  // Tier 1: Smooth green forested Chipinque / Valle de San Ángel apron sweeping up below the sheer cliffs,
+  // sculpted with natural vertical green drainage spurs/gullies visible in caty-la-m-1..7.jpg.
+  const apronBaseY = dv < 0
+    ? 118 + Math.max(0, (v + 195) * 0.56) + 12 * Math.exp(-Math.pow((v + 78) / 64, 2))
+    : 170 - Math.max(0, dv * 0.16);
+  const spurWave = Math.sin(u * 0.115 + fbm(u * 0.028, v * 0.018, 2) * 1.4) * 6.5;
+  const apronFluting = (spurWave + fbm(u * 0.042, v * 0.016, 3) * 5.2)
+    * smoothstep(-185, -72, v) * (1 - smoothstep(-40, -10, dv));
+  const floorY = Math.min(238, apronBaseY + apronFluting);
 
-  const span = dv < 0 ? northSpan : southSpan;
-  const distNorm = Math.abs(dv) / span;
+  // Tier 2: Sheer monolithic limestone headwall rising abruptly above the green treeline.
+  const northCliffSpan = 86 + 22 * buttressMask - 28 * anyNotch;
+  const southCliffSpan = 104 + 18 * buttressMask - 20 * anyNotch;
+  const cliffSpan = dv < 0 ? northCliffSpan : southCliffSpan;
+  const distNorm = Math.abs(dv) / cliffSpan;
 
-  // Rugged concave-convex limestone cliff profile (steep rocky headwall, natural talus below).
-  const crossProfile = Math.exp(-Math.pow(distNorm, 1.32) * 2.05);
+  // Steep blocky upper limestone cliff face easing into talus at the treeline.
+  const cliffProfile = Math.exp(-Math.pow(distNorm, 1.78) * 2.30);
 
-  const northApronY = 122 + Math.max(0, (v + 245) * 0.25);
-  const southApronY = 174 - Math.max(0, dv * 0.14);
-  const floorY = dv < 0 ? northApronY : southApronY;
+  let y = floorY + Math.max(0, crestY - floorY) * cliffProfile;
 
-  let y = floorY + (crestY - floorY) * crossProfile;
+  // Vertical limestone fluting, bedding ledges, and shadowed chutes beneath both V-notches.
+  const cliffFaceMask = smoothstep(1.02, 0.14, distNorm) * smoothstep(222, 260, y);
+  const northFaceMask = smoothstep(-105, -8, dv) * smoothstep(18, -6, dv);
 
-  // Geological rock sculpting: vertical limestone ribs, erosion gullies ("chorreaderos"),
-  // deep central V-couloir, and tilted limestone bedding strata.
-  const faceMask = smoothstep(1.05, 0.12, distNorm);
-  const northFaceMask = smoothstep(-168, -14, dv) * smoothstep(22, -6, dv);
+  const verticalRibs = (ridgedFbm(u * 0.092, v * 0.016, 4) - 0.40) * 11.5 * cliffFaceMask;
+  const fineCrags = fbm(u * 0.15, v * 0.075, 3) * 3.6 * cliffFaceMask;
+  const strata = Math.sin(y * 0.22 + u * 0.024 + fbm(u * 0.025, v * 0.025, 2) * 2.1) * 1.7 * cliffFaceMask;
 
-  // Steep vertical rock ribs radiating down the north and south faces (eliminates smooth cone look!).
-  const ribs = (ridgedFbm(u * 0.052, v * 0.017, 4) - 0.36) * 19.5 * faceMask;
-  const fineCrags = fbm(u * 0.11, v * 0.065, 3) * 6.5 * faceMask;
-  const couloirCarve = centralCouloir * northFaceMask * 32;
-  const strata = Math.sin(y * 0.23 + u * 0.022 + fbm(u * 0.024, v * 0.024, 2) * 2.8) * 3.1 * faceMask;
+  const notch1Carve = n1 * northFaceMask * 22;
+  const notch2Carve = n2 * northFaceMask * 18;
 
-  y = y + ribs + fineCrags + strata - couloirCarve;
+  y = y + verticalRibs + fineCrags + strata - notch1Carve - notch2Carve;
 
-  // Smooth outer skirt taper so the edges tuck cleanly beneath gta-terrain-sierra-2026.glb.
-  const absU = Math.abs(u);
-  const uFade = 1 - smoothstep(265, 345, absU);
-  const vFadeNorth = smoothstep(-255, -162, v);
-  const vFadeSouth = 1 - smoothstep(150, 232, v);
+  // Smooth outer perimeter taper so edges tuck cleanly beneath gta-terrain-sierra-2026.glb
+  // well south of Zone 4 (z <= 809).
+  const uFade = (1 - smoothstep(225, 275, u)) * smoothstep(-310, -255, u);
+  const vFadeNorth = smoothstep(-195, -125, v);
+  const vFadeSouth = 1 - smoothstep(125, 195, v);
   const edgeMask = uFade * vFadeNorth * vFadeSouth;
-  y = THREE.MathUtils.lerp(floorY - 46, y, edgeMask);
+  y = THREE.MathUtils.lerp(floorY - 48, y, edgeMask);
 
-  // Shading masks: sunlit exposed pale limestone cliffs along the M's twin massifs and crest,
-  // contrasting against dark pine-green lower slopes and deep shadowed couloir/backslope.
-  const upperBand = smoothstep(218, 295, y);
-  const crestMask = smoothstep(0.42, 0.94, crossProfile);
-  const northBias = dv < 12 ? 1.0 : 0.42;
-  const rockRib = Math.max(0, Math.min(1, ridgedFbm(u * 0.052, v * 0.017, 3)));
+  // Geological shading masks:
+  // Crisp treeline around y = 228-258 (lush pine-oak forest below, exposed weathered limestone above).
+  // Green vegetation creeps slightly upward into both V-notch gullies and shadowed ravines.
+  const treelineShift = (fbm(u * 0.055, v * 0.055, 2) * 12) + anyNotch * 20;
+  const aboveTreeline = smoothstep(224 + treelineShift, 256 + treelineShift, y);
+  const rockRib = Math.max(0, Math.min(1, ridgedFbm(u * 0.092, v * 0.016, 3)));
+  const northExposure = dv < 12 ? 1.0 : 0.46;
   const limestone = Math.min(
     1,
-    Math.max(upperBand * crestMask * northBias, smoothstep(255, 315, y) * 0.9) *
-      (0.75 + 0.35 * rockRib) *
-      (1 - 0.5 * centralCouloir * smoothstep(-140, -18, dv))
+    aboveTreeline * smoothstep(0.28, 0.88, cliffProfile) * northExposure * (0.78 + 0.30 * rockRib)
   );
-  const couloir = Math.min(1, centralCouloir * smoothstep(-165, -10, dv) * smoothstep(65, -8, dv));
-  const ridgeHighlight = smoothstep(0.78, 0.98, crossProfile) * smoothstep(235, 325, y);
 
-  return { y, limestone, couloir, ridgeHighlight, rockRib };
+  // Signature pale chalky limestone vertical face scars prominent in ALL 7 photos:
+  // lower-west face of Center Buttress + broad sheer face of Right Buttress + subtle streaks on Left Dome.
+  const centerScar = Math.exp(-Math.pow((u + 44) / 16, 2))
+    * smoothstep(-54, -18, dv) * (1 - smoothstep(-6, 6, dv));
+  const rightWallScar = smoothstep(-150, -126, u) * (1 - smoothstep(-90, -78, u))
+    * smoothstep(-56, -14, dv) * (1 - smoothstep(4, 16, dv)) * (0.72 + 0.28 * rockRib);
+  const leftFaceStreaks = smoothstep(48, 82, u) * (1 - smoothstep(126, 152, u))
+    * smoothstep(-52, -14, dv) * (1 - smoothstep(4, 14, dv)) * smoothstep(0.52, 0.88, rockRib) * 0.48;
+  const paleScar = Math.min(1, (centerScar * 0.92 + rightWallScar * 0.96 + leftFaceStreaks) * aboveTreeline);
+
+  const couloir = Math.min(
+    1,
+    Math.max(n1, n2 * 0.92) * smoothstep(-108, -6, dv) * smoothstep(46, -6, dv)
+  );
+  const ridgeHighlight = smoothstep(0.80, 0.98, cliffProfile) * smoothstep(262, 326, y);
+
+  return { y, limestone, paleScar, couloir, ridgeHighlight, rockRib };
 }
 
 /**
  * Runtime-only localized terrain shaping on the cloned `gta-terrain-sierra-2026.glb` scene.
  * Keeps the GLB file on disk untouched and leaves all San Pedro zones/roads/buildings
- * (z <= 920) 100% unmodified. Smoothly recesses coarse 88m DEM ridges behind the central
- * V-notch and flanking passes of La M so nothing pokes through the iconic M silhouette.
+ * (Zone 4 z <= 809) 100% unmodified. Smoothly recesses coarse 88m DEM ridges directly behind
+ * both V-notches and the rear canyon of La M so clean open sky shows through the silhouette.
  */
 export function shapeBaseTerrainForLaM(terrainScene: THREE.Object3D): THREE.BufferGeometry[] {
   terrainScene.updateMatrixWorld(true);
@@ -252,26 +338,23 @@ export function shapeBaseTerrainForLaM(terrainScene: THREE.Object3D): THREE.Buff
       const lz = srcPos.getZ(i);
       worldPos.set(lx, ly, lz).applyMatrix4(obj.matrixWorld);
 
-      // Strictly keep all of San Pedro, Zone 4 (z <= 809), and Hotel Chipinque (z = 909) untouched.
-      if (worldPos.z > 930 && worldPos.z < 2150 && worldPos.x > -760 && worldPos.x < 540) {
+      // Strictly keep all of San Pedro and Zone 4 (z <= 809) 100% untouched.
+      if (worldPos.z > 825 && worldPos.z < 2200 && worldPos.x > -920 && worldPos.x < 160) {
         const [u, v] = worldToRidge(worldPos.x, worldPos.z);
-        const absU = Math.abs(u);
 
-        // Wide corridor covering the La M ridge and distant ridges directly behind the V-notch
-        // and outer passes so clean open sky shows through the V and flanks.
-        const corridorU = 1 - smoothstep(260, 420, absU);
-        const corridorV = smoothstep(-145, -30, v) * (1 - smoothstep(480, 880, v));
+        // Corridor covering La M, the western escarpment, and rear ridges directly behind both V-notches
+        // so coarse background DEM bumps never peek through Notch 1 (u=+18) or Notch 2 (u=-72).
+        const corridorU = (1 - smoothstep(210, 340, u)) * smoothstep(-360, -250, u);
+        const corridorV = smoothstep(-115, -20, v) * (1 - smoothstep(560, 960, v));
         const mask = corridorU * corridorV;
 
         if (mask > 0.001) {
-          const rearCanyon = smoothstep(20, 180, v);
-          const notchWindow = Math.exp(-Math.pow(u / 82, 2));
-          const saddleWindow = smoothstep(160, 245, absU) * (1 - smoothstep(300, 410, absU));
-          const targetCeiling = THREE.MathUtils.lerp(
-            222,
-            182,
-            Math.min(1, rearCanyon * 0.9 + notchWindow * 0.78 + saddleWindow * 0.78)
-          );
+          const rearCanyon = smoothstep(12, 145, v);
+          const notch1Win = Math.exp(-Math.pow((u - 18) / 44, 2));
+          const notch2Win = Math.exp(-Math.pow((u + 72) / 40, 2));
+          const eastSaddleWin = smoothstep(155, 205, u) * (1 - smoothstep(250, 330, u));
+          const recessWeight = Math.min(1, rearCanyon * 0.94 + notch1Win * 0.90 + notch2Win * 0.88 + eastSaddleWin * 0.68);
+          const targetCeiling = THREE.MathUtils.lerp(218, 172, recessWeight);
           if (worldPos.y > targetCeiling) {
             worldPos.y = THREE.MathUtils.lerp(worldPos.y, targetCeiling, mask);
             worldPos.applyMatrix4(invMatrix);
@@ -304,29 +387,32 @@ export function shapeBaseTerrainForLaM(terrainScene: THREE.Object3D): THREE.Buff
 }
 
 function buildLaMGeometry(): THREE.BufferGeometry {
-  const segU = 180;
-  const segV = 80;
-  const uMin = -345;
-  const uMax = 345;
-  const vMin = -255;
-  const vMax = 232;
+  // High horizontal resolution (240 segments across 585 units ≈ 2.4 units / ~12 m)
+  // so both steep asymmetric V-notches, sheer monolith faces, and western escarpment read sharply.
+  const segU = 240;
+  const segV = 88;
+  const uMin = -310;
+  const uMax = 275;
+  const vMin = -195;
+  const vMax = 195;
 
   const verts = (segU + 1) * (segV + 1);
   const positions = new Float32Array(verts * 3);
   const colors = new Float32Array(verts * 3);
   const uvs = new Float32Array(verts * 2);
 
-  // Authentic Sierra Madre Oriental palette matched to gta-terrain-sierra-2026.glb:
-  // deep pine-oak lower slopes, dry olive mountain scrub, weathered pale limestone cliffs,
-  // and rich cool-slate canyon crevices so the M silhouette reads cleanly at every altitude.
-  const cPineDark = new THREE.Color('#243829');
-  const cPineMid = new THREE.Color('#3f5439');
-  const cScrub = new THREE.Color('#656b52');
-  const cRockDark = new THREE.Color('#64625b');
-  const cLimestone = new THREE.Color('#c8c0ae');
-  const cCrestBright = new THREE.Color('#e6dfd0');
-  const cCouloirShadow = new THREE.Color('#283333');
-  const cRearShade = new THREE.Color('#343d39');
+  // Warm-neutral weathered Sierra Madre limestone & rich pine-oak palette matched to
+  // gta-terrain-sierra-2026.glb and Caty's 7 reference photos: deep lush green Meseta apron
+  // below, crisp weathered grey-limestone monolith cliffs & chalky pale vertical scars above.
+  const cPineDark = new THREE.Color('#233a27');
+  const cPineMid = new THREE.Color('#3b5436');
+  const cPineLight = new THREE.Color('#566645');
+  const cCliffShadow = new THREE.Color('#585c57');
+  const cLimestone = new THREE.Color('#b8b5a8');
+  const cPaleScar = new THREE.Color('#dfded5');
+  const cCrestBright = new THREE.Color('#d2cfc2');
+  const cCouloirShadow = new THREE.Color('#323e38');
+  const cRearShade = new THREE.Color('#3c453d');
   const tmp = new THREE.Color();
 
   let ptr = 0;
@@ -338,7 +424,7 @@ function buildLaMGeometry(): THREE.BufferGeometry {
       const tu = i / segU;
       const u = THREE.MathUtils.lerp(uMin, uMax, tu);
       const [wx, wz] = ridgeToWorld(u, v);
-      const { y, limestone, couloir, ridgeHighlight, rockRib } = sampleLaM(u, v);
+      const { y, limestone, paleScar, couloir, ridgeHighlight, rockRib } = sampleLaM(u, v);
 
       positions[ptr] = wx;
       positions[ptr + 1] = y;
@@ -348,22 +434,27 @@ function buildLaMGeometry(): THREE.BufferGeometry {
       uvs[uvPtr + 1] = tv;
       uvPtr += 2;
 
-      const n1 = fbm(wx * 0.022, wz * 0.022, 3);
-      const n2 = fbm(wx * 0.085, wz * 0.085, 2);
-      const strata = 0.5 + 0.5 * Math.sin(y * 0.25 + u * 0.022 + n1 * 2.4);
+      const n1 = fbm(wx * 0.024, wz * 0.024, 3);
+      const n2 = fbm(wx * 0.09, wz * 0.09, 2);
+      const verticalStreak = 0.5 + 0.5 * Math.sin(u * 0.36 + n1 * 3.4);
 
+      // Forested Meseta de Chipinque lower slope
       tmp.copy(cPineDark).lerp(cPineMid, smoothstep(-0.35, 0.45, n1));
-      tmp.lerp(cScrub, smoothstep(168, 248, y) * (0.45 + 0.25 * n2));
-      // Blend mottled dark rock fissures with bright stratified limestone cliffs.
-      tmp.lerp(cRockDark, limestone * 0.45 * (1 - strata * 0.6));
-      tmp.lerp(cLimestone, limestone * (0.58 + 0.42 * strata) * (0.78 + 0.22 * rockRib));
-      tmp.lerp(cCrestBright, ridgeHighlight * (0.52 + 0.28 * rockRib));
+      tmp.lerp(cPineLight, smoothstep(155, 226, y) * (0.35 + 0.25 * n2));
+
+      // Exposed weathered limestone cliffs with vertical shadow crevices & chalky pale scars
+      tmp.lerp(cCliffShadow, limestone * (0.44 + 0.24 * (1 - rockRib)));
+      tmp.lerp(cLimestone, limestone * (0.54 + 0.46 * rockRib) * (0.82 + 0.18 * verticalStreak));
+      if (paleScar > 0.01) {
+        tmp.lerp(cPaleScar, paleScar * (0.64 + 0.26 * verticalStreak));
+      }
+      tmp.lerp(cCrestBright, ridgeHighlight * (0.36 + 0.24 * rockRib));
 
       if (couloir > 0.01) {
-        tmp.lerp(cCouloirShadow, couloir * 0.58);
+        tmp.lerp(cCouloirShadow, couloir * 0.54);
       }
-      if (v > 14) {
-        tmp.lerp(cRearShade, smoothstep(14, 118, v) * 0.54);
+      if (v > 12) {
+        tmp.lerp(cRearShade, smoothstep(12, 102, v) * 0.50);
       }
 
       colors[ptr] = tmp.r;
@@ -404,10 +495,10 @@ export interface SierraMadreLaMProps {
   onSelectLaM?: () => void;
 }
 
-// Position the optional "La M" label cleanly above the central V pass so it never obscures
-// either twin peak and stays clear of the top masthead in both default and Sierra Madre views.
-const [LA_M_LABEL_X, LA_M_LABEL_Z] = ridgeToWorld(0, -28);
-const LA_M_LABEL_POS: [number, number, number] = [LA_M_LABEL_X, 316, LA_M_LABEL_Z];
+// Position the optional "La M" label cleanly above the center buttress / east notch
+// so it frames the 3-buttress massif without obstructing any peak or sitting in the masthead.
+const [LA_M_LABEL_X, LA_M_LABEL_Z] = ridgeToWorld(-8, -20);
+const LA_M_LABEL_POS: [number, number, number] = [LA_M_LABEL_X, 332, LA_M_LABEL_Z];
 
 export const SierraMadreLaM: React.FC<SierraMadreLaMProps> = ({
   atmosphere,
@@ -423,7 +514,7 @@ export const SierraMadreLaM: React.FC<SierraMadreLaMProps> = ({
       vertexColors: true,
       roughness: 0.92,
       metalness: 0.0,
-      envMapIntensity: 0.52,
+      envMapIntensity: 0.50,
     });
     addValleyHaze(mat, atmosphere);
     addGroundDetail(mat, atmosphere, true);
