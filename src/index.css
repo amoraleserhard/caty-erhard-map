@@ -2129,17 +2129,207 @@ dialog:not(.lightbox) { border-radius: var(--ce-radius-lg); box-shadow: var(--ce
   background: linear-gradient(transparent, var(--ce-glass) 56%, var(--ce-navy));
   text-align: center;
 }
-.map-controls, .camera-nudges {
+.map-controls, .map-view-presets, .camera-nudges {
   pointer-events: auto;
   background: var(--ce-ivory);
   color: var(--ce-navy);
   border: 1px solid var(--ce-navy);
   box-shadow: var(--ce-shadow-float);
 }
-.camera-nudges {
+.map-view-presets {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  margin-bottom: 7px;
+  font-size: 13px;
+  border-radius: var(--ce-radius-pill);
+}
+.map-view-presets button {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: var(--ce-radius-pill);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.map-view-presets svg { width: 16px; height: 16px; flex: none; }
+.map-view-presets button:hover { background: var(--ce-sand); color: var(--ce-navy); }
+.map-view-presets button[aria-pressed="true"] { background: var(--ce-navy); color: var(--ce-ivory); }
+.camera-right-rail {
   position: absolute;
   right: var(--map-edge);
   bottom: calc(26px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+.mountain-compass {
+  pointer-events: auto;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 3px 6px;
+  padding: 7px 9px;
+  border-radius: var(--ce-radius-md);
+  background: rgba(20, 29, 48, 0.88);
+  color: var(--ce-ivory);
+  border: 1px solid rgba(216, 182, 131, 0.45);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--ce-shadow-float);
+}
+.compass-dir {
+  min-width: 0 !important;
+  min-height: 0 !important;
+  flex-direction: row;
+  justify-content: flex-start !important;
+  gap: 4px !important;
+  padding: 3px 6px;
+  border-radius: 6px;
+  color: var(--ce-ivory);
+  line-height: 1.15;
+  text-align: left;
+}
+.compass-dir strong {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #e5c38b;
+  min-width: 11px;
+}
+.compass-dir small {
+  font-size: 9.5px;
+  font-weight: 500;
+  color: rgba(247, 243, 236, 0.9);
+  white-space: nowrap;
+}
+.compass-dir:hover,
+.compass-dir[aria-pressed="true"] {
+  background: rgba(229, 195, 139, 0.24);
+}
+.compass-dir[aria-pressed="true"] strong,
+.compass-dir[aria-pressed="true"] small {
+  color: #fffaf1;
+}
+
+/* Always-visible rotating North compass rose (points toward true North / Loma Larga) */
+.north-compass-rose {
+  position: absolute;
+  top: calc(var(--action-top) + 58px);
+  right: calc(var(--map-edge) + var(--inset));
+  z-index: 21;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 9px 7px;
+  border-radius: 16px;
+  border: 1px solid rgba(216, 182, 131, 0.62);
+  background: rgba(20, 29, 48, 0.86);
+  color: var(--ce-ivory);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--ce-shadow-float);
+  transition: right var(--slide), background-color 160ms ease, border-color 160ms ease;
+}
+.north-compass-rose:hover,
+.north-compass-rose:focus-visible {
+  background: rgba(31, 42, 68, 0.96);
+  border-color: #f3d5a4;
+}
+.north-rose-dial {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  border-radius: 999px;
+  border: 1px solid rgba(216, 182, 131, 0.55);
+  background: radial-gradient(circle, rgba(247, 243, 236, 0.09) 0%, rgba(12, 18, 32, 0.72) 100%);
+  transform: rotate(var(--map-north-rot, 180deg));
+  transition: transform 60ms linear;
+}
+.north-rose-ring {
+  position: absolute;
+  inset: 5px;
+  border-radius: 999px;
+  border: 1px dashed rgba(247, 243, 236, 0.22);
+}
+.north-rose-needle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 28px;
+  transform: translate(-50%, -50%);
+}
+.north-rose-tip-n {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-bottom: 14px solid #e35d4b;
+  filter: drop-shadow(0 0 3px rgba(227, 93, 75, 0.55));
+}
+.north-rose-tip-s {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 3.5px solid transparent;
+  border-right: 3.5px solid transparent;
+  border-top: 13px solid rgba(247, 243, 236, 0.52);
+}
+.north-rose-cardinal {
+  position: absolute;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  color: rgba(247, 243, 236, 0.75);
+}
+.north-rose-cardinal > span {
+  display: inline-block;
+  transform: rotate(calc(-1 * var(--map-north-rot, 180deg)));
+  transition: transform 60ms linear;
+}
+.north-rose-n {
+  top: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  color: #ff8a78;
+}
+.north-rose-s {
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.north-rose-e {
+  right: 3px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.north-rose-w {
+  left: 3px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.north-rose-caption {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: rgba(247, 243, 236, 0.9);
+  white-space: nowrap;
+}
+.north-rose-caption strong {
+  color: #ff8a78;
+}
+.camera-nudges {
   display: grid;
   grid-template-columns: repeat(2, 50px);
   border-radius: var(--ce-radius-md);
@@ -2182,10 +2372,11 @@ dialog:not(.lightbox) { border-radius: var(--ce-radius-lg); box-shadow: var(--ce
 }
 @media (max-width: 1000px) {
   .map-app { --footer-space: calc(180px + env(safe-area-inset-bottom)); }
-  .camera-nudges { bottom: calc(100% - 24px); }
+  .camera-right-rail { bottom: calc(100% - 24px); }
+  .mountain-compass { display: none; }
   .map-footer p { max-width: 100%; }
   .masthead-right { gap: 12px; }
-  .map-app:has(#layer-menu) .camera-nudges { display: none; }
+  .map-app:has(#layer-menu) .camera-right-rail { display: none; }
 }
 @media (max-width: 767px) {
   .map-app {
@@ -2229,7 +2420,7 @@ dialog:not(.lightbox) { border-radius: var(--ce-radius-lg); box-shadow: var(--ce
   #layer-menu, #zone-panel-content { font-size: 15px; }
   #zone-panel-content:has(.zone-detail) { max-height: min(34dvh, 100dvh - var(--panel-top) - var(--footer-space)); }
   .property-sidebar:has([data-active="true"]) { top: auto; height: min(42dvh, 100dvh - var(--panel-top) - var(--footer-space)); }
-  .map-app:has(.property-sidebar, #layer-menu, .zone-panel[data-open="true"], .street-legend-panel[data-open="true"]) :is(.shortlist-dock, .camera-nudges) { display: none; }
+  .map-app:has(.property-sidebar, #layer-menu, .zone-panel[data-open="true"], .street-legend-panel[data-open="true"]) :is(.shortlist-dock, .camera-right-rail) { display: none; }
   .map-footer { padding-inline: 8px; }
   .map-controls { font-size: 12px; padding: 3px; gap: 2px; width: min(100%, 450px); border-radius: 20px; }
   .map-controls .map-segment { flex: auto; border-radius: 16px; }
@@ -2346,9 +2537,10 @@ dialog:not(.lightbox) { border-radius: var(--ce-radius-lg); box-shadow: var(--ce
 @media (max-height: 610px) {
   .map-app { --footer-space: 116px; }
   .map-footer .camera-hint, .map-footer .discretion { display: none; }
-  .map-app:has(#layer-menu) .camera-nudges { display: none; }
+  .map-app:has(#layer-menu) .camera-right-rail { display: none; }
   .map-footer { padding-block: 12px 6px; }
-  .camera-nudges { bottom: calc(100% - 6px); }
+  .camera-right-rail { bottom: calc(100% - 6px); }
+  .mountain-compass { display: none; }
   .property-sidebar { overflow: auto; }
   .property-results { flex-shrink: 0; }
 }
@@ -2728,7 +2920,89 @@ dialog:not(.lightbox) { border-radius: var(--ce-radius-lg); box-shadow: var(--ce
   color: var(--ce-ivory);
 }
 
+/* Subtle ridge label for La M (Sierra Madre above Chipinque) */
+.la-m-badge {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px 4px 8px;
+  border-radius: var(--ce-radius-pill);
+  border: 1px solid rgba(216, 182, 131, 0.78);
+  background: rgba(20, 29, 48, 0.78);
+  color: var(--ce-ivory);
+  font-family: var(--ce-font);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 4px 14px rgba(10, 16, 30, 0.42);
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+.la-m-badge:hover,
+.la-m-badge:focus-visible {
+  background: rgba(31, 42, 68, 0.94);
+  border-color: #f3d5a4;
+  transform: translateY(-1px);
+}
+.la-m-badge-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #e5c38b;
+  box-shadow: 0 0 0 2px rgba(229, 195, 139, 0.28);
+  flex: none;
+}
+
 @media (max-width: 767px) {
+  .north-compass-rose {
+    top: calc(var(--action-top) + 52px);
+    padding: 5px 6px 5px;
+    border-radius: 13px;
+    gap: 3px;
+  }
+  .north-rose-dial {
+    width: 44px;
+    height: 44px;
+  }
+  .north-rose-needle {
+    height: 22px;
+  }
+  .north-rose-tip-n {
+    border-left-width: 3.5px;
+    border-right-width: 3.5px;
+    border-bottom-width: 11px;
+  }
+  .north-rose-tip-s {
+    border-left-width: 3px;
+    border-right-width: 3px;
+    border-top-width: 10px;
+  }
+  .north-rose-caption {
+    font-size: 8px;
+  }
+  .map-view-presets {
+    font-size: 12px;
+    padding: 3px;
+    gap: 2px;
+    margin-bottom: 5px;
+    width: min(100%, 450px);
+  }
+  .map-view-presets button {
+    flex: 1;
+    min-height: 36px;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  .map-view-presets svg { width: 14px; height: 14px; }
+  .la-m-badge {
+    font-size: 10px;
+    padding: 3px 8px 3px 6px;
+    gap: 4px;
+  }
   .map-watermark-name {
     font-size: clamp(1.35rem, 6.4vw, 2.2rem);
     letter-spacing: 0.22em;

@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react';
 import {
-  Compass, Globe2, Layers, List, Minus, Moon, Pause, Play, PlayCircle, Plus, RotateCcw, RotateCw, Sun, Sunset,
+  Building2, Compass, Globe2, Layers, List, Minus, Moon, Mountain, Pause, Play, PlayCircle, Plus, RotateCcw, RotateCw, Sun, Sunset,
 } from 'lucide-react';
 import { Language, TimeOfDay } from '../../data/listings';
 import { t } from '../../data/i18n';
+import { CameraPresetKey } from '../../types/scene';
 import { mapCredit } from './ZoneExplorerPanel';
 import { CityLayers, streets, zones } from '../../data/sanPedroZones';
 import { PRIMARY_AVENUE_NUMBERS } from '../../data/sanPedroCrossings';
@@ -13,6 +14,7 @@ export type MapPanel = 'zones' | 'streets' | 'layers' | 'properties' | null;
 interface ControlDockProps {
   lang: Language;
   timeOfDay: TimeOfDay;
+  activePreset?: CameraPresetKey | 'north' | null;
   showTraffic: boolean;
   layers: CityLayers;
   propertyCount: number;
@@ -25,6 +27,7 @@ interface ControlDockProps {
   hasGoogleTilesKey: boolean;
   useGoogleTiles: boolean;
   onChangeTimeOfDay: (mode: TimeOfDay) => void;
+  onSelectPreset: (preset: CameraPresetKey | 'north') => void;
   onReset: (northUp: boolean) => void;
   onToggleTraffic: () => void;
   onToggleTour: () => void;
@@ -40,9 +43,9 @@ const nudges = [
 ] as const;
 
 export function ControlDock({
-  lang, timeOfDay, showTraffic, layers, onToggleLayer, propertyCount, panel, onPanel,
+  lang, timeOfDay, activePreset, showTraffic, layers, onToggleLayer, propertyCount, panel, onPanel,
   showProperties, onToggleProperties, tourActive, hasGoogleTilesKey, useGoogleTiles,
-  onChangeTimeOfDay, onReset, onToggleTraffic, onToggleTour, onStartReveal, onToggleGoogleTiles,
+  onChangeTimeOfDay, onSelectPreset, onReset, onToggleTraffic, onToggleTour, onStartReveal, onToggleGoogleTiles,
 }: ControlDockProps) {
   const copy = t(lang);
   const es = lang === 'es';
@@ -50,6 +53,11 @@ export function ControlDock({
     ['day', copy.timeDay, Sun],
     ['golden', copy.timeGolden, Sunset],
     ['evening', copy.timeEvening, Moon],
+  ] as const;
+  const viewPresets = [
+    ['municipio', copy.camAllLabel, copy.camOverview, Globe2],
+    ['sierraMadre', copy.camSierraMadreLabel, copy.camSierraMadreTitle, Mountain],
+    ['monterrey', copy.camMonterreyLabel, copy.camMonterreyTitle, Building2],
   ] as const;
   const layerLabel = es ? 'Capas' : 'Layers';
   const layerOpen = panel === 'layers';
@@ -137,19 +145,89 @@ export function ControlDock({
 
       <footer className="map-footer">
         {!sidebarOpen && (
-          <div className="camera-nudges" role="group" aria-label={es ? 'Mover el mapa' : 'Move map'}>
-            {nudges.map(([action, spanish, english, Icon]) => {
-              const label = es ? spanish : english;
-              return (
-                <button key={action} type="button" aria-label={label} title={label}
-                  onClick={() => window.dispatchEvent(new CustomEvent('sanpedro:camera-nudge', { detail: { action } }))}>
-                  <Icon aria-hidden="true" />
+          <div className="camera-right-rail">
+            {!tourActive && (
+              <div className="mountain-compass" role="group" aria-label={copy.compassAria}>
+                <button
+                  type="button"
+                  className="compass-dir compass-n"
+                  aria-label={copy.camLomaLargaTitle}
+                  title={copy.camLomaLargaTitle}
+                  aria-pressed={activePreset === 'lomaLarga' || activePreset === 'north'}
+                  data-preset="lomaLarga"
+                  onClick={() => onSelectPreset('lomaLarga')}
+                >
+                  <strong>{copy.compassNorthShort}</strong>
+                  <small>{copy.compassNorthName}</small>
                 </button>
-              );
-            })}
-            <button type="button" onClick={() => onReset(true)} title={es ? 'Centrar con el norte arriba' : 'Center with north up'}>
-              <Compass aria-hidden="true" />{centerLabel}
-            </button>
+                <button
+                  type="button"
+                  className="compass-dir compass-s"
+                  aria-label={copy.camSierraMadreTitle}
+                  title={copy.camSierraMadreTitle}
+                  aria-pressed={activePreset === 'sierraMadre'}
+                  onClick={() => onSelectPreset('sierraMadre')}
+                >
+                  <strong>{copy.compassSouthShort}</strong>
+                  <small>{copy.compassSouthName}</small>
+                </button>
+                <button
+                  type="button"
+                  className="compass-dir compass-e"
+                  aria-label={copy.camMonterreyTitle}
+                  title={copy.camMonterreyTitle}
+                  aria-pressed={activePreset === 'monterrey'}
+                  onClick={() => onSelectPreset('monterrey')}
+                >
+                  <strong>{copy.compassEastShort}</strong>
+                  <small>{copy.compassEastName}</small>
+                </button>
+                <button
+                  type="button"
+                  className="compass-dir compass-w"
+                  aria-label={copy.camHuastecaTitle}
+                  title={copy.camHuastecaTitle}
+                  aria-pressed={activePreset === 'huasteca'}
+                  data-preset="huasteca"
+                  onClick={() => onSelectPreset('huasteca')}
+                >
+                  <strong>{copy.compassWestShort}</strong>
+                  <small>{copy.compassWestName}</small>
+                </button>
+              </div>
+            )}
+            <div className="camera-nudges" role="group" aria-label={es ? 'Mover el mapa' : 'Move map'}>
+              {nudges.map(([action, spanish, english, Icon]) => {
+                const label = es ? spanish : english;
+                return (
+                  <button key={action} type="button" aria-label={label} title={label}
+                    onClick={() => window.dispatchEvent(new CustomEvent('sanpedro:camera-nudge', { detail: { action } }))}>
+                    <Icon aria-hidden="true" />
+                  </button>
+                );
+              })}
+              <button type="button" onClick={() => onReset(true)} title={es ? 'Centrar con el norte arriba (Loma Larga)' : 'Center with north up (Loma Larga)'}>
+                <Compass aria-hidden="true" />{centerLabel}
+              </button>
+            </div>
+          </div>
+        )}
+        {!tourActive && (
+          <div className="map-view-presets" role="group" aria-label={copy.camViewsAria}>
+            {viewPresets.map(([id, label, title, Icon]) => (
+              <button
+                key={id}
+                type="button"
+                aria-label={title}
+                title={title}
+                aria-pressed={activePreset === id}
+                data-preset={id}
+                onClick={() => onSelectPreset(id)}
+              >
+                <Icon aria-hidden="true" />
+                {label}
+              </button>
+            ))}
           </div>
         )}
         <div className="map-controls">
@@ -160,9 +238,6 @@ export function ControlDock({
               </button>
             ))}
           </div>
-          <button type="button" aria-label={copy.camOverview} title={copy.camOverview} onClick={() => onReset(false)}>
-            <Globe2 aria-hidden="true" />{es ? 'Ver todo' : 'View all'}
-          </button>
           <button type="button" aria-label={tourLabel} title={tourLabel} aria-pressed={tourActive} onClick={onToggleTour}>
             {tourActive ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
             {tourActive ? tourLabel : es ? 'Recorrido' : 'Tour'}

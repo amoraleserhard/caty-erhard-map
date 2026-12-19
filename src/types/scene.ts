@@ -36,4 +36,10 @@ export interface SceneManifest {
   };
 }
 
-export type CameraPresetKey = keyof SceneManifest['cameraPresets'] | 'municipio';
+export type CameraPresetKey =
+  | keyof SceneManifest['cameraPresets']
+  | 'municipio'
+  | 'sierraMadre'
+  | 'monterrey'
+  | 'lomaLarga'
+  | 'huasteca';

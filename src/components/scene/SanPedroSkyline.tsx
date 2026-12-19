@@ -28,6 +28,7 @@ import { ZoneRevealOverlay3D } from './ZoneRevealOverlay3D';
 import type { Zone } from '../../data/sanPedroZones';
 import type { ZoneRevealState } from '../../data/zoneReveal';
 import { RoundaboutsLayer3D } from './RoundaboutsLayer3D';
+import { SierraMadreLaM, shapeBaseTerrainForLaM } from './SierraMadreLaM';
 import type { FootprintMask } from './Google3DTilesLayer';
 
 function assetUrl(relPath: string) {
@@ -98,6 +99,7 @@ interface SanPedroSkylineProps {
   paused?: boolean;
   zoneReveal?: ZoneRevealState | null;
   onRevealZoneChange?: (zone: Zone) => void;
+  onSelectLaM?: () => void;
 }
 
 interface LightingConfig {
@@ -478,7 +480,8 @@ function cloneAndBucketScene(source: THREE.Object3D, receiveOnly: boolean, atmos
     obj.castShadow = !receiveOnly;
     obj.material = Array.isArray(obj.material) ? obj.material.map(register) : register(obj.material);
   });
-  return { scene, materials, reflective, textured, windows, soft, penthouse, context, facades, lamps, details, overview: false };
+  const shapedGeometries = url === TERRAIN ? shapeBaseTerrainForLaM(scene) : [];
+  return { scene, materials, shapedGeometries, reflective, textured, windows, soft, penthouse, context, facades, lamps, details, overview: false };
 }
 
 function fadeEmission(bucket: THREE.MeshStandardMaterial[], target: number, k: number) {
@@ -508,7 +511,10 @@ function useSceneModel({ url, timeOfDay, atmosphere }: ModelProps, receiveOnly: 
     gl.shadowMap.needsUpdate = true;
     return () => { gl.shadowMap.needsUpdate = true; };
   }, [gl, model, receiveOnly]);
-  useEffect(() => () => model?.materials.forEach((mat) => mat.dispose()), [model]);
+  useEffect(() => () => {
+    model?.materials.forEach((mat) => mat.dispose());
+    model?.shapedGeometries.forEach((geo) => geo.dispose());
+  }, [model]);
 
   useFrame(({ scene: world, camera }, delta) => {
     if (!model) return;
@@ -1713,10 +1719,23 @@ function CameraRig({
   const flyForward = useMemo(() => new THREE.Vector3(), []);
   const flyRight = useMemo(() => new THREE.Vector3(), []);
   const flyMove = useMemo(() => new THREE.Vector3(), []);
+  const compassDir = useMemo(() => new THREE.Vector3(), []);
+  const lastCompassDeg = useRef<number>(Number.NaN);
+  const mapAppEl = useRef<HTMLElement | null>(null);
 
   useFrame((_, delta) => {
     const controls = controlsRef.current;
     if (!controls) return;
+    // Drive the always-visible rotating North compass rose (points toward true North / Loma Larga on screen).
+    camera.getWorldDirection(compassDir);
+    if (compassDir.x * compassDir.x + compassDir.z * compassDir.z > 1e-6) {
+      const northRotDeg = Math.round((-Math.atan2(compassDir.x, -compassDir.z) * 180 / Math.PI) * 2) / 2;
+      if (northRotDeg !== lastCompassDeg.current) {
+        lastCompassDeg.current = northRotDeg;
+        if (!mapAppEl.current) mapAppEl.current = document.querySelector<HTMLElement>('.map-app');
+        mapAppEl.current?.style.setProperty('--map-north-rot', `${northRotDeg}deg`);
+      }
+    }
     const keys = keysRef.current;
     if (keys.size > 0) {
       motion.preset = false;
@@ -1839,7 +1858,11 @@ function CameraRig({
   );
 }
 
-function CityGround(modelProps: Omit<ModelProps, 'url'>) {
+function CityGround({
+  showLaMLabel = false,
+  onSelectLaM,
+  ...modelProps
+}: Omit<ModelProps, 'url'> & { showLaMLabel?: boolean; onSelectLaM?: () => void }) {
   const root = useRef<THREE.Group>(null);
   React.useLayoutEffect(() => {
     drapeCitySurfaces(root.current!);
@@ -1853,6 +1876,12 @@ function CityGround(modelProps: Omit<ModelProps, 'url'>) {
           <DistrictModel url={TERRAIN} {...modelProps} castShadow={false} />
         </OptionalPerimeter>
       </OptionalPerimeter>
+      <SierraMadreLaM
+        atmosphere={modelProps.atmosphere}
+        addValleyHaze={addValleyHaze}
+        showLabel={showLaMLabel}
+        onSelectLaM={onSelectLaM}
+      />
       <OptionalPerimeter>
         <DistrictModel url={ROADS} {...modelProps} castShadow={false} />
       </OptionalPerimeter>
@@ -2058,6 +2087,7 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
   paused = false,
   zoneReveal = null,
   onRevealZoneChange,
+  onSelectLaM,
 }) => {
   const [atmosphere] = useState(() => createAtmosphere(timeOfDay));
   const [initialPosition] = useState(() => activeCamera.position);
@@ -2134,7 +2164,11 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
             </group>
           </OptionalLayer>
         ) : (
-          <CityGround {...modelProps} />
+          <CityGround
+            {...modelProps}
+            showLaMLabel={!tourActive && !selectedTower && !zoneReveal}
+            onSelectLaM={onSelectLaM}
+          />
         )}
 
         <HeroTowers
