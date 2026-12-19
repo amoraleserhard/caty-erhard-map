@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  ArrowLeft,
   ArrowRight,
   Building2,
   ChevronLeft,
@@ -12,6 +13,7 @@ import {
   Map as MapIcon,
   MessageCircle,
   Minus,
+  MoveHorizontal,
   Plus,
   Rotate3d,
   Sun,
@@ -106,6 +108,175 @@ class ShowcaseErrorBoundary extends React.Component<
     return this.props.children;
   }
 }
+
+interface ImmersiveRoomPanStageProps {
+  src: string;
+  alt: string;
+  zoomed: boolean;
+  isCompact: boolean;
+  reducedMotion: boolean;
+  panHint: string;
+  children: React.ReactNode;
+}
+
+// Omnya-inspired full-bleed drag-to-look real-photo panoramic canvas (60fps rAF damped spring,
+// zero per-frame React churn, zero black edge reveal, touch-action: pan-y preserved).
+const ImmersiveRoomPanStage: React.FC<ImmersiveRoomPanStageProps> = ({
+  src,
+  alt,
+  zoomed,
+  isCompact,
+  reducedMotion,
+  panHint,
+  children,
+}) => {
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  const trackThumbRef = useRef<HTMLSpanElement | null>(null);
+  const panRef = useRef({
+    targetX: 0,
+    targetY: 0,
+    curX: 0,
+    curY: 0,
+    dragging: false,
+    userDragged: false,
+    pointerId: -1,
+    lastClientX: 0,
+    lastClientY: 0,
+  });
+  const [draggingUi, setDraggingUi] = useState(false);
+  const [hintDismissed, setHintDismissed] = useState(false);
+
+  // Reset center pan cleanly whenever switching rooms or photo angles
+  useEffect(() => {
+    const p = panRef.current;
+    p.targetX = 0;
+    p.targetY = 0;
+    p.curX = 0;
+    p.curY = 0;
+    p.userDragged = false;
+  }, [src]);
+
+  useEffect(() => {
+    let raf = 0;
+    let lastTs = performance.now();
+    const startTs = lastTs;
+
+    const tick = (now: number) => {
+      const dt = Math.min((now - lastTs) / 1000, 0.05);
+      lastTs = now;
+      const p = panRef.current;
+
+      if (!p.dragging && !p.userDragged && !reducedMotion) {
+        // Gentle architectural sweep across the real wide-angle photograph until user grabs
+        const elapsed = (now - startTs) / 1000;
+        p.targetX = Math.sin(elapsed * 0.24) * 0.55;
+        p.targetY = Math.cos(elapsed * 0.17) * 0.16;
+      }
+
+      const k = reducedMotion ? 1 : 1 - Math.exp(-9.5 * dt);
+      p.curX += (p.targetX - p.curX) * k;
+      p.curY += (p.targetY - p.curY) * k;
+
+      const scale = zoomed ? 1.44 : isCompact ? 1.32 : 1.16;
+      const maxPctX = zoomed ? 14 : isCompact ? 11.5 : 6.4;
+      const maxPctY = zoomed ? 10 : isCompact ? 4.2 : 3.2;
+      const tx = -p.curX * maxPctX;
+      const ty = -p.curY * maxPctY;
+
+      if (imgRef.current) {
+        imgRef.current.style.transform = `translate3d(${tx.toFixed(2)}%, ${ty.toFixed(2)}%, 0) scale(${scale})`;
+      }
+      if (trackThumbRef.current) {
+        // Map curX in [-1, 1] onto 0%..100% of indicator bar
+        const pct = ((p.curX + 1) * 50).toFixed(1);
+        trackThumbRef.current.style.left = `${pct}%`;
+      }
+
+      raf = requestAnimationFrame(tick);
+    };
+
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [zoomed, isCompact, reducedMotion]);
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    // Ignore clicks starting on interactive buttons/links inside the overlay
+    if ((e.target as HTMLElement).closest('button, a')) return;
+    const p = panRef.current;
+    p.dragging = true;
+    p.userDragged = true;
+    p.pointerId = e.pointerId;
+    p.lastClientX = e.clientX;
+    p.lastClientY = e.clientY;
+    setDraggingUi(true);
+    setHintDismissed(true);
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const p = panRef.current;
+    if (!p.dragging || p.pointerId !== e.pointerId) return;
+    const rect = stageRef.current?.getBoundingClientRect();
+    const w = Math.max(rect?.width ?? window.innerWidth, 320);
+    const h = Math.max(rect?.height ?? window.innerHeight, 320);
+    const dx = e.clientX - p.lastClientX;
+    const dy = e.clientY - p.lastClientY;
+    p.lastClientX = e.clientX;
+    p.lastClientY = e.clientY;
+    const sensitivity = zoomed ? 2.1 : 2.6;
+    p.targetX = Math.max(-1, Math.min(1, p.targetX - (dx / w) * sensitivity));
+    p.targetY = Math.max(-1, Math.min(1, p.targetY - (dy / h) * (sensitivity * 0.65)));
+  };
+
+  const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const p = panRef.current;
+    if (!p.dragging || p.pointerId !== e.pointerId) return;
+    p.dragging = false;
+    p.pointerId = -1;
+    setDraggingUi(false);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+  };
+
+  return (
+    <div
+      ref={stageRef}
+      className="showcase-modal-stage"
+      data-zoomed={zoomed}
+      data-dragging={draggingUi}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={endDrag}
+      onPointerCancel={endDrag}
+    >
+      <img
+        ref={imgRef}
+        key={src}
+        src={src}
+        alt={alt}
+        className="showcase-pan-img"
+        draggable={false}
+        loading="eager"
+      />
+      <div className="showcase-modal-vignette" aria-hidden="true" />
+
+      {/* Subtle panoramic drag-to-look cue & live horizontal viewport position hairline */}
+      <div className="showcase-pan-cue" data-dismissed={hintDismissed} aria-hidden="true">
+        <span className="showcase-pan-cue-text">
+          <MoveHorizontal size={15} />
+          {panHint}
+        </span>
+        <span className="showcase-pan-track">
+          <span ref={trackThumbRef} className="showcase-pan-thumb" />
+        </span>
+      </div>
+
+      {children}
+    </div>
+  );
+};
 
 export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
   lang,
@@ -316,11 +487,22 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
   }, [activeRoomIdx, handleCloseRoom, handleStepRoom]);
 
   const handleSwitchMode = useCallback((nextMode: ShowcaseMode) => {
+    const activeEl = document.activeElement;
+    const focusFromPin =
+      activeEl instanceof HTMLElement && Boolean(activeEl.closest('.showcase-hotspots-layer'));
     setMode(nextMode);
     setActiveRoomIdx(null);
     setHoveredPin(null);
     setCrownHovered(false);
     setCameraNonce((n) => n + 1);
+    if (focusFromPin) {
+      requestAnimationFrame(() => {
+        stageRef.current
+          ?.closest('.showcase-stage')
+          ?.querySelector<HTMLButtonElement>(`[data-showcase-tab="${nextMode}"]`)
+          ?.focus({ preventScroll: true });
+      });
+    }
   }, []);
 
   const handleSelectRoom = useCallback((stopIdx: number) => {
@@ -431,6 +613,11 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
     '{count}',
     String(listing.photos.length)
   );
+  const crownPinLabel = copy.showcaseCrownPin.replace('{area}', String(areaRounded));
+  const nextRoomEntry =
+    activeRoomEntry && numberedRooms.length > 0
+      ? numberedRooms[(activeRoomEntry.order + 1) % numberedRooms.length]
+      : null;
 
   // 100% real-photo non-WebGL fallback (zero AI video)
   const fallbackShowcase = (
@@ -595,6 +782,7 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
                     paused={paused}
                     isCompact={isCompact}
                     crownHovered={crownHovered}
+                    crownPinLabel={crownPinLabel}
                     onCrownHover={setCrownHovered}
                     onCrownClick={() => handleSwitchMode('cutaway')}
                     onSelectRoom={handleSelectRoom}
@@ -741,7 +929,7 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
           )}
         </div>
 
-        {/* Dramatic Centered Cinematic Real-Photo Room Viewer Modal (fixed portal + inert background) */}
+        {/* Omnya-Style Full-Bleed Immersive Real-Photo Room Walk (fixed portal + inert background) */}
         {activeRoomEntry &&
           activePhoto &&
           typeof document !== 'undefined' &&
@@ -752,22 +940,27 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
               aria-modal="true"
               aria-labelledby="showcase-modal-title"
               data-room-card={activeRoomEntry.badge}
-              onClick={(event) => {
-                if (event.target === event.currentTarget) handleCloseRoom();
-              }}
             >
               <article ref={modalRef} className="showcase-modal">
-                <div className="showcase-modal-stage" data-zoomed={photoZoomed}>
-                  <img
-                    key={activePhoto.url}
-                    src={assetUrl(activePhoto.url)}
-                    alt={activePhoto.caption[lang]}
-                    className={photoZoomed ? 'showcase-modal-img-zoomed' : 'showcase-kenburns'}
-                    loading="eager"
-                  />
-
+                <ImmersiveRoomPanStage
+                  src={assetUrl(activePhoto.url)}
+                  alt={activePhoto.caption[lang]}
+                  zoomed={photoZoomed}
+                  isCompact={isCompact}
+                  reducedMotion={reducedMotion}
+                  panHint={copy.showcaseDragPanHint}
+                >
+                  {/* Floating Glass Header Bar */}
                   <div className="showcase-modal-top">
                     <div className="showcase-modal-badges">
+                      <button
+                        type="button"
+                        className="showcase-modal-back"
+                        onClick={handleCloseRoom}
+                      >
+                        <ArrowLeft size={16} aria-hidden="true" />
+                        <span>{copy.showcaseBackToCutaway}</span>
+                      </button>
                       <span className="showcase-real-badge">{copy.showcaseRealPhotoBadge}</span>
                       <span className="showcase-modal-step">
                         {activeRoomEntry.badge} / {String(numberedRooms.length).padStart(2, '0')}
@@ -804,7 +997,7 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
                     </div>
                   </div>
 
-                  {/* Prev / Next Space Chevrons over the Stage */}
+                  {/* Prev Chevron & Directional Next-Room Flow Pill */}
                   <button
                     type="button"
                     className="showcase-modal-arrow showcase-modal-prev"
@@ -815,64 +1008,103 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
                   </button>
                   <button
                     type="button"
-                    className="showcase-modal-arrow showcase-modal-next"
+                    className="showcase-modal-arrow showcase-modal-next showcase-modal-next-pill"
                     onClick={() => handleStepRoom(1)}
-                    aria-label={copy.showcaseNextSpace}
+                    aria-label={
+                      nextRoomEntry
+                        ? `${copy.showcaseNextRoomPrefix} · ${nextRoomEntry.badge} · ${nextRoomEntry.stop.shortLabel[lang]}`
+                        : copy.showcaseNextSpace
+                    }
                   >
-                    <ChevronRight size={22} />
+                    {nextRoomEntry && (
+                      <span className="showcase-next-label">
+                        <small>{copy.showcaseNextRoomPrefix}</small>
+                        <strong>{nextRoomEntry.badge} · {nextRoomEntry.stop.shortLabel[lang]}</strong>
+                      </span>
+                    )}
+                    <ChevronRight size={22} aria-hidden="true" />
                   </button>
 
-                  {activeRoomPhotos.length > 1 && (
-                    <div className="showcase-modal-thumbs" role="group" aria-label={ui.tabGallery}>
-                      {activeRoomPhotos.map((photoRef, i) => (
-                        <button
-                          key={photoRef.url}
-                          type="button"
-                          aria-pressed={i === photoVariantIdx}
-                          onClick={() => setPhotoVariantIdx(i)}
-                          aria-label={photoRef.caption[lang]}
-                        >
-                          <img src={assetUrl(photoRef.url)} alt="" loading="lazy" />
-                        </button>
-                      ))}
+                  {/* Bottom Floating Architectural Editorial Bar (over soft gradient scrim) */}
+                  <footer className="showcase-modal-footer">
+                    <div className="showcase-modal-copy">
+                      <span className="showcase-modal-eyebrow">
+                        TORRE ÁRBOL · {listing.ebId} · {activeRoomEntry.badge}
+                      </span>
+                      <h3 id="showcase-modal-title" ref={modalHeadingRef} tabIndex={-1}>
+                        {activeRoomEntry.stop.label[lang]}
+                      </h3>
+                      <p>{activeRoomEntry.stop.description[lang]}</p>
+                      <small>{activePhoto.caption[lang]}</small>
+
+                      {activeRoomPhotos.length > 1 && (
+                        <div className="showcase-modal-thumbs" role="group" aria-label={ui.tabGallery}>
+                          {activeRoomPhotos.map((photoRef, i) => (
+                            <button
+                              key={photoRef.url}
+                              type="button"
+                              aria-pressed={i === photoVariantIdx}
+                              onClick={() => setPhotoVariantIdx(i)}
+                              aria-label={photoRef.caption[lang]}
+                            >
+                              <img src={assetUrl(photoRef.url)} alt="" loading="lazy" />
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
 
-                <footer className="showcase-modal-footer">
-                  <div className="showcase-modal-copy">
-                    <span className="showcase-modal-eyebrow">
-                      TORRE ÁRBOL · {listing.ebId} · {activeRoomEntry.badge}
-                    </span>
-                    <h3 id="showcase-modal-title" ref={modalHeadingRef} tabIndex={-1}>
-                      {activeRoomEntry.stop.label[lang]}
-                    </h3>
-                    <p>{activeRoomEntry.stop.description[lang]}</p>
-                    <small>{activePhoto.caption[lang]}</small>
-                  </div>
+                    <div className="showcase-modal-right">
+                      <div
+                        className="showcase-modal-chain"
+                        role="group"
+                        aria-label={copy.showcaseRoomsAria}
+                      >
+                        {numberedRooms.map((entry) => {
+                          const isCur = entry.stopIdx === activeRoomIdx;
+                          return (
+                            <button
+                              key={entry.stop.id}
+                              type="button"
+                              aria-pressed={isCur}
+                              onClick={() => {
+                                setActiveRoomIdx(entry.stopIdx);
+                                setPhotoVariantIdx(0);
+                                setPhotoZoomed(false);
+                              }}
+                              title={`${entry.badge} · ${entry.stop.label[lang]}`}
+                            >
+                              <span>{entry.badge}</span>
+                              <small>{entry.stop.shortLabel[lang]}</small>
+                            </button>
+                          );
+                        })}
+                      </div>
 
-                  <div className="showcase-modal-actions">
-                    <button
-                      type="button"
-                      className="showcase-modal-gallery-btn"
-                      onClick={() =>
-                        onOpenLightbox?.(listing.photos, resolvedLightboxIndex, listing.title[lang])
-                      }
-                    >
-                      <Images size={16} aria-hidden="true" />
-                      <span>{fullGalleryLabel}</span>
-                    </button>
-                    <a
-                      className="showcase-modal-visit-btn"
-                      href={visitHref}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      <MessageCircle size={16} aria-hidden="true" />
-                      <span>{copy.showcaseTabVisit}</span>
-                    </a>
-                  </div>
-                </footer>
+                      <div className="showcase-modal-actions">
+                        <button
+                          type="button"
+                          className="showcase-modal-gallery-btn"
+                          onClick={() =>
+                            onOpenLightbox?.(listing.photos, resolvedLightboxIndex, listing.title[lang])
+                          }
+                        >
+                          <Images size={16} aria-hidden="true" />
+                          <span>{fullGalleryLabel}</span>
+                        </button>
+                        <a
+                          className="showcase-modal-visit-btn"
+                          href={visitHref}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          <MessageCircle size={16} aria-hidden="true" />
+                          <span>{copy.showcaseTabVisit}</span>
+                        </a>
+                      </div>
+                    </div>
+                  </footer>
+                </ImmersiveRoomPanStage>
               </article>
             </div>,
             document.body

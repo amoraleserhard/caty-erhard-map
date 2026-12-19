@@ -60,6 +60,7 @@ interface TowerShowcaseSceneProps {
   paused: boolean;
   isCompact: boolean;
   crownHovered: boolean;
+  crownPinLabel: string;
   onCrownHover: (hovered: boolean) => void;
   onCrownClick: () => void;
   onSelectRoom: (stopIdx: number) => void;
@@ -331,10 +332,33 @@ const CrownInteractiveProxy: React.FC<CrownInteractiveProxyProps> = ({
   onCrownHover,
   onCrownClick,
 }) => {
+  const glowMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
+  const rimTopMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
+  const rimBotMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
+
+  useFrame(({ clock }, rawDelta) => {
+    if (!visible) return;
+    const dt = Math.min(rawDelta, 0.05);
+    const k = 1 - Math.exp(-7 * dt);
+    const breathe = 0.045 + 0.025 * Math.sin(clock.elapsedTime * 2.1);
+    const targetGlow = crownHovered ? 0.2 : breathe;
+    const targetRim = crownHovered ? 0.88 : 0.34;
+    if (glowMatRef.current) {
+      glowMatRef.current.opacity = THREE.MathUtils.lerp(glowMatRef.current.opacity, targetGlow, k);
+    }
+    if (rimTopMatRef.current) {
+      rimTopMatRef.current.opacity = THREE.MathUtils.lerp(rimTopMatRef.current.opacity, targetRim, k);
+    }
+    if (rimBotMatRef.current) {
+      rimBotMatRef.current.opacity = THREE.MathUtils.lerp(rimBotMatRef.current.opacity, targetRim, k);
+    }
+  });
+
   if (!visible) return null;
 
   return (
-    <group position={[ARBOL_X, 25.85, ARBOL_Z]}>
+    <group position={[ARBOL_X, 26.05, ARBOL_Z]}>
+      {/* Invisible pointer hit target wrapping Torre Árbol's penthouse level */}
       <mesh
         onPointerOver={(e) => {
           e.stopPropagation();
@@ -350,23 +374,82 @@ const CrownInteractiveProxy: React.FC<CrownInteractiveProxyProps> = ({
           onCrownClick();
         }}
       >
-        <boxGeometry args={[6.9, 3.6, 8.9]} />
-        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        <boxGeometry args={[6.9, 3.3, 8.9]} />
+        <meshBasicMaterial visible={false} />
       </mesh>
 
-      {crownHovered && (
-        <mesh>
-          <boxGeometry args={[6.8, 3.3, 8.7]} />
-          <meshBasicMaterial
-            color="#E6D9C6"
-            transparent
-            opacity={0.18}
-            depthWrite={false}
-          />
-        </mesh>
-      )}
+      {/* Architectural glass-floor penthouse illumination band (Omnya floor-selector style) */}
+      <mesh raycast={() => null}>
+        <boxGeometry args={[6.52, 2.25, 8.52]} />
+        <meshBasicMaterial
+          ref={glowMatRef}
+          color="#F7E7CE"
+          transparent
+          opacity={0.05}
+          depthWrite={false}
+        />
+      </mesh>
+
+      {/* Upper & lower champagne hairline bands framing the 36th-level penthouse */}
+      <mesh position={[0, 1.15, 0]} raycast={() => null}>
+        <boxGeometry args={[6.64, 0.12, 8.64]} />
+        <meshBasicMaterial
+          ref={rimTopMatRef}
+          color="#E6D9C6"
+          transparent
+          opacity={0.34}
+          depthWrite={false}
+        />
+      </mesh>
+      <mesh position={[0, -1.12, 0]} raycast={() => null}>
+        <boxGeometry args={[6.64, 0.1, 8.64]} />
+        <meshBasicMaterial
+          ref={rimBotMatRef}
+          color="#A88B5C"
+          transparent
+          opacity={0.34}
+          depthWrite={false}
+        />
+      </mesh>
     </group>
   );
+};
+
+const CrownPinProjector: React.FC<{
+  pinRef: React.RefObject<HTMLButtonElement | null>;
+  enabled: boolean;
+}> = ({ pinRef, enabled }) => {
+  const { camera, size } = useThree();
+  const projected = useMemo(() => new THREE.Vector3(), []);
+
+  useFrame(() => {
+    const el = pinRef.current;
+    if (!el || !enabled) return;
+
+    // Anchor just outside the right corner of Torre Árbol's crown roof line so the leader line points cleanly to it
+    projected.set(ARBOL_X + 5.0, 26.25, ARBOL_Z + 0.5);
+    projected.project(camera);
+
+    const inFront = projected.z >= -1 && projected.z <= 1;
+    const inBounds = Math.abs(projected.x) <= 0.88 && Math.abs(projected.y) <= 0.82;
+    if (!inFront || !inBounds) {
+      el.style.opacity = '0';
+      el.style.visibility = 'hidden';
+      el.style.pointerEvents = 'none';
+      el.tabIndex = -1;
+      return;
+    }
+
+    const x = Math.min(size.width - 210, Math.max(120, (projected.x * 0.5 + 0.5) * size.width + 36));
+    const y = Math.min(size.height - 160, Math.max(88, (-projected.y * 0.5 + 0.5) * size.height));
+    el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(0, -50%)`;
+    el.style.opacity = '1';
+    el.style.visibility = 'visible';
+    el.style.pointerEvents = 'auto';
+    el.tabIndex = 0;
+  });
+
+  return null;
 };
 
 interface ShowcaseCameraRigProps {
@@ -761,6 +844,7 @@ export const TowerShowcaseScene: React.FC<TowerShowcaseSceneProps> = ({
   paused,
   isCompact,
   crownHovered,
+  crownPinLabel,
   onCrownHover,
   onCrownClick,
   onSelectRoom,
@@ -835,6 +919,7 @@ export const TowerShowcaseScene: React.FC<TowerShowcaseSceneProps> = ({
   const defaultFeaturedStopIdx = numberedStops[1]?.stopIdx ?? numberedStops[0]?.stopIdx ?? 0;
   const [featuredPinIdx, setFeaturedPinIdx] = useState<number>(defaultFeaturedStopIdx);
   const penthouseGroupRef = useRef<THREE.Group | null>(null);
+  const crownPinRef = useRef<HTMLButtonElement | null>(null);
   const pinRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const pinCoordsRef = useRef<Record<string, { x: number; y: number; w: number; h: number }>>({});
   const failureRef = useRef(onWebGLFailure);
@@ -1028,6 +1113,11 @@ export const TowerShowcaseScene: React.FC<TowerShowcaseSceneProps> = ({
           enabled={showHotspots}
         />
 
+        <CrownPinProjector
+          pinRef={crownPinRef}
+          enabled={mode === 'tower' && coreReady && !isCompact}
+        />
+
         {useComposer && (
           <EffectComposer multisampling={0}>
             <N8AO
@@ -1053,6 +1143,31 @@ export const TowerShowcaseScene: React.FC<TowerShowcaseSceneProps> = ({
           </EffectComposer>
         )}
       </Canvas>
+
+      {/* Projected 3D Penthouse Floor Selector Pin beside Torre Árbol's crown (exterior mode, desktop) */}
+      {mode === 'tower' && coreReady && !isCompact && (
+        <div className="showcase-hotspots-layer">
+          <button
+            ref={crownPinRef}
+            type="button"
+            className="showcase-crown-pin"
+            data-hovered={crownHovered}
+            style={{ opacity: 0, visibility: 'hidden', pointerEvents: 'none' }}
+            onPointerEnter={() => onCrownHover(true)}
+            onPointerLeave={() => onCrownHover(false)}
+            onFocus={() => onCrownHover(true)}
+            onBlur={() => onCrownHover(false)}
+            onClick={(event) => {
+              event.stopPropagation();
+              onCrownClick();
+            }}
+          >
+            <span className="showcase-crown-pin-dot" aria-hidden="true" />
+            <span>{crownPinLabel}</span>
+            <span className="showcase-crown-pin-arrow" aria-hidden="true">→</span>
+          </button>
+        </div>
+      )}
 
       {/* Minimal circular numbered 01–07 architectural pins over perched Penthouse Cutaway */}
       {showHotspots && (
