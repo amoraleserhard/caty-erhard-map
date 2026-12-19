@@ -128,6 +128,252 @@
   background: var(--ce-navy);
   touch-action: pan-y;
 }
+.omnya-viewport {
+  container-type: size;
+}
+.omnya-media-box {
+  --px: 0%;
+  --py: 0%;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100cqw, calc(100cqh * 16 / 9));
+  height: max(100cqh, calc(100cqw * 9 / 16));
+  transform: translate(calc(-50% + var(--px)), calc(-50% + var(--py))) scale(1.035);
+  transition: transform .42s cubic-bezier(.22, 1, .36, 1);
+  will-change: transform;
+}
+.omnya-layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .85s cubic-bezier(.22, 1, .36, 1), transform .95s cubic-bezier(.22, 1, .36, 1);
+}
+.omnya-layer-tower {
+  transform-origin: 49.5% 17%;
+  transform: scale(1.14);
+}
+.omnya-layer-tower[data-active="true"] {
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+  z-index: 2;
+}
+.omnya-layer-cutaway {
+  transform-origin: 50% 50%;
+  transform: scale(0.95);
+}
+.omnya-layer-cutaway[data-active="true"] {
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+  z-index: 3;
+}
+.omnya-plate-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  user-select: none;
+  pointer-events: none;
+}
+/* Pixel-locked alpha-extracted travertine roof slab that physically lifts off the open penthouse */
+.omnya-roof-cap {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+  z-index: 3;
+  transform: translate3d(0, 0, 0) scale(1);
+  opacity: 1;
+  filter: drop-shadow(0 24px 36px rgb(15 22 38 / 38%));
+  transition:
+    transform 1.15s cubic-bezier(.22, 1, .36, 1),
+    opacity .9s cubic-bezier(.22, 1, .36, 1);
+  will-change: transform, opacity;
+}
+.omnya-roof-cap[data-lifted="true"] {
+  transform: translate3d(0, -15%, 0) scale(1.045);
+  opacity: 0;
+}
+/* Interactive perspective-aligned glass floor bands (Omnya Choose-Your-Floor engine) */
+.omnya-floors-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 4;
+}
+.omnya-floor-poly {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 0.22;
+  cursor: pointer;
+  outline: none;
+  mix-blend-mode: screen;
+  transition: fill .22s ease, stroke .22s ease, opacity .22s ease;
+}
+.omnya-floor-poly[data-idle-featured="true"] {
+  fill: url(#omnya-ph-idle);
+  stroke: rgb(247 239 226 / 75%);
+  animation: omnya-ph-breathe 2.8s ease-in-out infinite;
+}
+.omnya-floor-poly[data-lit="true"]:not([data-idle-featured="true"]),
+.omnya-floor-poly:hover,
+.omnya-floor-poly:focus-visible {
+  fill: url(#omnya-floor-glow);
+  stroke: #fff6e5;
+  stroke-width: 0.3;
+  animation: none;
+}
+@keyframes omnya-ph-breathe {
+  0%, 100% { opacity: 0.72; }
+  50% { opacity: 1; }
+}
+/* Floating architectural floor card anchored cleanly beside the lit glass band */
+.omnya-floor-card {
+  position: absolute;
+  z-index: 8;
+  transform: translate(26px, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 248px;
+  max-width: 300px;
+  padding: 13px 16px;
+  border-radius: var(--ce-radius-md);
+  background: rgb(31 42 68 / 88%);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgb(230 217 198 / 55%);
+  color: var(--ce-ivory);
+  text-align: left;
+  box-shadow: 0 18px 42px rgb(10 16 30 / 45%);
+  transition: top .26s cubic-bezier(.22, 1, .36, 1), left .26s cubic-bezier(.22, 1, .36, 1), background-color .18s ease, border-color .18s ease;
+}
+.omnya-floor-card::before {
+  content: '';
+  position: absolute;
+  left: -26px;
+  top: 50%;
+  width: 26px;
+  height: 1.5px;
+  background: linear-gradient(90deg, rgb(247 239 226 / 95%), rgb(230 217 198 / 65%));
+  pointer-events: none;
+}
+.omnya-floor-card:hover {
+  background: rgb(31 42 68 / 96%);
+  border-color: var(--ce-ivory);
+}
+.omnya-floor-card-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--ce-sand);
+}
+.omnya-floor-card-top strong {
+  margin-left: auto;
+  color: var(--ce-ivory);
+  font-variant-numeric: tabular-nums;
+}
+.omnya-floor-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ce-sand);
+  box-shadow: 0 0 0 4px rgb(230 217 198 / 28%);
+}
+.omnya-floor-card-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ce-ivory);
+  line-height: 1.22;
+}
+.omnya-floor-card-sub {
+  font-size: 13px;
+  line-height: 1.38;
+  color: rgb(247 243 236 / 84%);
+}
+.omnya-floor-card-cta {
+  margin-top: 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ce-sand);
+}
+.omnya-roof-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 15px;
+  border-radius: var(--ce-radius-pill);
+  background: rgb(31 42 68 / 82%);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgb(247 243 236 / 26%);
+  color: var(--ce-ivory);
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.omnya-roof-toggle:hover {
+  background: var(--ce-ivory);
+  color: var(--ce-navy);
+}
+.omnya-pins-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .5s ease .35s;
+}
+.omnya-pins-overlay[data-visible="true"] {
+  opacity: 1;
+}
+.omnya-pins-overlay[data-visible="true"] .omnya-pin {
+  pointer-events: auto;
+}
+.omnya-pin {
+  transform: translate(-50%, -50%);
+}
+.omnya-hover-card {
+  position: absolute;
+  transform: translate(0, -15%);
+}
+.omnya-mobile-floor-pill {
+  position: absolute;
+  left: var(--edge);
+  bottom: 12px;
+  z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: var(--ce-radius-pill);
+  background: rgb(247 243 236 / 94%);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgb(168 139 92 / 60%);
+  color: var(--ce-navy);
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 10px 26px rgb(15 22 38 / 32%);
+}
 .showcase-stage[data-fallback="true"] .showcase-viewport {
   height: auto;
   overflow: visible;
@@ -843,8 +1089,22 @@
   user-select: none;
   touch-action: pan-y;
 }
+.showcase-modal-stage[data-media="video"] {
+  cursor: default;
+}
 .showcase-modal-stage[data-dragging="true"] {
   cursor: grabbing;
+}
+.showcase-room-video {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+  animation: showcase-room-glide .48s cubic-bezier(.22, 1, .36, 1);
 }
 .showcase-pan-img {
   position: absolute;

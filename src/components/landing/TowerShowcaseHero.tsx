@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
@@ -6,37 +6,31 @@ import {
   Building2,
   ChevronLeft,
   ChevronRight,
-  Compass,
   Expand,
+  Film,
+  Image as ImageIcon,
   Images,
   Layers,
   Map as MapIcon,
   MessageCircle,
-  Minus,
   MoveHorizontal,
-  Plus,
-  Rotate3d,
-  Sun,
-  Sunset,
   X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
 import { HERO_TOWERS, Language, LISTINGS } from '../../data/listings';
 import { landingT, t } from '../../data/i18n';
-import { getTour3DForListing, Tour3DPhotoRef } from '../../data/penthouseTour3d';
+import {
+  OMNYA_ASSETS,
+  SHOWCASE_ROOMS,
+  ShowcaseFloorBand,
+  ShowcaseRoomStop,
+  TOWER_FLOOR_BANDS,
+} from '../../data/omnyaShowcase';
 import { whatsapp } from './LeadConversionBlocks';
 import type { LandingMapTarget } from './CatyLandingPage';
-import type {
-  HoveredPinInfo,
-  ShowcaseLightingMode,
-  ShowcaseMode,
-  ShowcaseZoomRequest,
-} from './TowerShowcaseScene';
 
-const TowerShowcaseScene = lazy(() =>
-  import('./TowerShowcaseScene').then((m) => ({ default: m.TowerShowcaseScene }))
-);
+export type ShowcaseMode = 'tower' | 'cutaway';
 
 interface TowerShowcaseHeroProps {
   lang: Language;
@@ -49,69 +43,12 @@ interface TowerShowcaseHeroProps {
 const assetUrl = (path: string) =>
   /^https?:\/\//.test(path) ? path : `${import.meta.env.BASE_URL}${path.replace(/^\/+/, '')}`;
 
-let cachedShowcaseWebGL: boolean | null = null;
-
-function isWebGLAvailable(): boolean {
-  if (cachedShowcaseWebGL !== null) return cachedShowcaseWebGL;
-  if (typeof window === 'undefined' || typeof document === 'undefined') {
-    cachedShowcaseWebGL = false;
-    return false;
-  }
-  try {
-    const canvas = document.createElement('canvas');
-    const gl =
-      canvas.getContext('webgl2', { failIfMajorPerformanceCaveat: false }) ||
-      canvas.getContext('webgl', { failIfMajorPerformanceCaveat: false });
-    if (!gl) {
-      cachedShowcaseWebGL = false;
-      return false;
-    }
-    const loseExt = gl.getExtension('WEBGL_lose_context');
-    loseExt?.loseContext();
-    cachedShowcaseWebGL = true;
-    return true;
-  } catch {
-    cachedShowcaseWebGL = false;
-    return false;
-  }
-}
-
-interface ShowcaseErrorBoundaryProps {
-  onError: () => void;
-  fallback: React.ReactNode;
-  children: React.ReactNode;
-}
-
-interface ShowcaseErrorBoundaryState {
-  hasError: boolean;
-}
-
-class ShowcaseErrorBoundary extends React.Component<
-  ShowcaseErrorBoundaryProps,
-  ShowcaseErrorBoundaryState
-> {
-  constructor(props: ShowcaseErrorBoundaryProps) {
-    super(props);
-    this.state = { hasError: false };
-  }
-
-  static getDerivedStateFromError(): ShowcaseErrorBoundaryState {
-    return { hasError: true };
-  }
-
-  componentDidCatch() {
-    this.props.onError();
-  }
-
-  render() {
-    if (this.state.hasError) return this.props.fallback;
-    return this.props.children;
-  }
-}
-
 interface ImmersiveRoomPanStageProps {
   src: string;
   alt: string;
+  videoUrl?: string;
+  videoStartSec?: number;
+  mediaKind: 'video' | 'photo';
   zoomed: boolean;
   isCompact: boolean;
   reducedMotion: boolean;
@@ -119,11 +56,14 @@ interface ImmersiveRoomPanStageProps {
   children: React.ReactNode;
 }
 
-// Omnya-inspired full-bleed drag-to-look real-photo panoramic canvas (60fps rAF damped spring,
-// zero per-frame React churn, zero black edge reveal, touch-action: pan-y preserved).
+// Omnya-inspired full-bleed cinema video + drag-to-look panoramic photo stage.
+// Video rooms auto-play smooth architectural MP4 glides; photo/pan mode gives 60fps damped drag-to-pan.
 const ImmersiveRoomPanStage: React.FC<ImmersiveRoomPanStageProps> = ({
   src,
   alt,
+  videoUrl,
+  videoStartSec = 0,
+  mediaKind,
   zoomed,
   isCompact,
   reducedMotion,
@@ -132,6 +72,7 @@ const ImmersiveRoomPanStage: React.FC<ImmersiveRoomPanStageProps> = ({
 }) => {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
   const trackThumbRef = useRef<HTMLSpanElement | null>(null);
   const panRef = useRef({
     targetX: 0,
@@ -146,18 +87,45 @@ const ImmersiveRoomPanStage: React.FC<ImmersiveRoomPanStageProps> = ({
   });
   const [draggingUi, setDraggingUi] = useState(false);
   const [hintDismissed, setHintDismissed] = useState(false);
+  const [videoFailed, setVideoFailed] = useState(false);
 
-  // Reset center pan cleanly whenever switching rooms or photo angles
+  const showVideo = mediaKind === 'video' && Boolean(videoUrl) && !videoFailed && !reducedMotion;
+
   useEffect(() => {
+    setVideoFailed(false);
     const p = panRef.current;
     p.targetX = 0;
     p.targetY = 0;
     p.curX = 0;
     p.curY = 0;
     p.userDragged = false;
-  }, [src]);
+  }, [src, videoUrl, mediaKind]);
 
+  // Seek cleanly to videoStartSec (e.g. second half of kitchen→Sierra panorama clip for Living Room)
   useEffect(() => {
+    if (!showVideo || !videoRef.current) return;
+    const vid = videoRef.current;
+    const applyStart = () => {
+      if (videoStartSec > 0 && Number.isFinite(vid.duration) && videoStartSec < vid.duration) {
+        try {
+          vid.currentTime = videoStartSec;
+        } catch {
+          // ignore seek error before metadata ready
+        }
+      }
+      vid.play().catch(() => {});
+    };
+    if (vid.readyState >= 1) {
+      applyStart();
+    } else {
+      vid.addEventListener('loadedmetadata', applyStart, { once: true });
+      return () => vid.removeEventListener('loadedmetadata', applyStart);
+    }
+  }, [showVideo, videoUrl, videoStartSec]);
+
+  // 60fps damped panoramic pan loop (active only in photo/pan mode)
+  useEffect(() => {
+    if (showVideo) return;
     let raf = 0;
     let lastTs = performance.now();
     const startTs = lastTs;
@@ -168,7 +136,6 @@ const ImmersiveRoomPanStage: React.FC<ImmersiveRoomPanStageProps> = ({
       const p = panRef.current;
 
       if (!p.dragging && !p.userDragged && !reducedMotion) {
-        // Gentle architectural sweep across the real wide-angle photograph until user grabs
         const elapsed = (now - startTs) / 1000;
         p.targetX = Math.sin(elapsed * 0.24) * 0.55;
         p.targetY = Math.cos(elapsed * 0.17) * 0.16;
@@ -188,7 +155,6 @@ const ImmersiveRoomPanStage: React.FC<ImmersiveRoomPanStageProps> = ({
         imgRef.current.style.transform = `translate3d(${tx.toFixed(2)}%, ${ty.toFixed(2)}%, 0) scale(${scale})`;
       }
       if (trackThumbRef.current) {
-        // Map curX in [-1, 1] onto 0%..100% of indicator bar
         const pct = ((p.curX + 1) * 50).toFixed(1);
         trackThumbRef.current.style.left = `${pct}%`;
       }
@@ -198,10 +164,10 @@ const ImmersiveRoomPanStage: React.FC<ImmersiveRoomPanStageProps> = ({
 
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [zoomed, isCompact, reducedMotion]);
+  }, [showVideo, zoomed, isCompact, reducedMotion]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    // Ignore clicks starting on interactive buttons/links inside the overlay
+    if (showVideo) return;
     if ((e.target as HTMLElement).closest('button, a')) return;
     const p = panRef.current;
     p.dragging = true;
@@ -215,6 +181,7 @@ const ImmersiveRoomPanStage: React.FC<ImmersiveRoomPanStageProps> = ({
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (showVideo) return;
     const p = panRef.current;
     if (!p.dragging || p.pointerId !== e.pointerId) return;
     const rect = stageRef.current?.getBoundingClientRect();
@@ -244,6 +211,7 @@ const ImmersiveRoomPanStage: React.FC<ImmersiveRoomPanStageProps> = ({
     <div
       ref={stageRef}
       className="showcase-modal-stage"
+      data-media={showVideo ? 'video' : 'photo'}
       data-zoomed={zoomed}
       data-dragging={draggingUi}
       onPointerDown={handlePointerDown}
@@ -251,6 +219,7 @@ const ImmersiveRoomPanStage: React.FC<ImmersiveRoomPanStageProps> = ({
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
     >
+      {/* Keep real high-res image mounted underneath as instant poster / pan surface */}
       <img
         ref={imgRef}
         key={src}
@@ -260,18 +229,37 @@ const ImmersiveRoomPanStage: React.FC<ImmersiveRoomPanStageProps> = ({
         draggable={false}
         loading="eager"
       />
+
+      {showVideo && videoUrl && (
+        <video
+          ref={videoRef}
+          key={`${videoUrl}#${videoStartSec}`}
+          src={assetUrl(videoUrl)}
+          poster={src}
+          className="showcase-room-video"
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="auto"
+          onError={() => setVideoFailed(true)}
+        />
+      )}
+
       <div className="showcase-modal-vignette" aria-hidden="true" />
 
-      {/* Subtle panoramic drag-to-look cue & live horizontal viewport position hairline */}
-      <div className="showcase-pan-cue" data-dismissed={hintDismissed} aria-hidden="true">
-        <span className="showcase-pan-cue-text">
-          <MoveHorizontal size={15} />
-          {panHint}
-        </span>
-        <span className="showcase-pan-track">
-          <span ref={trackThumbRef} className="showcase-pan-thumb" />
-        </span>
-      </div>
+      {/* Panoramic drag-to-look cue when in photo pan mode */}
+      {!showVideo && (
+        <div className="showcase-pan-cue" data-dismissed={hintDismissed} aria-hidden="true">
+          <span className="showcase-pan-cue-text">
+            <MoveHorizontal size={15} />
+            {panHint}
+          </span>
+          <span className="showcase-pan-track">
+            <span ref={trackThumbRef} className="showcase-pan-thumb" />
+          </span>
+        </div>
+      )}
 
       {children}
     </div>
@@ -287,37 +275,28 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
 }) => {
   const copy = landingT(lang);
   const ui = t(lang);
-  const config = getTour3DForListing('torre-arbol-penthouse');
   const listing = useMemo(
     () => LISTINGS.find((item) => item.id === 'torre-arbol-penthouse'),
     []
   );
 
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const mediaBoxRef = useRef<HTMLDivElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const modalHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const lastRoomTriggerRef = useRef<HTMLElement | null>(null);
-  const azimuthDegRef = useRef<HTMLSpanElement | null>(null);
-  const azimuthLabelRef = useRef<HTMLSpanElement | null>(null);
-  const lastDegRef = useRef<number>(0);
-  const hasInteractedRef = useRef<boolean>(false);
+  const readyFiredRef = useRef(false);
 
-  const [webglFailed, setWebglFailed] = useState(() => !isWebGLAvailable());
-  const [sceneLoaded, setSceneLoaded] = useState(false);
+  const [heroLoaded, setHeroLoaded] = useState(false);
   const [mode, setMode] = useState<ShowcaseMode>('tower');
-  const [activeRoomIdx, setActiveRoomIdx] = useState<number | null>(null);
-  const [hoveredPin, setHoveredPin] = useState<HoveredPinInfo | null>(null);
-  const [crownHovered, setCrownHovered] = useState(false);
+  const [roofLifted, setRoofLifted] = useState(false);
+  const [hoveredFloorId, setHoveredFloorId] = useState<string | null>(null);
+  const [tappedFloorId, setTappedFloorId] = useState<string | null>(null);
+  const [hoveredRoomId, setHoveredRoomId] = useState<string | null>(null);
+  const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
+  const [roomMediaKind, setRoomMediaKind] = useState<'video' | 'photo'>('video');
   const [photoVariantIdx, setPhotoVariantIdx] = useState(0);
   const [photoZoomed, setPhotoZoomed] = useState(false);
-  const [cameraNonce, setCameraNonce] = useState(0);
-  const [zoomRequest, setZoomRequest] = useState<ShowcaseZoomRequest | null>(null);
-  const [lightingMode, setLightingMode] = useState<ShowcaseLightingMode>('sunset');
-  const [hasInteracted, setHasInteracted] = useState(false);
-  const [inViewport, setInViewport] = useState(true);
-  const [docHidden, setDocHidden] = useState(() =>
-    typeof document !== 'undefined' ? document.hidden : false
-  );
   const [reducedMotion, setReducedMotion] = useState(() =>
     typeof window !== 'undefined'
       ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -341,59 +320,96 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
   }, []);
 
   useEffect(() => {
-    const onVis = () => setDocHidden(document.hidden);
-    document.addEventListener('visibilitychange', onVis);
-    return () => document.removeEventListener('visibilitychange', onVis);
-  }, []);
-
-  useEffect(() => {
-    const el = stageRef.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0];
-        if (entry) setInViewport(entry.isIntersecting);
-      },
-      { threshold: 0.05 }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [open, webglFailed]);
-
-  useEffect(() => {
     if (!open) {
-      setSceneLoaded(false);
-      setActiveRoomIdx(null);
-      setHoveredPin(null);
+      setActiveRoomId(null);
+      setHoveredRoomId(null);
+      setHoveredFloorId(null);
+      setTappedFloorId(null);
     }
   }, [open]);
 
-  const numberedRooms = useMemo(() => {
-    if (!config) return [];
-    return config.stops
-      .map((stop, stopIdx) => ({ stop, stopIdx }))
-      .filter((entry) => entry.stop.showHotspot)
-      .map((entry, idx) => ({
-        ...entry,
-        badge: String(idx + 1).padStart(2, '0'),
-        order: idx,
-      }));
-  }, [config]);
+  // Choreograph the literal roof-lift reveal whenever entering Cutaway mode
+  useEffect(() => {
+    if (mode !== 'cutaway') {
+      setRoofLifted(false);
+      return;
+    }
+    if (reducedMotion) {
+      setRoofLifted(true);
+      return;
+    }
+    setRoofLifted(false);
+    const timer = window.setTimeout(() => setRoofLifted(true), 240);
+    return () => window.clearTimeout(timer);
+  }, [mode, reducedMotion]);
 
-  const activeRoomEntry = useMemo(
-    () => numberedRooms.find((r) => r.stopIdx === activeRoomIdx) ?? null,
-    [numberedRooms, activeRoomIdx]
+  // Subtle Omnya-style mouse parallax on desktop hero & cutaway plates (zero React re-renders)
+  const handleStagePointerMove = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (isCompact || reducedMotion || activeRoomId !== null || !mediaBoxRef.current) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      const nx = ((e.clientX - rect.left) / Math.max(rect.width, 1) - 0.5) * 2;
+      const ny = ((e.clientY - rect.top) / Math.max(rect.height, 1) - 0.5) * 2;
+      mediaBoxRef.current.style.setProperty('--px', `${(-nx * 1.1).toFixed(2)}%`);
+      mediaBoxRef.current.style.setProperty('--py', `${(-ny * 0.85).toFixed(2)}%`);
+    },
+    [isCompact, reducedMotion, activeRoomId]
   );
 
-  const hoveredRoomEntry = useMemo(
-    () => (hoveredPin ? numberedRooms.find((r) => r.stopIdx === hoveredPin.stopIdx) ?? null : null),
-    [numberedRooms, hoveredPin]
+  const handleStagePointerLeave = useCallback(() => {
+    setHoveredFloorId(null);
+    if (mediaBoxRef.current) {
+      mediaBoxRef.current.style.setProperty('--px', '0%');
+      mediaBoxRef.current.style.setProperty('--py', '0%');
+    }
+  }, []);
+
+  const handleHeroImageReady = useCallback(() => {
+    setHeroLoaded(true);
+    if (!readyFiredRef.current) {
+      readyFiredRef.current = true;
+      onSceneReady?.();
+    }
+  }, [onSceneReady]);
+
+  // Fallback readiness in case cached image loaded before React attached onLoad
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      if (!readyFiredRef.current) {
+        setHeroLoaded(true);
+        readyFiredRef.current = true;
+        onSceneReady?.();
+      }
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, [onSceneReady]);
+
+  const activeRoomIndex = useMemo(
+    () => (activeRoomId ? SHOWCASE_ROOMS.findIndex((r) => r.id === activeRoomId) : -1),
+    [activeRoomId]
+  );
+  const activeRoom: ShowcaseRoomStop | null =
+    activeRoomIndex >= 0 ? SHOWCASE_ROOMS[activeRoomIndex] : null;
+  const nextRoom: ShowcaseRoomStop | null =
+    activeRoomIndex >= 0 ? SHOWCASE_ROOMS[(activeRoomIndex + 1) % SHOWCASE_ROOMS.length] : null;
+
+  const hoveredRoom: ShowcaseRoomStop | null = useMemo(
+    () => (hoveredRoomId ? SHOWCASE_ROOMS.find((r) => r.id === hoveredRoomId) ?? null : null),
+    [hoveredRoomId]
   );
 
-  const activeRoomPhotos = useMemo<Tour3DPhotoRef[]>(() => {
-    if (!activeRoomEntry) return [];
-    return [activeRoomEntry.stop.photo, ...(activeRoomEntry.stop.extraPhotos ?? [])];
-  }, [activeRoomEntry]);
+  const activeFloor: ShowcaseFloorBand = useMemo(() => {
+    const targetId = hoveredFloorId ?? tappedFloorId ?? 'ph-36';
+    return TOWER_FLOOR_BANDS.find((f) => f.id === targetId) ?? TOWER_FLOOR_BANDS[0];
+  }, [hoveredFloorId, tappedFloorId]);
+
+  const activeRoomPhotos = useMemo(() => {
+    if (!activeRoom) return [];
+    return [
+      { url: activeRoom.photoUrl, caption: activeRoom.photoCaption },
+      ...(activeRoom.extraPhotos ?? []),
+    ];
+  }, [activeRoom]);
 
   const activePhoto = activeRoomPhotos[photoVariantIdx] ?? activeRoomPhotos[0] ?? null;
 
@@ -403,32 +419,78 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
     return idx >= 0 ? idx : 0;
   }, [listing, activePhoto]);
 
+  const handleSwitchMode = useCallback((nextMode: ShowcaseMode) => {
+    const activeEl = document.activeElement;
+    const focusFromOverlay =
+      activeEl instanceof HTMLElement && Boolean(activeEl.closest('.omnya-interactive-layer'));
+    setMode(nextMode);
+    setActiveRoomId(null);
+    setHoveredRoomId(null);
+    setHoveredFloorId(null);
+    setTappedFloorId(null);
+    if (focusFromOverlay) {
+      requestAnimationFrame(() => {
+        stageRef.current
+          ?.closest('.showcase-stage')
+          ?.querySelector<HTMLButtonElement>(`[data-showcase-tab="${nextMode}"]`)
+          ?.focus({ preventScroll: true });
+      });
+    }
+  }, []);
+
+  const handleOpenRoom = useCallback((roomId: string) => {
+    if (document.activeElement instanceof HTMLElement) {
+      lastRoomTriggerRef.current = document.activeElement;
+    }
+    const target = SHOWCASE_ROOMS.find((r) => r.id === roomId);
+    setMode('cutaway');
+    setHoveredRoomId(null);
+    setActiveRoomId(roomId);
+    setPhotoVariantIdx(0);
+    setPhotoZoomed(false);
+    setRoomMediaKind(target?.videoUrl ? 'video' : 'photo');
+  }, []);
+
   const handleCloseRoom = useCallback(() => {
-    setActiveRoomIdx(null);
+    setActiveRoomId(null);
     setPhotoZoomed(false);
     requestAnimationFrame(() => lastRoomTriggerRef.current?.focus({ preventScroll: true }));
   }, []);
 
   const handleStepRoom = useCallback(
     (delta: number) => {
-      if (numberedRooms.length === 0) return;
-      const currentOrder = activeRoomEntry ? activeRoomEntry.order : -1;
-      const nextOrder =
-        currentOrder < 0
+      if (SHOWCASE_ROOMS.length === 0) return;
+      const nextIdx =
+        activeRoomIndex < 0
           ? 0
-          : (currentOrder + delta + numberedRooms.length) % numberedRooms.length;
-      setActiveRoomIdx(numberedRooms[nextOrder].stopIdx);
+          : (activeRoomIndex + delta + SHOWCASE_ROOMS.length) % SHOWCASE_ROOMS.length;
+      const target = SHOWCASE_ROOMS[nextIdx];
+      setActiveRoomId(target.id);
       setPhotoVariantIdx(0);
       setPhotoZoomed(false);
+      setRoomMediaKind(target.videoUrl ? 'video' : 'photo');
     },
-    [numberedRooms, activeRoomEntry]
+    [activeRoomIndex]
+  );
+
+  const handleFloorActivate = useCallback(
+    (floor: ShowcaseFloorBand, fromCard = false) => {
+      if (isCompact && !fromCard && tappedFloorId !== floor.id) {
+        setTappedFloorId(floor.id);
+        return;
+      }
+      if (floor.action.kind === 'room') {
+        handleOpenRoom(floor.action.roomId);
+      } else {
+        handleSwitchMode('cutaway');
+      }
+    },
+    [isCompact, tappedFloorId, handleOpenRoom, handleSwitchMode]
   );
 
   // Modal accessibility: inert background .landing, lock scroll, focus heading, Escape/Arrows/Tab trap.
   useEffect(() => {
-    setPhotoVariantIdx(0);
-    setPhotoZoomed(false);
-    if (activeRoomIdx === null) return;
+    if (!activeRoomId) return;
 
     const landingEl = document.querySelector<HTMLElement>('.landing');
     const wasInert = landingEl?.hasAttribute('inert') ?? false;
@@ -484,186 +546,45 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
         landingEl.style.overflowY = prevOverflow;
       }
     };
-  }, [activeRoomIdx, handleCloseRoom, handleStepRoom]);
+  }, [activeRoomId, handleCloseRoom, handleStepRoom]);
 
-  const handleSwitchMode = useCallback((nextMode: ShowcaseMode) => {
-    const activeEl = document.activeElement;
-    const focusFromPin =
-      activeEl instanceof HTMLElement && Boolean(activeEl.closest('.showcase-hotspots-layer'));
-    setMode(nextMode);
-    setActiveRoomIdx(null);
-    setHoveredPin(null);
-    setCrownHovered(false);
-    setCameraNonce((n) => n + 1);
-    if (focusFromPin) {
-      requestAnimationFrame(() => {
-        stageRef.current
-          ?.closest('.showcase-stage')
-          ?.querySelector<HTMLButtonElement>(`[data-showcase-tab="${nextMode}"]`)
-          ?.focus({ preventScroll: true });
-      });
-    }
-  }, []);
-
-  const handleSelectRoom = useCallback((stopIdx: number) => {
-    if (document.activeElement instanceof HTMLElement) {
-      lastRoomTriggerRef.current = document.activeElement;
-    }
-    setMode('cutaway');
-    setHoveredPin(null);
-    setActiveRoomIdx(stopIdx);
-  }, []);
-
-  const handleZoom = useCallback((factor: number) => {
-    hasInteractedRef.current = true;
-    setHasInteracted(true);
-    setZoomRequest((prev) => ({ seq: (prev?.seq ?? 0) + 1, factor }));
-  }, []);
-
-  const handleResetView = useCallback(() => {
-    setCameraNonce((n) => n + 1);
-  }, []);
-
-  const syncAzimuthDom = useCallback(
-    (deg: number) => {
-      if (azimuthDegRef.current) {
-        azimuthDegRef.current.textContent = `${String(deg).padStart(3, '0')}°`;
-      }
-      if (azimuthLabelRef.current) {
-        if (!hasInteractedRef.current) {
-          azimuthLabelRef.current.textContent = copy.showcaseDragHint;
-          return;
-        }
-        const sector =
-          deg < 45 || deg >= 315
-            ? copy.showcaseAngleFront
-            : deg < 135
-              ? copy.showcaseAngleEast
-              : deg < 225
-                ? copy.showcaseAngleBack
-                : copy.showcaseAngleWest;
-        azimuthLabelRef.current.textContent = sector;
-      }
-    },
-    [
-      copy.showcaseAngleBack,
-      copy.showcaseAngleEast,
-      copy.showcaseAngleFront,
-      copy.showcaseAngleWest,
-      copy.showcaseDragHint,
-    ]
-  );
-
-  const handleAzimuthUpdate = useCallback(
-    (deg: number) => {
-      lastDegRef.current = deg;
-      syncAzimuthDom(deg);
-    },
-    [syncAzimuthDom]
-  );
-
-  useEffect(() => {
-    if (mode === 'tower' && sceneLoaded && !webglFailed) {
-      syncAzimuthDom(lastDegRef.current);
-    }
-  }, [mode, sceneLoaded, webglFailed, hasInteracted, syncAzimuthDom]);
-
-  const handleUserInteract = useCallback(() => {
-    hasInteractedRef.current = true;
-    setHasInteracted(true);
-    syncAzimuthDom(lastDegRef.current);
-  }, [syncAzimuthDom]);
-
-  const handleSceneLoaded = useCallback(() => {
-    setSceneLoaded(true);
-    onSceneReady?.();
-  }, [onSceneReady]);
-
-  const handleWebGLFailure = useCallback(() => {
-    setWebglFailed(true);
-  }, []);
-
-  // Compute viewport-aware position for the hover mini-preview card beside the hovered 3D pin
-  // (placed above early return to satisfy Rules of Hooks).
-  const hoverCardStyle = useMemo<React.CSSProperties | undefined>(() => {
-    if (!hoveredPin || activeRoomIdx !== null) return undefined;
-    const cardW = 248;
-    const cardH = 196;
-    const preferRight = hoveredPin.x + 28 + cardW < hoveredPin.containerW - 14;
-    const left = preferRight
-      ? hoveredPin.x + 28
-      : Math.max(14, hoveredPin.x - 28 - cardW);
-    const top = Math.min(
-      Math.max(76, hoveredPin.y - cardH * 0.45),
-      Math.max(76, hoveredPin.containerH - cardH - 86)
-    );
-    return {
-      transform: `translate3d(${left.toFixed(0)}px, ${top.toFixed(0)}px, 0)`,
-    };
-  }, [hoveredPin, activeRoomIdx]);
-
-  if (!config || !listing) return null;
+  if (!listing) return null;
 
   const towerMeta = HERO_TOWERS['torre-arbol'];
   const visitHref = whatsapp(copy.showcaseVisitPrefill);
-  const paused = !open || !inViewport || docHidden || activeRoomIdx !== null;
   const areaRounded = Math.round(listing.totalAreaM2);
-  const posterAlt = config.stops[0]?.photo.caption[lang] ?? copy.showcaseBadge;
   const fullGalleryLabel = copy.showcaseFullGallery.replace(
     '{count}',
     String(listing.photos.length)
   );
-  const crownPinLabel = copy.showcaseCrownPin.replace('{area}', String(areaRounded));
-  const nextRoomEntry =
-    activeRoomEntry && numberedRooms.length > 0
-      ? numberedRooms[(activeRoomEntry.order + 1) % numberedRooms.length]
-      : null;
 
-  // 100% real-photo non-WebGL fallback (zero AI video)
-  const fallbackShowcase = (
-    <div className="showcase-fallback" data-testid="showcase-fallback">
-      <div className="showcase-fallback-hero">
-        <img
-          src={assetUrl('/assets/listings/torre-arbol-penthouse/03.webp')}
-          alt={posterAlt}
-          className="showcase-kenburns"
-        />
-        <span className="showcase-real-badge">{copy.showcaseRealPhotoBadge}</span>
-      </div>
-      <p className="showcase-fallback-note">{copy.showcaseFallbackNote}</p>
-      <div className="showcase-fallback-rooms" role="group" aria-label={copy.showcaseRoomsAria}>
-        {numberedRooms.map((entry) => (
-          <button
-            key={entry.stop.id}
-            type="button"
-            onClick={() => {
-              const idx = listing.photos.indexOf(entry.stop.photo.url);
-              onOpenLightbox?.(listing.photos, idx >= 0 ? idx : 0, listing.title[lang]);
-            }}
-          >
-            <span>{entry.badge}</span>
-            {entry.stop.shortLabel[lang]}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
+  const provenanceLabel = (room: ShowcaseRoomStop) => {
+    if (room.provenance === 'prototype') {
+      return lang === 'es' ? 'Prototipo conceptual' : 'Conceptual prototype';
+    }
+    if (room.provenance === 'real-video' && roomMediaKind === 'video') {
+      return lang === 'es' ? 'Video arquitectónico real' : 'Real architectural film';
+    }
+    return copy.showcaseRealPhotoBadge;
+  };
 
   return (
     <section className="showcase-hero-section" aria-label={copy.showcaseAria}>
       <div
         className="showcase-stage"
         data-mode={mode}
-        data-roof-open={mode === 'cutaway'}
-        data-scene-ready={sceneLoaded}
-        data-modal-open={activeRoomIdx !== null}
-        data-fallback={webglFailed}
+        data-roof-open={mode === 'cutaway' && roofLifted}
+        data-scene-ready={heroLoaded}
+        data-modal-open={activeRoomId !== null}
       >
-        {/* Top Floating Architectural Header Bar (restraint matching omnyalab reference) */}
+        {/* Top Floating Architectural Bar */}
         <div className="showcase-top-bar">
           <div className="showcase-brand-chip">
             <strong>TORRE ÁRBOL</strong>
-            <span>{copy.showcaseStatDistrict} · {towerMeta.levels} {lang === 'es' ? 'niveles' : 'floors'}</span>
+            <span>
+              {copy.showcaseStatDistrict} · {towerMeta.levels}{' '}
+              {lang === 'es' ? 'niveles' : 'floors'}
+            </span>
           </div>
 
           <div className="showcase-tabs">
@@ -700,118 +621,264 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
           </div>
 
           <div className="showcase-top-right">
-            {!webglFailed && (
-              <div className="showcase-tools">
-                <button
-                  type="button"
-                  onClick={() => setLightingMode((m) => (m === 'sunset' ? 'day' : 'sunset'))}
-                  aria-label={lightingMode === 'sunset' ? copy.showcaseLightDay : copy.showcaseLightSunset}
-                  title={lightingMode === 'sunset' ? copy.showcaseLightDay : copy.showcaseLightSunset}
-                >
-                  {lightingMode === 'sunset' ? <Sun size={16} /> : <Sunset size={16} />}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleZoom(0.84)}
-                  aria-label={copy.showcaseZoomIn}
-                  title={copy.showcaseZoomIn}
-                >
-                  <Plus size={16} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleZoom(1.18)}
-                  aria-label={copy.showcaseZoomOut}
-                  title={copy.showcaseZoomOut}
-                >
-                  <Minus size={16} />
-                </button>
-                <button
-                  type="button"
-                  onClick={handleResetView}
-                  aria-label={copy.showcaseResetView}
-                  title={copy.showcaseResetView}
-                >
-                  <Compass size={16} />
-                </button>
-              </div>
+            {mode === 'cutaway' && (
+              <button
+                type="button"
+                className="omnya-roof-toggle"
+                aria-pressed={roofLifted}
+                onClick={() => setRoofLifted((v) => !v)}
+              >
+                <Layers size={15} aria-hidden="true" />
+                <span>
+                  {roofLifted
+                    ? lang === 'es'
+                      ? 'Cerrar techo'
+                      : 'Close roof'
+                    : lang === 'es'
+                      ? 'Levantar techo'
+                      : 'Lift roof'}
+                </span>
+              </button>
             )}
-            <a
-              className="showcase-tab-visit"
-              href={visitHref}
-              target="_blank"
-              rel="noreferrer"
-            >
+            <a className="showcase-tab-visit" href={visitHref} target="_blank" rel="noreferrer">
               <MessageCircle aria-hidden="true" />
               <span>{copy.showcaseTabVisit}</span>
             </a>
           </div>
         </div>
 
-        <div ref={stageRef} className="showcase-viewport">
-          {/* Fast-LCP architectural poster before WebGL settles */}
-          <div className="showcase-poster" aria-hidden={sceneLoaded && !webglFailed}>
-            <img
-              src={assetUrl('/assets/listings/torre-arbol-penthouse/03.webp')}
-              alt={posterAlt}
-              fetchPriority="high"
-              decoding="async"
-            />
-            {!webglFailed && !sceneLoaded && (
-              <div className="showcase-loading-pill" role="status">
-                <span>{copy.showcaseLoading}</span>
-              </div>
-            )}
+        {/* Full-Bleed Omnya-Style Interactive Photorealistic Stage */}
+        <div
+          ref={stageRef}
+          className="showcase-viewport omnya-viewport"
+          onPointerMove={handleStagePointerMove}
+          onPointerLeave={handleStagePointerLeave}
+        >
+          {/* Pixel-locked 16:9 cover frame: plates, roof cap, floor polygons, and 01–07 pins never drift */}
+          <div ref={mediaBoxRef} className="omnya-media-box" data-mode={mode}>
+            {/* LAYER A: Photorealistic Golden-Hour Torre Árbol Exterior + Interactive Floor Selector */}
+            <div className="omnya-layer omnya-layer-tower" data-active={mode === 'tower'}>
+              <img
+                src={assetUrl(OMNYA_ASSETS.heroPlate)}
+                alt={
+                  lang === 'es'
+                    ? 'Torre Árbol en Arboleda, San Pedro Garza García frente a la Sierra Madre'
+                    : 'Torre Árbol in Arboleda, San Pedro Garza García overlooking the Sierra Madre'
+                }
+                className="omnya-plate-img"
+                fetchPriority="high"
+                decoding="async"
+                onLoad={handleHeroImageReady}
+              />
+
+              {/* Exact 2-face perspective interactive glass floor bands (Omnya Choose-Your-Floor engine) */}
+              {mode === 'tower' && (
+                <svg
+                  className="omnya-floors-svg omnya-interactive-layer"
+                  viewBox="0 0 100 100"
+                  preserveAspectRatio="none"
+                  role="group"
+                  aria-label={
+                    lang === 'es'
+                      ? 'Selector interactivo de niveles de Torre Árbol'
+                      : 'Interactive Torre Árbol floor selector'
+                  }
+                >
+                  <defs>
+                    <linearGradient id="omnya-floor-glow" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stopColor="#F7E7CE" stopOpacity="0.62" />
+                      <stop offset="52%" stopColor="#FFF6E5" stopOpacity="0.72" />
+                      <stop offset="100%" stopColor="#E6D9C6" stopOpacity="0.48" />
+                    </linearGradient>
+                    <linearGradient id="omnya-ph-idle" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stopColor="#F7E7CE" stopOpacity="0.28" />
+                      <stop offset="52%" stopColor="#FFF6E5" stopOpacity="0.38" />
+                      <stop offset="100%" stopColor="#E6D9C6" stopOpacity="0.22" />
+                    </linearGradient>
+                  </defs>
+                  {TOWER_FLOOR_BANDS.map((floor) => {
+                    const isLit =
+                      hoveredFloorId === floor.id ||
+                      tappedFloorId === floor.id ||
+                      (!hoveredFloorId && !tappedFloorId && floor.featured);
+                    const isFeaturedIdle =
+                      !hoveredFloorId && !tappedFloorId && Boolean(floor.featured);
+                    return (
+                      <polygon
+                        key={floor.id}
+                        points={floor.polygon}
+                        className="omnya-floor-poly"
+                        data-lit={isLit}
+                        data-idle-featured={isFeaturedIdle}
+                        tabIndex={0}
+                        role="button"
+                        aria-label={`${floor.levelLabel[lang]} · ${floor.title[lang]} · ${floor.areaLabel}`}
+                        onPointerEnter={() => setHoveredFloorId(floor.id)}
+                        onMouseEnter={() => setHoveredFloorId(floor.id)}
+                        onFocus={() => setHoveredFloorId(floor.id)}
+                        onBlur={() => setHoveredFloorId(null)}
+                        onClick={() => handleFloorActivate(floor)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handleFloorActivate(floor, true);
+                          }
+                        }}
+                      />
+                    );
+                  })}
+                </svg>
+              )}
+
+              {/* Floating Architectural Floor Card anchored cleanly beside the active glass band (desktop) */}
+              {mode === 'tower' && !isCompact && (
+                <button
+                  type="button"
+                  className="omnya-floor-card omnya-interactive-layer"
+                  style={{
+                    left: `${activeFloor.anchor[0]}%`,
+                    top: `${activeFloor.anchor[1]}%`,
+                  }}
+                  onClick={() => handleFloorActivate(activeFloor, true)}
+                >
+                  <span className="omnya-floor-card-top">
+                    <span className="omnya-floor-dot" aria-hidden="true" />
+                    <span>{activeFloor.levelLabel[lang]}</span>
+                    <strong>{activeFloor.areaLabel}</strong>
+                  </span>
+                  <span className="omnya-floor-card-title">{activeFloor.title[lang]}</span>
+                  <span className="omnya-floor-card-sub">{activeFloor.subtitle[lang]}</span>
+                  <span className="omnya-floor-card-cta">
+                    {activeFloor.status[lang]}
+                    <ArrowRight size={14} aria-hidden="true" />
+                  </span>
+                </button>
+              )}
+            </div>
+
+            {/* LAYER B: Photorealistic 687 m² Dollhouse Cutaway + Pixel-Locked Lifting Travertine Roof Cap */}
+            <div className="omnya-layer omnya-layer-cutaway" data-active={mode === 'cutaway'}>
+              <img
+                src={assetUrl(OMNYA_ASSETS.cutawayOpenPlate)}
+                alt={
+                  lang === 'es'
+                    ? 'Maqueta arquitectónica abierta del Penthouse 687 m² en Torre Árbol sobre San Pedro'
+                    : 'Open architectural cutaway of the 687 m² Torre Árbol Penthouse overlooking San Pedro'
+                }
+                className="omnya-plate-img"
+                decoding="async"
+              />
+
+              {/* Pixel-locked alpha-extracted roof slab that physically lifts up into the sky */}
+              <img
+                src={assetUrl(OMNYA_ASSETS.roofCapPlate)}
+                alt=""
+                aria-hidden="true"
+                className="omnya-roof-cap"
+                data-lifted={roofLifted}
+                decoding="async"
+              />
+
+              {/* Minimal circular numbered 01–07 sonar hotspots locked to exact rooms on the cutaway */}
+              {mode === 'cutaway' && (
+                <div
+                  className="omnya-pins-overlay omnya-interactive-layer"
+                  data-visible={roofLifted}
+                >
+                  {SHOWCASE_ROOMS.map((room, idx) => {
+                    const isHovered = hoveredRoomId === room.id;
+                    const isFeatured = hoveredRoomId ? isHovered : idx === 1;
+                    return (
+                      <button
+                        key={room.id}
+                        type="button"
+                        className="showcase-circle-pin omnya-pin"
+                        data-pin={room.badge}
+                        data-room-badge={room.badge}
+                        data-active={activeRoomId === room.id}
+                        aria-label={`${room.badge} · ${room.label[lang]}`}
+                        style={{
+                          left: `${room.pin[0]}%`,
+                          top: `${room.pin[1]}%`,
+                        }}
+                        onPointerEnter={() => setHoveredRoomId(room.id)}
+                        onPointerLeave={() => setHoveredRoomId(null)}
+                        onFocus={() => setHoveredRoomId(room.id)}
+                        onBlur={() => setHoveredRoomId(null)}
+                        onClick={() => handleOpenRoom(room.id)}
+                      >
+                        {!reducedMotion && isFeatured && (
+                          <>
+                            <span className="showcase-pin-ring" aria-hidden="true" />
+                            <span
+                              className="showcase-pin-ring showcase-pin-ring-b"
+                              aria-hidden="true"
+                            />
+                          </>
+                        )}
+                        <span className="showcase-pin-core">{room.badge}</span>
+                      </button>
+                    );
+                  })}
+
+                  {/* Hover Mini-Preview Tooltip Card beside the hovered pin (desktop) */}
+                  {hoveredRoom && !isCompact && (
+                    <div
+                      className="showcase-hover-card omnya-hover-card"
+                      style={{
+                        left: `${Math.min(72, hoveredRoom.pin[0] + 4)}%`,
+                        top: `${Math.min(70, Math.max(18, hoveredRoom.pin[1] - 8))}%`,
+                      }}
+                      role="presentation"
+                    >
+                      <div className="showcase-hover-thumb">
+                        <img src={assetUrl(hoveredRoom.photoUrl)} alt="" loading="eager" />
+                        <span className="showcase-hover-badge">
+                          {hoveredRoom.provenance === 'prototype'
+                            ? lang === 'es'
+                              ? 'Prototipo'
+                              : 'Prototype'
+                            : hoveredRoom.videoUrl
+                              ? lang === 'es'
+                                ? 'Video real'
+                                : 'Real film'
+                              : copy.showcaseRealPhotoBadge}
+                        </span>
+                      </div>
+                      <div className="showcase-hover-meta">
+                        <strong>
+                          {hoveredRoom.badge} · {hoveredRoom.label[lang]}
+                        </strong>
+                        <span>
+                          {hoveredRoom.videoUrl
+                            ? lang === 'es'
+                              ? 'Clic para entrar al recorrido en video'
+                              : 'Click to enter architectural film'
+                            : copy.showcaseClickToOpen}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
 
-          {/* Live 3D Architectural Stage */}
-          {!webglFailed ? (
-            open && (
-              <ShowcaseErrorBoundary onError={handleWebGLFailure} fallback={fallbackShowcase}>
-                <Suspense fallback={null}>
-                  <TowerShowcaseScene
-                    config={config}
-                    lang={lang}
-                    mode={mode}
-                    activeRoomIdx={activeRoomIdx}
-                    hoveredRoomIdx={hoveredPin?.stopIdx ?? null}
-                    cameraNonce={cameraNonce}
-                    zoomRequest={zoomRequest}
-                    lightingMode={lightingMode}
-                    reducedMotion={reducedMotion}
-                    paused={paused}
-                    isCompact={isCompact}
-                    crownHovered={crownHovered}
-                    crownPinLabel={crownPinLabel}
-                    onCrownHover={setCrownHovered}
-                    onCrownClick={() => handleSwitchMode('cutaway')}
-                    onSelectRoom={handleSelectRoom}
-                    onHoverRoom={setHoveredPin}
-                    onAzimuthUpdate={handleAzimuthUpdate}
-                    onUserInteract={handleUserInteract}
-                    onSceneLoaded={handleSceneLoaded}
-                    onWebGLFailure={handleWebGLFailure}
-                  />
-                </Suspense>
-              </ShowcaseErrorBoundary>
-            )
-          ) : (
-            fallbackShowcase
-          )}
-
           {/* 3-Layer Parallax Cloud-Parting Entrance Reveal (skipped under reduced-motion) */}
-          {!webglFailed && !reducedMotion && (
-            <div className="showcase-clouds" data-revealed={sceneLoaded} aria-hidden="true">
+          {!reducedMotion && (
+            <div className="showcase-clouds" data-revealed={heroLoaded} aria-hidden="true">
               <div className="showcase-cloud showcase-cloud-a" />
               <div className="showcase-cloud showcase-cloud-b" />
               <div className="showcase-cloud showcase-cloud-c" />
             </div>
           )}
 
-          {/* Soft Left-Bottom Scrim for Caty's Identity Readability in Exterior Mode */}
-          {!webglFailed && (
-            <div className="showcase-hero-scrim" data-visible={mode === 'tower'} aria-hidden="true" />
-          )}
+          {/* Soft Left-Bottom Atmospheric Scrim for Caty's Identity Readability in Exterior Mode */}
+          <div
+            className="showcase-hero-scrim"
+            data-visible={mode === 'tower'}
+            aria-hidden="true"
+          />
 
           {/* Caty Erhard Lead Editorial Identity & Verified Stats (fades smoothly in Cutaway mode) */}
           <div className="showcase-identity" data-visible={mode === 'tower'}>
@@ -849,77 +916,61 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
             <p className="showcase-micro-disclaimer">{copy.showcaseDisclaimer}</p>
           </div>
 
-          {/* Interactive Penthouse Crown Hover Tooltip (pointer-events: none; click crown directly) */}
-          {!webglFailed && mode === 'tower' && crownHovered && (
-            <div className="showcase-crown-callout" aria-hidden="true">
-              <span className="showcase-crown-eyebrow">{copy.showcaseCrownEyebrow}</span>
-              <strong>{areaRounded} m² · {listing.bedrooms} {lang === 'es' ? 'recámaras' : 'bedrooms'}</strong>
-              <span className="showcase-crown-cta">
-                {copy.showcaseCrownAction} <ArrowRight size={14} aria-hidden="true" />
-              </span>
-            </div>
-          )}
-
-          {/* Live 360° Azimuth Rotation Pill (bottom-right, exterior mode; DOM-managed text) */}
-          {!webglFailed && sceneLoaded && mode === 'tower' && (
+          {/* Mobile Selected Floor Pill (compact screens) */}
+          {mode === 'tower' && isCompact && (
             <button
               type="button"
-              className="showcase-azimuth-pill"
-              onClick={handleResetView}
-              aria-label={copy.showcaseResetAngleAria}
-              title={copy.showcaseResetAngleAria}
+              className="omnya-mobile-floor-pill"
+              onClick={() => handleFloorActivate(activeFloor, true)}
             >
-              <Rotate3d size={16} aria-hidden="true" />
-              <span ref={azimuthDegRef} className="showcase-azimuth-deg" />
-              <span className="showcase-azimuth-sep" aria-hidden="true">·</span>
-              <span ref={azimuthLabelRef} className="showcase-azimuth-sector" />
+              <span className="omnya-floor-dot" aria-hidden="true" />
+              <span>
+                {activeFloor.levelLabel[lang]} · <strong>{activeFloor.areaLabel}</strong>
+              </span>
+              <ArrowRight size={14} aria-hidden="true" />
             </button>
           )}
 
-          {/* Hover Mini-Preview Tooltip Card Beside Numbered 01–07 Pin (Cutaway Mode) */}
-          {!webglFailed && mode === 'cutaway' && hoveredRoomEntry && hoverCardStyle && (
-            <div
-              className="showcase-hover-card"
-              style={hoverCardStyle}
-              role="presentation"
+          {/* Desktop Bottom-Right Interactive Floor Cue Pill */}
+          {mode === 'tower' && !isCompact && (
+            <button
+              type="button"
+              className="showcase-azimuth-pill"
+              onClick={() => handleSwitchMode('cutaway')}
             >
-              <div className="showcase-hover-thumb">
-                <img
-                  src={assetUrl(hoveredRoomEntry.stop.photo.url)}
-                  alt=""
-                  loading="eager"
-                />
-                <span className="showcase-hover-badge">{copy.showcaseRealPhotoBadge}</span>
-              </div>
-              <div className="showcase-hover-meta">
-                <strong>
-                  {hoveredRoomEntry.badge} · {hoveredRoomEntry.stop.label[lang]}
-                </strong>
-                <span>{copy.showcaseClickToOpen}</span>
-              </div>
-            </div>
+              <Layers size={16} aria-hidden="true" />
+              <span className="showcase-azimuth-deg">N36 · PH</span>
+              <span className="showcase-azimuth-sep" aria-hidden="true">
+                ·
+              </span>
+              <span className="showcase-azimuth-sector">
+                {lang === 'es'
+                  ? 'Elige un nivel en la torre'
+                  : 'Choose a floor on the tower'}
+              </span>
+            </button>
           )}
 
           {/* Compact Accessible Numbered Room Strip (Cutaway Mode) */}
-          {!webglFailed && mode === 'cutaway' && (
+          {mode === 'cutaway' && (
             <div className="showcase-cutaway-bar">
               <div
                 className="showcase-room-strip"
                 role="group"
                 aria-label={copy.showcaseRoomsAria}
               >
-                {numberedRooms.map((entry) => {
-                  const active = activeRoomIdx === entry.stopIdx;
+                {SHOWCASE_ROOMS.map((room) => {
+                  const active = activeRoomId === room.id;
                   return (
                     <button
-                      key={entry.stop.id}
+                      key={room.id}
                       type="button"
-                      data-room-chip={entry.badge}
+                      data-room-chip={room.badge}
                       aria-pressed={active}
-                      onClick={() => handleSelectRoom(entry.stopIdx)}
+                      onClick={() => handleOpenRoom(room.id)}
                     >
-                      <span className="showcase-chip-num">{entry.badge}</span>
-                      <span>{entry.stop.shortLabel[lang]}</span>
+                      <span className="showcase-chip-num">{room.badge}</span>
+                      <span>{room.shortLabel[lang]}</span>
                     </button>
                   );
                 })}
@@ -929,8 +980,8 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
           )}
         </div>
 
-        {/* Omnya-Style Full-Bleed Immersive Real-Photo Room Walk (fixed portal + inert background) */}
-        {activeRoomEntry &&
+        {/* Omnya-Style Full-Bleed Architectural Video & Drag-to-Look Panoramic Room Walk */}
+        {activeRoom &&
           activePhoto &&
           typeof document !== 'undefined' &&
           createPortal(
@@ -939,12 +990,17 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
               role="dialog"
               aria-modal="true"
               aria-labelledby="showcase-modal-title"
-              data-room-card={activeRoomEntry.badge}
+              data-room-card={activeRoom.badge}
             >
               <article ref={modalRef} className="showcase-modal">
                 <ImmersiveRoomPanStage
                   src={assetUrl(activePhoto.url)}
                   alt={activePhoto.caption[lang]}
+                  videoUrl={photoVariantIdx === 0 ? activeRoom.videoUrl : undefined}
+                  videoStartSec={activeRoom.videoStartSec}
+                  mediaKind={
+                    photoVariantIdx === 0 && activeRoom.videoUrl ? roomMediaKind : 'photo'
+                  }
                   zoomed={photoZoomed}
                   isCompact={isCompact}
                   reducedMotion={reducedMotion}
@@ -961,25 +1017,70 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
                         <ArrowLeft size={16} aria-hidden="true" />
                         <span>{copy.showcaseBackToCutaway}</span>
                       </button>
-                      <span className="showcase-real-badge">{copy.showcaseRealPhotoBadge}</span>
+                      <span className="showcase-real-badge">{provenanceLabel(activeRoom)}</span>
                       <span className="showcase-modal-step">
-                        {activeRoomEntry.badge} / {String(numberedRooms.length).padStart(2, '0')}
+                        {activeRoom.badge} / {String(SHOWCASE_ROOMS.length).padStart(2, '0')}
                       </span>
                     </div>
+
                     <div className="showcase-modal-controls">
-                      <button
-                        type="button"
-                        onClick={() => setPhotoZoomed((z) => !z)}
-                        aria-pressed={photoZoomed}
-                        aria-label={photoZoomed ? copy.showcaseZoomPhotoReset : copy.showcaseZoomPhoto}
-                        title={photoZoomed ? copy.showcaseZoomPhotoReset : copy.showcaseZoomPhoto}
-                      >
-                        {photoZoomed ? <ZoomOut size={18} /> : <ZoomIn size={18} />}
-                      </button>
+                      {activeRoom.videoUrl && photoVariantIdx === 0 && !reducedMotion && (
+                        <button
+                          type="button"
+                          className="omnya-media-toggle"
+                          onClick={() =>
+                            setRoomMediaKind((k) => (k === 'video' ? 'photo' : 'video'))
+                          }
+                          aria-pressed={roomMediaKind === 'photo'}
+                          aria-label={
+                            roomMediaKind === 'video'
+                              ? lang === 'es'
+                                ? 'Cambiar a fotografía interactiva 180°'
+                                : 'Switch to interactive photo view'
+                              : lang === 'es'
+                                ? 'Reproducir video arquitectónico'
+                                : 'Play architectural video'
+                          }
+                          title={
+                            roomMediaKind === 'video'
+                              ? lang === 'es'
+                                ? 'Explorar foto 180°'
+                                : 'Pan photo'
+                              : lang === 'es'
+                                ? 'Ver video'
+                                : 'Watch video'
+                          }
+                        >
+                          {roomMediaKind === 'video' ? (
+                            <ImageIcon size={18} />
+                          ) : (
+                            <Film size={18} />
+                          )}
+                        </button>
+                      )}
+                      {(roomMediaKind === 'photo' || !activeRoom.videoUrl || photoVariantIdx > 0) && (
+                        <button
+                          type="button"
+                          onClick={() => setPhotoZoomed((z) => !z)}
+                          aria-pressed={photoZoomed}
+                          aria-label={
+                            photoZoomed ? copy.showcaseZoomPhotoReset : copy.showcaseZoomPhoto
+                          }
+                          title={
+                            photoZoomed ? copy.showcaseZoomPhotoReset : copy.showcaseZoomPhoto
+                          }
+                        >
+                          {photoZoomed ? <ZoomOut size={18} /> : <ZoomIn size={18} />}
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() =>
-                          onOpenLightbox?.(listing.photos, resolvedLightboxIndex, listing.title[lang])
+                          onOpenLightbox?.(
+                            listing.photos,
+                            resolvedLightboxIndex,
+                            listing.title[lang]
+                          )
                         }
                         aria-label={copy.showcaseOpenLightbox}
                         title={copy.showcaseOpenLightbox}
@@ -1011,40 +1112,49 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
                     className="showcase-modal-arrow showcase-modal-next showcase-modal-next-pill"
                     onClick={() => handleStepRoom(1)}
                     aria-label={
-                      nextRoomEntry
-                        ? `${copy.showcaseNextRoomPrefix} · ${nextRoomEntry.badge} · ${nextRoomEntry.stop.shortLabel[lang]}`
+                      nextRoom
+                        ? `${copy.showcaseNextRoomPrefix} · ${nextRoom.badge} · ${nextRoom.shortLabel[lang]}`
                         : copy.showcaseNextSpace
                     }
                   >
-                    {nextRoomEntry && (
+                    {nextRoom && (
                       <span className="showcase-next-label">
                         <small>{copy.showcaseNextRoomPrefix}</small>
-                        <strong>{nextRoomEntry.badge} · {nextRoomEntry.stop.shortLabel[lang]}</strong>
+                        <strong>
+                          {nextRoom.badge} · {nextRoom.shortLabel[lang]}
+                        </strong>
                       </span>
                     )}
                     <ChevronRight size={22} aria-hidden="true" />
                   </button>
 
-                  {/* Bottom Floating Architectural Editorial Bar (over soft gradient scrim) */}
+                  {/* Bottom Floating Architectural Editorial Bar */}
                   <footer className="showcase-modal-footer">
                     <div className="showcase-modal-copy">
                       <span className="showcase-modal-eyebrow">
-                        TORRE ÁRBOL · {listing.ebId} · {activeRoomEntry.badge}
+                        TORRE ÁRBOL · {listing.ebId} · {activeRoom.badge}
                       </span>
                       <h3 id="showcase-modal-title" ref={modalHeadingRef} tabIndex={-1}>
-                        {activeRoomEntry.stop.label[lang]}
+                        {activeRoom.label[lang]}
                       </h3>
-                      <p>{activeRoomEntry.stop.description[lang]}</p>
+                      <p>{activeRoom.description[lang]}</p>
                       <small>{activePhoto.caption[lang]}</small>
 
                       {activeRoomPhotos.length > 1 && (
-                        <div className="showcase-modal-thumbs" role="group" aria-label={ui.tabGallery}>
+                        <div
+                          className="showcase-modal-thumbs"
+                          role="group"
+                          aria-label={ui.tabGallery}
+                        >
                           {activeRoomPhotos.map((photoRef, i) => (
                             <button
                               key={photoRef.url}
                               type="button"
                               aria-pressed={i === photoVariantIdx}
-                              onClick={() => setPhotoVariantIdx(i)}
+                              onClick={() => {
+                                setPhotoVariantIdx(i);
+                                if (i > 0) setRoomMediaKind('photo');
+                              }}
                               aria-label={photoRef.caption[lang]}
                             >
                               <img src={assetUrl(photoRef.url)} alt="" loading="lazy" />
@@ -1060,22 +1170,23 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
                         role="group"
                         aria-label={copy.showcaseRoomsAria}
                       >
-                        {numberedRooms.map((entry) => {
-                          const isCur = entry.stopIdx === activeRoomIdx;
+                        {SHOWCASE_ROOMS.map((room) => {
+                          const isCur = room.id === activeRoom.id;
                           return (
                             <button
-                              key={entry.stop.id}
+                              key={room.id}
                               type="button"
                               aria-pressed={isCur}
                               onClick={() => {
-                                setActiveRoomIdx(entry.stopIdx);
+                                setActiveRoomId(room.id);
                                 setPhotoVariantIdx(0);
                                 setPhotoZoomed(false);
+                                setRoomMediaKind(room.videoUrl ? 'video' : 'photo');
                               }}
-                              title={`${entry.badge} · ${entry.stop.label[lang]}`}
+                              title={`${room.badge} · ${room.label[lang]}`}
                             >
-                              <span>{entry.badge}</span>
-                              <small>{entry.stop.shortLabel[lang]}</small>
+                              <span>{room.badge}</span>
+                              <small>{room.shortLabel[lang]}</small>
                             </button>
                           );
                         })}
@@ -1086,7 +1197,11 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
                           type="button"
                           className="showcase-modal-gallery-btn"
                           onClick={() =>
-                            onOpenLightbox?.(listing.photos, resolvedLightboxIndex, listing.title[lang])
+                            onOpenLightbox?.(
+                              listing.photos,
+                              resolvedLightboxIndex,
+                              listing.title[lang]
+                            )
                           }
                         >
                           <Images size={16} aria-hidden="true" />
