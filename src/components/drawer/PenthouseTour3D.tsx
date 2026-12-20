@@ -484,7 +484,7 @@ export const PenthouseTour3D: React.FC<PenthouseTour3DProps> = ({
                 type="button"
                 className="tour3d-photo-trigger"
                 onClick={() => onOpenLightbox(listing.photos, resolvedPhotoIndex, listing.title[lang])}
-                aria-label={`${copy.tour3dOpenPhoto} — ${activePhoto.caption[lang]}`}
+                aria-label={`${activePhoto.conceptual ? copy.tabGallery : copy.tour3dOpenPhoto} — ${activePhoto.caption[lang]}`}
               >
                 <img
                   key={activePhoto.url}
@@ -492,7 +492,7 @@ export const PenthouseTour3D: React.FC<PenthouseTour3DProps> = ({
                   alt={activePhoto.caption[lang]}
                   loading="lazy"
                 />
-                <span className="tour3d-photo-badge">{copy.tour3dRealPhotoBadge}</span>
+                <span className="tour3d-photo-badge">{activePhoto.conceptual ? (lang === 'es' ? 'Prototipo conceptual' : 'Conceptual prototype') : copy.tour3dRealPhotoBadge}</span>
                 <span className="tour3d-photo-expand" aria-hidden="true">
                   <Expand size={13} />
                 </span>

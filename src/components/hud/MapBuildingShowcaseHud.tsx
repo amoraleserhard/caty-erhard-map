@@ -1,397 +1,272 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ArrowLeft,
-  ArrowRight,
-  Building2,
-  FileText,
-  Layers,
-  MessageCircle,
-  Moon,
-  Orbit,
-  Sun,
-  Sunset,
-} from 'lucide-react';
-import { HERO_TOWERS, Language, LISTINGS, TimeOfDay } from '../../data/listings';
-import { landingT } from '../../data/i18n';
-import {
-  MapBuildingMode,
-  MapBuildingShowcaseState,
-  SHOWCASE_ROOMS,
-  ShowcaseFloorBand,
-  TOWER_FLOOR_BANDS,
-} from '../../data/omnyaShowcase';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, Building2, FileText, Images, Layers, MessageCircle, Moon, MoveHorizontal, Sun, Sunset, X } from 'lucide-react';
+import { HERO_TOWERS, getListingsForTower, type Language, type TimeOfDay } from '../../data/listings';
+import { landingT, t } from '../../data/i18n';
+import { SUN_TIMES, type LiveRoomControls, type MapBuildingShowcaseState } from '../../data/omnyaShowcase';
+import { APARTMENTS, floorLabel, unitLabel } from '../../data/buildingShowcases';
+import { formatCurrencyPrice, type Currency } from '../../utils/propertyHelpers';
 import { whatsapp } from '../landing/LeadConversionBlocks';
 import { RoomWalkthroughModal } from '../landing/RoomWalkthroughModal';
+import './buildingShowcase.css';
 
-export interface MapBuildingShowcaseHudProps {
+type Props = {
   showcase: MapBuildingShowcaseState;
   lang: Language;
-  priceLabel?: string;
-  timeOfDay: TimeOfDay;
+  currency: Currency;
+  liveRoom: LiveRoomControls;
   hoveredFloorId: string | null;
   hoveredRoomId: string | null;
-  activeRoomId: string | null;
   reducedMotion: boolean;
-  onChangeMode: (mode: MapBuildingMode) => void;
+  onChangeMode: (mode: 'tower' | 'cutaway', listingId?: string) => void;
   onToggleRoof: () => void;
   onChangeTimeOfDay: (mode: TimeOfDay) => void;
-  onActivateFloor: (band: ShowcaseFloorBand) => void;
   onHoverRoom: (roomId: string | null) => void;
   onSelectRoom: (roomId: string) => void;
-  onCloseRoom: () => void;
   onOpenDetails: () => void;
   onBackToMap: () => void;
-  onOpenLightbox?: (photos: string[], index: number, title: string) => void;
+  onOpenLightbox: (photos: string[], index: number, title: string) => void;
+};
+
+function ViewRadar({ liveRoom, lang }: Pick<Props, 'liveRoom' | 'lang'>) {
+  const counter = useRef<HTMLElement>(null);
+  const cone = useRef<SVGGElement>(null);
+  const path = useRef<SVGPathElement>(null);
+  useLayoutEffect(() => {
+    let last = -1, fov = 0;
+    liveRoom.onBearing = (heading, angle) => {
+      const deg = Math.round(heading) % 360;
+      if (deg !== last && counter.current) {
+        counter.current.textContent = deg + '°';
+        last = deg;
+      }
+      if (Math.abs(fov - angle) > .1 && path.current) {
+        fov = angle;
+        const x = 24 * Math.sin(angle * Math.PI / 360);
+        const y = 30 - 24 * Math.cos(angle * Math.PI / 360);
+        path.current.setAttribute('d', `M30 30 L${30-x} ${y} A24 24 0 0 1 ${30+x} ${y} Z`);
+      }
+      cone.current?.setAttribute('transform', `rotate(${heading.toFixed(1)} 30 30)`);
+    };
+    return () => { delete liveRoom.onBearing; };
+  }, [liveRoom]);
+  return <div className="live-radar live-glass">
+    <svg viewBox="0 0 60 60" aria-hidden="true">
+      <circle cx="30" cy="30" r="26" stroke="currentColor" opacity=".6" fill="none" />
+      <circle cx="30" cy="30" r="22" stroke="currentColor" opacity=".52" strokeDasharray="1 4.76" fill="none" />
+      <path d="M30 2v5m0 46v5M2 30h5m46 0h5" stroke="currentColor" />
+      <g ref={cone} data-fov-cone="">
+        <path ref={path} fill="#E6D9C6" fillOpacity=".64" stroke="#F7F3EC" strokeWidth=".7" />
+        <path d="M27 8l3-6 3 6" fill="#F7F3EC" />
+      </g>
+      <circle cx="30" cy="30" r="3.25" fill="#F7F3EC" />
+    </svg>
+    <div><strong ref={counter} data-bearing="">0°</strong>
+      <span>360° · {lang === 'es' ? 'Vista en vivo' : 'Live view'}</span></div>
+  </div>;
 }
 
-export const MapBuildingShowcaseHud: React.FC<MapBuildingShowcaseHudProps> = ({
-  showcase,
-  lang,
-  priceLabel,
-  timeOfDay,
-  hoveredFloorId,
-  hoveredRoomId,
-  activeRoomId,
-  reducedMotion,
-  onChangeMode,
-  onToggleRoof,
-  onChangeTimeOfDay,
-  onActivateFloor,
-  onHoverRoom,
-  onSelectRoom,
-  onCloseRoom,
-  onOpenDetails,
-  onBackToMap,
-  onOpenLightbox,
-}) => {
+function SunTime({ liveRoom, lang, onChangeTimeOfDay }: Pick<Props, 'liveRoom' | 'lang' | 'onChangeTimeOfDay'>) {
+  const [value, setValue] = useState(liveRoom.minutes);
+  const label = (lang === 'es' ? 'Hora del día' : 'Time of day');
+  const clock = `${Math.floor(value/60) % 12 || 12}:${String(value % 60).padStart(2,'0')} ${value < 720 ? 'AM' : 'PM'}`;
+  const options = [
+    ['day', Sun, lang === 'es' ? 'Día' : 'Day'],
+    ['golden', Sunset, lang === 'es' ? 'Atardecer' : 'Sunset'],
+    ['evening', Moon, lang === 'es' ? 'Noche' : 'Night'],
+  ] as const;
+  const change = (minutes: number) => {
+    setValue(minutes);
+    liveRoom.minutes = minutes;
+    onChangeTimeOfDay(minutes < 960 ? 'day' : minutes < 1215 ? 'golden' : 'evening');
+  };
+  return <div className="live-sun live-glass" role="group" aria-label={label}>
+    {options.map(([key, Icon, title]) => <button key={key} type="button" title={title}
+      aria-label={title} data-sun={key} aria-pressed={value === SUN_TIMES[key]}
+      onClick={() => change(SUN_TIMES[key])}><Icon /></button>)}
+    <input aria-label={label} aria-valuetext={clock} type="range" min={SUN_TIMES.day}
+      max={SUN_TIMES.evening} step={5} value={value} onChange={e => change(+e.target.value)} />
+    <time>{clock}</time>
+  </div>;
+}
+
+export function MapBuildingShowcaseHud(props: Props) {
+  const { showcase, lang, currency, liveRoom, hoveredFloorId, hoveredRoomId, reducedMotion,
+    onChangeMode, onChangeTimeOfDay, onToggleRoof, onSelectRoom, onHoverRoom,
+    onOpenDetails, onBackToMap, onOpenLightbox } = props;
+  const { mode, listingId, towerId, roofLifted } = showcase;
+  const unit = APARTMENTS[listingId];
+  const { rooms, listing } = unit;
+  const active = rooms.find(r => r.id === showcase.roomId);
+  const tower = HERO_TOWERS[towerId];
+  const units = getListingsForTower(towerId);
+  const es = lang === 'es';
   const copy = landingT(lang);
-  const listing = useMemo(
-    () => LISTINGS.find((item) => item.id === 'torre-arbol-penthouse'),
-    []
-  );
-  const backBtnRef = useRef<HTMLButtonElement | null>(null);
-  const lastRoomTriggerRef = useRef<HTMLElement | null>(null);
+  const ui = t(lang);
+  const [photoOpen, setPhotoOpen] = useState(false);
+  const [loaded, setLoaded] = useState(liveRoom.readyListing);
+  const back = useRef<HTMLButtonElement>(null);
+  const section = useRef<HTMLElement>(null);
+  const curtain = useRef<HTMLDivElement>(null);
+  const lastRoom = useRef<string | undefined>(undefined);
+  const close = useCallback(() => {
+    if (mode === 'first-person') onChangeMode('cutaway');
+    else onBackToMap();
+  }, [mode, onBackToMap, onChangeMode]);
 
-  const [isCompact, setIsCompact] = useState(() =>
-    typeof window !== 'undefined' ? window.matchMedia('(max-width: 767px)').matches : false
-  );
-
-  useEffect(() => {
-    const mq = window.matchMedia('(max-width: 767px)');
-    const onChange = () => setIsCompact(mq.matches);
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
-
-  // Move keyboard focus cleanly into the building HUD on open and restore safely on close
-  useEffect(() => {
-    const prevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const frame = requestAnimationFrame(() => {
-      backBtnRef.current?.focus({ preventScroll: true });
-    });
+  useLayoutEffect(() => {
+    setLoaded(liveRoom.readyListing);
+    liveRoom.onReady = setLoaded;
+    liveRoom.onTransition = opacity => {
+      if (curtain.current) curtain.current.style.opacity = String(opacity);
+    };
     return () => {
-      cancelAnimationFrame(frame);
-      if (
-        prevFocus &&
-        prevFocus.isConnected &&
-        prevFocus !== document.body &&
-        prevFocus.tagName !== 'CANVAS'
-      ) {
-        prevFocus.focus({ preventScroll: true });
-        return;
-      }
+      delete liveRoom.onReady;
+      delete liveRoom.onTransition;
+    };
+  }, [liveRoom]);
+
+  useEffect(() => {
+    const before = document.activeElement;
+    return () => {
       requestAnimationFrame(() => {
-        if (document.activeElement && document.activeElement !== document.body) return;
-        const fallback =
-          document.querySelector<HTMLElement>('button[aria-label^="Torre Árbol"]') ??
-          document.getElementById('zone-toggle');
-        fallback?.focus({ preventScroll: true });
+        if (document.activeElement !== document.body) return;
+        if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
+        if (document.activeElement === document.body) {
+          const pin = document.querySelector<HTMLElement>(`[data-tower-id="${towerId}"]`);
+          (pin ?? document.getElementById('zone-toggle'))?.focus({ preventScroll: true });
+        }
       });
     };
-  }, []);
-
-  // Escape exits back to the 3D city map when no room modal or native dialog is open
+  }, [towerId]);
   useEffect(() => {
-    if (activeRoomId !== null) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      if (document.querySelector('dialog[open]')) return;
-      const activeTag = document.activeElement?.tagName;
-      if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
-      event.preventDefault();
-      onBackToMap();
+    const badge = lastRoom.current;
+    const root = section.current;
+    const target = mode === 'cutaway' && badge
+      ? root?.querySelector<HTMLElement>(`[data-room-chip="${badge}"]`)
+      : root?.querySelector<HTMLElement>(`[data-building-tab="${mode}"]`);
+    (target ?? back.current)?.focus({ preventScroll: true });
+    if (mode !== 'first-person') lastRoom.current = undefined;
+  }, [mode]);
+  useEffect(() => {
+    if (!active) return;
+    lastRoom.current = active.badge;
+    const chip = section.current?.querySelector<HTMLElement>(`[data-room-chip="${active.badge}"]`);
+    chip?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [active]);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (photoOpen || document.querySelector('dialog[open]') || event.defaultPrevented) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        close();
+      }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeRoomId, onBackToMap]);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [close, photoOpen]);
 
-  const activeFloor: ShowcaseFloorBand = useMemo(() => {
-    const targetId = hoveredFloorId ?? 'ph-36';
-    return TOWER_FLOOR_BANDS.find((f) => f.id === targetId) ?? TOWER_FLOOR_BANDS[0];
-  }, [hoveredFloorId]);
-
-  if (!listing) return null;
-
-  const towerMeta = HERO_TOWERS['torre-arbol'];
-  const visitHref = whatsapp(copy.showcaseVisitPrefill);
-  const areaRounded = Math.round(listing.totalAreaM2);
-
-  const handleOpenRoomWithReturn = (roomId: string) => {
-    if (document.activeElement instanceof HTMLElement) {
-      lastRoomTriggerRef.current = document.activeElement;
-    }
-    onSelectRoom(roomId);
-  };
-
-  const handleCloseRoomWithReturn = () => {
-    const closingRoom = SHOWCASE_ROOMS.find((r) => r.id === activeRoomId);
-    const trigger = lastRoomTriggerRef.current;
-    lastRoomTriggerRef.current = null;
-    onCloseRoom();
-    requestAnimationFrame(() => {
-      if (trigger?.isConnected) {
-        trigger.focus({ preventScroll: true });
-        return;
-      }
-      if (closingRoom) {
-        const chip = document.querySelector<HTMLElement>(
-          `.map-building-hud [data-room-chip="${closingRoom.badge}"]`
-        );
-        chip?.focus({ preventScroll: true });
-      }
-    });
-  };
-
-  const lightingOptions: { id: TimeOfDay; label: string; icon: React.ReactNode }[] = [
-    { id: 'day', label: lang === 'es' ? 'Día' : 'Day', icon: <Sun size={15} aria-hidden="true" /> },
-    {
-      id: 'golden',
-      label: lang === 'es' ? 'Atardecer' : 'Sunset',
-      icon: <Sunset size={15} aria-hidden="true" />,
-    },
-    { id: 'evening', label: lang === 'es' ? 'Noche' : 'Night', icon: <Moon size={15} aria-hidden="true" /> },
-  ];
-
-  return (
-    <>
-      <section
-        className="map-building-hud"
-        data-mode={showcase.mode}
-        aria-label={
-          lang === 'es'
-            ? 'Explorador 3D interactivo de Torre Árbol en el mapa de San Pedro'
-            : 'Interactive 3D Torre Árbol explorer inside the San Pedro map'
-        }
-        onKeyDown={(event) => {
-          if (event.code === 'Space' && event.target instanceof HTMLButtonElement) {
-            event.stopPropagation();
-          }
-        }}
-      >
-        {/* Floating Top Navigation Bar over the live 3D San Pedro map */}
-        <div className="showcase-top-bar map-building-top-bar">
-          <button
-            ref={backBtnRef}
-            type="button"
-            className="omnya-map-back-btn"
-            onClick={onBackToMap}
-          >
-            <ArrowLeft size={16} aria-hidden="true" />
-            <span>{lang === 'es' ? 'Volver al Mapa 3D' : 'Back to 3D Map'}</span>
-          </button>
-
-          <div className="showcase-tabs">
-            <div className="showcase-mode-group" role="group" aria-label={copy.showcaseModeAria}>
-              <button
-                type="button"
-                aria-pressed={showcase.mode === 'tower'}
-                data-building-tab="tower"
-                onClick={() => onChangeMode('tower')}
-              >
-                <Building2 aria-hidden="true" />
-                <span>{copy.showcaseTabTower}</span>
-              </button>
-              <button
-                type="button"
-                aria-pressed={showcase.mode === 'cutaway'}
-                data-building-tab="cutaway"
-                onClick={() => onChangeMode('cutaway')}
-              >
-                <Layers aria-hidden="true" />
-                <span>{lang === 'es' ? 'Penthouse 3D' : '3D Penthouse'}</span>
-              </button>
-            </div>
-            <button
-              type="button"
-              data-building-tab="details"
-              onClick={onOpenDetails}
-            >
-              <FileText aria-hidden="true" />
-              <span>{lang === 'es' ? 'Ficha y precios' : 'Pricing & specs'}</span>
-            </button>
+  const visit = <a className="live-ivory live-visit" href={whatsapp(ui.whatsappPrefill(tower.name, listing.ebId))}
+    target="_blank" rel="noreferrer"><MessageCircle />{copy.showcaseTabVisit}</a>;
+  const sun = <SunTime liveRoom={liveRoom} lang={lang} onChangeTimeOfDay={onChangeTimeOfDay} />;
+  const concept = es ? 'Prototipo conceptual' : 'Conceptual prototype';
+  const price = (item: typeof listing) => formatCurrencyPrice(item.priceMxn, item.operation, currency, lang);
+  const viewLabel = es ? 'Maqueta 3D' : '3D cutaway';
+  const roomStrip = <div className="live-rooms" role="group" aria-label={copy.showcaseRoomsAria}>
+    {rooms.map(room => <button key={room.id} type="button" data-room-chip={room.badge}
+      aria-pressed={room.id === active?.id} data-hovered={hoveredRoomId === room.id}
+      aria-label={`${room.badge} · ${room.label[lang]}`} title={room.label[lang]}
+      onPointerEnter={() => onHoverRoom(room.id)} onPointerLeave={() => onHoverRoom(null)}
+      onClick={() => onSelectRoom(room.id)}>
+      <b>{room.badge}</b><span>{room.shortLabel[lang]}</span>
+    </button>)}
+  </div>;
+  const photoLabel = active?.provenance === 'prototype' ? (es ? 'Ver imagen' : 'View image')
+    : es ? 'Ver foto real' : 'Real photo';
+  const preview = APARTMENTS[hoveredFloorId ?? ''] ?? unit;
+  return <>
+    <section ref={section} className="map-building-hud" data-mode={mode} data-listing={listingId}
+      aria-label={`${tower.name} · ${viewLabel}`} data-loaded={loaded === listingId}>
+      <div ref={curtain} className="live-curtain" aria-hidden="true" />
+      {active ? <>
+        <div className="live-top live-first">
+          <ViewRadar liveRoom={liveRoom} lang={lang} />
+          {sun}
+          <button type="button" ref={back} className="live-close live-glass" onClick={close}
+            aria-label={copy.showcaseBackToCutaway}><span>{copy.showcaseBackToCutaway}</span><X /></button>
+        </div>
+        <div className="live-room-bar live-glass">
+          <div className="live-caption" aria-live="polite">
+            <small>{tower.name} · {floorLabel(unit, lang)} · {es ? 'Espacio' : 'Space'} {active.badge}</small>
+            <h2>{active.label[lang]}</h2><p>{active.description[lang]}</p>
           </div>
-
-          <div className="showcase-top-right">
-            {showcase.mode === 'cutaway' && (
-              <button
-                type="button"
-                className="omnya-roof-toggle"
-                aria-pressed={showcase.roofLifted}
-                onClick={onToggleRoof}
-              >
-                <Layers size={15} aria-hidden="true" />
-                <span>
-                  {showcase.roofLifted
-                    ? lang === 'es'
-                      ? 'Cerrar techo'
-                      : 'Close roof'
-                    : lang === 'es'
-                      ? 'Levantar techo'
-                      : 'Lift roof'}
-                </span>
+          <div className="live-room-options">
+            {roomStrip}
+            <div className="live-actions">
+              <span className="live-provenance">{concept}</span>
+              <button type="button" className="live-photo" aria-haspopup="dialog" onClick={() => setPhotoOpen(true)}>
+                <img src={import.meta.env.BASE_URL + active.photoUrl.replace(/^\//,'')} alt="" />
+                <Images />{photoLabel}
               </button>
-            )}
-
-            <div
-              className="map-building-light-switch"
-              role="group"
-              aria-label={lang === 'es' ? 'Iluminación 3D' : '3D lighting'}
-            >
-              {lightingOptions.map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  aria-pressed={timeOfDay === opt.id}
-                  aria-label={opt.label}
-                  title={opt.label}
-                  onClick={() => onChangeTimeOfDay(opt.id)}
-                >
-                  {opt.icon}
-                </button>
-              ))}
+              {visit}
             </div>
-
-            <a className="showcase-tab-visit" href={visitHref} target="_blank" rel="noreferrer">
-              <MessageCircle aria-hidden="true" />
-              <span>{copy.showcaseTabVisit}</span>
-            </a>
           </div>
         </div>
-
-        {/* Bottom Architectural Panel in Exterior 3D Tower Mode */}
-        {showcase.mode === 'tower' && (
-          <div className="map-building-bottom-row">
-            <div className="map-building-info-card">
-              <p className="showcase-kicker">
-                {copy.showcaseStatDistrict.toUpperCase()} · {listing.ebId}
-              </p>
-              <h2>Torre Árbol</h2>
-              {priceLabel && <p className="map-building-price">{priceLabel}</p>}
-              <p className="map-building-lead">
-                {lang === 'es'
-                  ? 'Gira alrededor de la torre real en el mapa 3D, toca un nivel o levanta el techo del penthouse.'
-                  : 'Orbit the live 3D tower on the map, pick a floor band, or lift the penthouse roof.'}
-              </p>
-
-              <div className="map-building-cta-row">
-                <button
-                  type="button"
-                  className="showcase-explore-btn"
-                  onClick={() => onChangeMode('cutaway')}
-                >
-                  <span>{lang === 'es' ? 'Ver penthouse 3D' : 'Open 3D penthouse'}</span>
-                  <ArrowRight size={17} aria-hidden="true" />
-                </button>
-                <div className="map-building-mini-stats">
-                  <span>
-                    <strong>{towerMeta.levels}</strong> {lang === 'es' ? 'niveles' : 'floors'}
-                  </span>
-                  <span>
-                    <strong>{areaRounded} m²</strong> PH
-                  </span>
-                  <span>
-                    <strong>{listing.bedrooms}</strong> {lang === 'es' ? 'rec.' : 'beds'}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="map-building-floor-dock">
-              <button
-                type="button"
-                className="map-building-floor-card"
-                onClick={() => onActivateFloor(activeFloor)}
-              >
-                <span className="omnya-floor-card-top">
-                  <span className="omnya-floor-dot" aria-hidden="true" />
-                  <span>{activeFloor.levelLabel[lang]}</span>
-                  <strong>{activeFloor.areaLabel}</strong>
-                </span>
-                <span className="omnya-floor-card-title">{activeFloor.title[lang]}</span>
-                <span className="omnya-floor-card-sub">{activeFloor.subtitle[lang]}</span>
-                <span className="omnya-floor-card-cta">
-                  {activeFloor.status[lang]}
-                  <ArrowRight size={14} aria-hidden="true" />
-                </span>
-              </button>
-
-              {!isCompact && (
-                <div className="map-building-orbit-cue" aria-hidden="true">
-                  <Orbit size={15} />
-                  <span>
-                    {lang === 'es'
-                      ? 'Arrastra para girar 360° · Rueda para acercar'
-                      : 'Drag to orbit 360° · Scroll to zoom'}
-                  </span>
-                </div>
-              )}
-            </div>
+      </> : <>
+        <div className="live-top">
+          <button ref={back} type="button" className="live-ivory live-back" onClick={close}>
+            <ArrowLeft />{es ? 'Volver al Mapa 3D' : 'Back to 3D map'}
+          </button>
+          <div className="live-tabs live-glass">
+            <button type="button" data-building-tab="tower" aria-pressed={mode === 'tower'}
+              onClick={() => onChangeMode('tower')}><Building2 />{tower.name}</button>
+            <button type="button" data-building-tab="cutaway" aria-pressed={mode === 'cutaway'}
+              onClick={() => onChangeMode('cutaway')}><Layers />{viewLabel}</button>
+            <button type="button" data-building-tab="details" onClick={onOpenDetails}>
+              <FileText />{es ? 'Ficha y precios' : 'Details'}
+            </button>
           </div>
-        )}
-
-        {/* Bottom Numbered Room Strip in Live 3D Penthouse Cutaway Mode */}
-        {showcase.mode === 'cutaway' && (
-          <div className="showcase-cutaway-bar map-building-cutaway-bar">
-            <div className="showcase-room-strip" role="group" aria-label={copy.showcaseRoomsAria}>
-              {SHOWCASE_ROOMS.map((room) => {
-                const active = activeRoomId === room.id || hoveredRoomId === room.id;
-                return (
-                  <button
-                    key={room.id}
-                    type="button"
-                    data-room-chip={room.badge}
-                    aria-pressed={active}
-                    onPointerEnter={() => onHoverRoom(room.id)}
-                    onPointerLeave={() => onHoverRoom(null)}
-                    onClick={() => handleOpenRoomWithReturn(room.id)}
-                  >
-                    <span className="showcase-chip-num">{room.badge}</span>
-                    <span>{room.shortLabel[lang]}</span>
-                  </button>
-                );
-              })}
-            </div>
-            <span className="showcase-cutaway-note">
-              {lang === 'es'
-                ? 'Maqueta 3D sobre Torre Árbol · Toca 01–07 para entrar al recorrido interior'
-                : '3D cutaway perched on Torre Árbol · Tap 01–07 to enter interior walkthroughs'}
-            </span>
+          <div className="live-actions">{mode === 'cutaway' &&
+            <button type="button" className="live-glass live-roof omnya-roof-toggle" onClick={onToggleRoof}
+              aria-pressed={roofLifted}><Layers />{roofLifted ? es ? 'Cerrar techo' : 'Close roof' : es ? 'Abrir techo' : 'Lift roof'}</button>}
+            {visit}
           </div>
-        )}
-      </section>
-
-      {/* Full-bleed Omnya room walkthrough modal over the live 3D map */}
-      <RoomWalkthroughModal
-        activeRoomId={activeRoomId}
-        listing={listing}
-        lang={lang}
-        isCompact={isCompact}
-        reducedMotion={reducedMotion}
-        inertSelector=".map-scene, .map-building-hud"
-        onSelectRoom={onSelectRoom}
-        onClose={handleCloseRoomWithReturn}
-        onOpenLightbox={onOpenLightbox}
-      />
-    </>
-  );
-};
+        </div>
+        {units.length > 1 && <div className="live-units live-glass" role="group" aria-label={copy.unitsLabel}>
+          {units.map(item => <button key={item.id} type="button" data-unit={item.id}
+            aria-pressed={item.id === listingId} onClick={() => onChangeMode(mode === 'tower' ? 'tower' : 'cutaway', item.id)}>
+            {unitLabel(item,lang)}</button>)}
+        </div>}
+        <div className="live-bottom">
+          {mode === 'tower' ? <>
+            <div className="live-info live-glass">
+              <small>{tower.complex} · {preview.listing.ebId}</small>
+              <h2>{tower.name}</h2>
+              <strong>{preview.listing.operation === 'sale' ? ui.forSale : ui.forRent} · {price(preview.listing)}</strong>
+              <p>{floorLabel(preview,lang)} · {preview.listing.totalAreaM2} m² · {preview.listing.bedrooms} {es ? 'recámaras' : 'bedrooms'}</p>
+              <button type="button" className="live-ivory" data-open-cutaway="" onClick={() => onChangeMode('cutaway')}>
+                {es ? 'Explorar en 3D' : 'Explore in 3D'}<ArrowRight /></button>
+            </div>
+            <div className="live-guidance">
+              <span className="live-hint live-glass"><MoveHorizontal />{es ? 'Arrastra para girar la torre' : 'Drag to rotate the tower'}</span>
+              {sun}
+            </div>
+          </> : <>
+            <div className="live-cutaway-info live-glass">
+              <small>{concept} · {floorLabel(unit, lang)}</small>
+              <strong>{listing.totalAreaM2} m² · {price(listing)}</strong>
+              <span>{es ? 'Vista sobre la azotea' : 'Rooftop display'}</span>
+            </div>
+            <div className="live-guidance">
+              {sun}
+              {roofLifted && <div className="live-strip live-glass">{roomStrip}</div>}
+            </div>
+          </>}
+        </div>
+      </>}
+      {mode !== 'tower' && loaded !== listingId && <div role="status" className="live-loading live-glass">{ui.tour3dLoading}</div>}
+    </section>
+    {photoOpen && active && <RoomWalkthroughModal activeRoomId={active.id} rooms={rooms}
+      listing={listing} lang={lang} reducedMotion={reducedMotion} returnLabel="360° 3D"
+      onClose={() => setPhotoOpen(false)} onSelectRoom={onSelectRoom} onOpenLightbox={onOpenLightbox} />}
+  </>;
+}

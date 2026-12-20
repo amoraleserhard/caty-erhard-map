@@ -14,9 +14,9 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { Language, PropertyListing } from '../../data/listings';
+import { HERO_TOWERS, Language, PropertyListing, CuratedHouseListing } from '../../data/listings';
 import { landingT, t } from '../../data/i18n';
-import { SHOWCASE_ROOMS, ShowcaseRoomStop } from '../../data/omnyaShowcase';
+import type { RoomMedia } from '../../data/omnyaShowcase';
 import { whatsapp } from './LeadConversionBlocks';
 
 const assetUrl = (path: string) =>
@@ -30,7 +30,6 @@ interface ImmersiveRoomPanStageProps {
   showVideo: boolean;
   onVideoError: () => void;
   zoomed: boolean;
-  isCompact: boolean;
   reducedMotion: boolean;
   panHint: string;
   children: React.ReactNode;
@@ -44,7 +43,6 @@ const ImmersiveRoomPanStage: React.FC<ImmersiveRoomPanStageProps> = ({
   showVideo,
   onVideoError,
   zoomed,
-  isCompact,
   reducedMotion,
   panHint,
   children,
@@ -130,14 +128,13 @@ const ImmersiveRoomPanStage: React.FC<ImmersiveRoomPanStageProps> = ({
       p.curX += (p.targetX - p.curX) * k;
       p.curY += (p.targetY - p.curY) * k;
 
-      const scale = zoomed ? 1.44 : isCompact ? 1.32 : 1.16;
-      const maxPctX = zoomed ? 14 : isCompact ? 11.5 : 6.4;
-      const maxPctY = zoomed ? 10 : isCompact ? 4.2 : 3.2;
-      const tx = -p.curX * maxPctX;
-      const ty = -p.curY * maxPctY;
-
       if (imgRef.current) {
-        imgRef.current.style.transform = `translate3d(${tx.toFixed(2)}%, ${ty.toFixed(2)}%, 0) scale(${scale})`;
+        const img = imgRef.current;
+        const stage = stageRef.current!;
+        const scale = zoomed ? 1.55 : 1.05;
+        const dx = Math.max(0, (img.clientWidth * scale - stage.clientWidth) / 2);
+        const dy = Math.max(0, (img.clientHeight * scale - stage.clientHeight) / 2);
+        img.style.transform = `translate3d(calc(-50% - ${p.curX * dx}px), calc(-50% - ${p.curY * dy}px), 0) scale(${scale})`;
       }
       if (trackThumbRef.current) {
         const pct = ((p.curX + 1) * 50).toFixed(1);
@@ -149,7 +146,22 @@ const ImmersiveRoomPanStage: React.FC<ImmersiveRoomPanStageProps> = ({
 
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [showVideo, zoomed, isCompact, reducedMotion]);
+  }, [showVideo, zoomed, reducedMotion, src]);
+
+  const handleKeyPan = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (showVideo || event.target !== event.currentTarget) return;
+    const directions: Record<string, number[]> = {
+      ArrowRight: [.25, 0], ArrowLeft: [-.25, 0], ArrowDown: [0, .25], ArrowUp: [0, -.25],
+    };
+    const delta = directions[event.key];
+    if (!delta) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const p = panRef.current;
+    p.userDragged = true;
+    p.targetX = Math.max(-1, Math.min(1, p.targetX + delta[0]));
+    p.targetY = Math.max(-1, Math.min(1, p.targetY + delta[1]));
+  };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (showVideo) return;
@@ -195,6 +207,9 @@ const ImmersiveRoomPanStage: React.FC<ImmersiveRoomPanStageProps> = ({
   return (
     <div
       ref={stageRef}
+      tabIndex={showVideo ? -1 : 0}
+      aria-label={panHint}
+      onKeyDown={handleKeyPan}
       className="showcase-modal-stage"
       data-media={showVideo ? 'video' : 'photo'}
       data-zoomed={zoomed}
@@ -209,6 +224,10 @@ const ImmersiveRoomPanStage: React.FC<ImmersiveRoomPanStageProps> = ({
         key={src}
         src={src}
         alt={alt}
+        onLoad={event => {
+          const img = event.currentTarget;
+          img.dataset.portrait = String(img.naturalWidth < img.naturalHeight);
+        }}
         className="showcase-pan-img"
         draggable={false}
         loading="eager"
@@ -250,11 +269,11 @@ const ImmersiveRoomPanStage: React.FC<ImmersiveRoomPanStageProps> = ({
 
 export interface RoomWalkthroughModalProps {
   activeRoomId: string | null;
-  listing: PropertyListing;
+  listing: PropertyListing | CuratedHouseListing;
+  rooms: RoomMedia[];
+  returnLabel: string;
   lang: Language;
-  isCompact: boolean;
   reducedMotion: boolean;
-  inertSelector: string;
   onSelectRoom: (roomId: string) => void;
   onClose: () => void;
   onOpenLightbox?: (photos: string[], index: number, title: string) => void;
@@ -264,28 +283,28 @@ export const RoomWalkthroughModal: React.FC<RoomWalkthroughModalProps> = ({
   activeRoomId,
   listing,
   lang,
-  isCompact,
   reducedMotion,
-  inertSelector,
+  rooms,
+  returnLabel,
   onSelectRoom,
   onClose,
   onOpenLightbox,
 }) => {
   const copy = landingT(lang);
   const ui = t(lang);
-  const modalRef = useRef<HTMLDivElement | null>(null);
+  const modalRef = useRef<HTMLDialogElement | null>(null);
   const modalHeadingRef = useRef<HTMLHeadingElement | null>(null);
 
   const activeRoomIndex = useMemo(
-    () => (activeRoomId ? SHOWCASE_ROOMS.findIndex((r) => r.id === activeRoomId) : -1),
-    [activeRoomId]
+    () => (activeRoomId ? rooms.findIndex((r) => r.id === activeRoomId) : -1),
+    [activeRoomId, rooms]
   );
-  const activeRoom: ShowcaseRoomStop | null =
-    activeRoomIndex >= 0 ? SHOWCASE_ROOMS[activeRoomIndex] : null;
-  const nextRoom: ShowcaseRoomStop | null =
-    activeRoomIndex >= 0 ? SHOWCASE_ROOMS[(activeRoomIndex + 1) % SHOWCASE_ROOMS.length] : null;
+  const activeRoom: RoomMedia | null =
+    activeRoomIndex >= 0 ? rooms[activeRoomIndex] : null;
+  const nextRoom: RoomMedia | null =
+    activeRoomIndex >= 0 ? rooms[(activeRoomIndex + 1) % rooms.length] : null;
 
-  const [roomMediaKind, setRoomMediaKind] = useState<'video' | 'photo'>('video');
+  const [roomMediaKind, setRoomMediaKind] = useState<'video' | 'photo'>('photo');
   const [roomVideoFailed, setRoomVideoFailed] = useState(false);
   const [photoVariantIdx, setPhotoVariantIdx] = useState(0);
   const [photoZoomed, setPhotoZoomed] = useState(false);
@@ -295,7 +314,7 @@ export const RoomWalkthroughModal: React.FC<RoomWalkthroughModalProps> = ({
     setPhotoVariantIdx(0);
     setPhotoZoomed(false);
     setRoomVideoFailed(false);
-    setRoomMediaKind(activeRoom.videoUrl ? 'video' : 'photo');
+    setRoomMediaKind('photo');
   }, [activeRoom]);
 
   const activeRoomPhotos = useMemo(() => {
@@ -314,81 +333,29 @@ export const RoomWalkthroughModal: React.FC<RoomWalkthroughModalProps> = ({
     return idx >= 0 ? idx : 0;
   }, [listing, activePhoto]);
 
-  // Modal accessibility: inert background, lock scroll, focus heading, Escape/Arrows/Tab trap
+  // Native dialogs keep the underlying map (or listing dialog) inert. A
+  // nested lightbox gets the next Escape exclusively, then restores focus here.
+  const open = Boolean(activeRoom);
   useEffect(() => {
-    if (!activeRoomId) return;
+    const dialog = modalRef.current;
+    if (!open || !dialog) return;
+    dialog.showModal();
+    modalHeadingRef.current?.focus({ preventScroll: true });
+    return () => dialog.close();
+  }, [open]);
 
-    const bgEls = Array.from(document.querySelectorAll<HTMLElement>(inertSelector));
-    const saved = bgEls.map((el) => ({
-      el,
-      wasInert: el.hasAttribute('inert'),
-      prevOverflow: el.style.overflowY,
-    }));
-    for (const item of saved) {
-      item.el.setAttribute('inert', '');
-      item.el.style.overflowY = 'hidden';
-    }
-
-    const frame = requestAnimationFrame(() => {
+  // A change of room may remove the focused media control. Keep keyboard
+  // navigation in this dialog without taking focus from a nested lightbox.
+  useEffect(() => {
+    if (modalRef.current?.open && document.activeElement === document.body) {
       modalHeadingRef.current?.focus({ preventScroll: true });
-    });
-
-    const stepRoom = (delta: number) => {
-      if (SHOWCASE_ROOMS.length === 0) return;
-      const nextIdx =
-        activeRoomIndex < 0
-          ? 0
-          : (activeRoomIndex + delta + SHOWCASE_ROOMS.length) % SHOWCASE_ROOMS.length;
-      onSelectRoom(SHOWCASE_ROOMS[nextIdx].id);
-    };
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (document.querySelector('dialog[open]')) return;
-      const activeTag = document.activeElement?.tagName;
-      if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
-
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onClose();
-      } else if (event.key === 'ArrowRight') {
-        event.preventDefault();
-        stepRoom(1);
-      } else if (event.key === 'ArrowLeft') {
-        event.preventDefault();
-        stepRoom(-1);
-      } else if (event.key === 'Tab' && modalRef.current) {
-        const focusables = Array.from(
-          modalRef.current.querySelectorAll<HTMLElement>(
-            'button:not(:disabled), [href], [tabindex]:not([tabindex="-1"])'
-          )
-        ).filter((el) => el.offsetParent !== null && getComputedStyle(el).visibility !== 'hidden');
-        if (focusables.length === 0) return;
-        const first = focusables[0];
-        const last = focusables[focusables.length - 1];
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault();
-          last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault();
-          first.focus();
-        }
-      }
-    };
-
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener('keydown', onKeyDown);
-      for (const item of saved) {
-        if (!item.wasInert) item.el.removeAttribute('inert');
-        item.el.style.overflowY = item.prevOverflow;
-      }
-    };
-  }, [activeRoomId, activeRoomIndex, inertSelector, onClose, onSelectRoom]);
+    }
+  }, [activeRoomId]);
 
   if (!activeRoom || !activePhoto || typeof document === 'undefined') return null;
 
-  const visitHref = whatsapp(copy.showcaseVisitPrefill);
+  const title = 'towerId' in listing ? HERO_TOWERS[listing.towerId].name : listing.title[lang];
+  const visitHref = whatsapp(ui.whatsappPrefill(title, listing.ebId));
   const fullGalleryLabel = copy.showcaseFullGallery.replace(
     '{count}',
     String(listing.photos.length)
@@ -398,13 +365,11 @@ export const RoomWalkthroughModal: React.FC<RoomWalkthroughModalProps> = ({
     activeRoom.videoUrl &&
       photoVariantIdx === 0 &&
       roomMediaKind === 'video' &&
-      !roomVideoFailed &&
-      !reducedMotion
+      !roomVideoFailed
   );
 
-  const provenanceLabel = (room: ShowcaseRoomStop) => {
-    if (photoVariantIdx > 0) return copy.showcaseRealPhotoBadge;
-    if (room.provenance === 'prototype') {
+  const provenanceLabel = (room: RoomMedia) => {
+    if (photoVariantIdx ? room.extraPhotos?.[photoVariantIdx-1]?.conceptual : room.provenance === 'prototype') {
       return lang === 'es' ? 'Prototipo conceptual' : 'Conceptual prototype';
     }
     if (effectiveShowVideo) {
@@ -416,20 +381,27 @@ export const RoomWalkthroughModal: React.FC<RoomWalkthroughModalProps> = ({
   };
 
   const handleStep = (delta: number) => {
-    const nextIdx = (activeRoomIndex + delta + SHOWCASE_ROOMS.length) % SHOWCASE_ROOMS.length;
-    onSelectRoom(SHOWCASE_ROOMS[nextIdx].id);
+    const nextIdx = (activeRoomIndex + delta + rooms.length) % rooms.length;
+    onSelectRoom(rooms[nextIdx].id);
   };
 
   return createPortal(
-    <div
+    <dialog
+      ref={modalRef}
+      onCancel={e => { e.preventDefault(); onClose(); }}
+      onKeyDown={e => {
+        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+          e.preventDefault();
+          handleStep(e.key === 'ArrowRight' ? 1 : -1);
+        }
+      }}
       className="showcase-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
       aria-labelledby="showcase-modal-title"
       data-room-card={activeRoom.badge}
     >
-      <article ref={modalRef} className="showcase-modal">
+      <article className="showcase-modal">
         <ImmersiveRoomPanStage
+          key={activeRoom.id}
           src={assetUrl(activePhoto.url)}
           alt={activePhoto.caption[lang]}
           videoUrl={photoVariantIdx === 0 ? activeRoom.videoUrl : undefined}
@@ -437,7 +409,6 @@ export const RoomWalkthroughModal: React.FC<RoomWalkthroughModalProps> = ({
           showVideo={effectiveShowVideo}
           onVideoError={() => setRoomVideoFailed(true)}
           zoomed={photoZoomed}
-          isCompact={isCompact}
           reducedMotion={reducedMotion}
           panHint={copy.showcaseDragPanHint}
         >
@@ -449,25 +420,25 @@ export const RoomWalkthroughModal: React.FC<RoomWalkthroughModalProps> = ({
                 onClick={onClose}
               >
                 <ArrowLeft size={16} aria-hidden="true" />
-                <span>{copy.showcaseBackToCutaway}</span>
+                <span>{returnLabel}</span>
               </button>
               <span className="showcase-real-badge">{provenanceLabel(activeRoom)}</span>
               <span className="showcase-modal-step">
-                {activeRoom.badge} / {String(SHOWCASE_ROOMS.length).padStart(2, '0')}
+                {activeRoom.badge} / {String(rooms.length).padStart(2, '0')}
               </span>
             </div>
 
             <div className="showcase-modal-controls">
-              {activeRoom.videoUrl && photoVariantIdx === 0 && !reducedMotion && !roomVideoFailed && (
+              {activeRoom.videoUrl && photoVariantIdx === 0 && !roomVideoFailed && (
                 <button
                   type="button"
                   className="omnya-media-toggle"
-                  onClick={() => setRoomMediaKind((k) => (k === 'video' ? 'photo' : 'video'))}
+                  onClick={() => setRoomMediaKind(effectiveShowVideo ? 'photo' : 'video')}
                   aria-pressed={!effectiveShowVideo}
                   aria-label={
                     effectiveShowVideo
                       ? lang === 'es'
-                        ? 'Cambiar a fotografía interactiva 180°'
+                        ? 'Cambiar a fotografía interactiva'
                         : 'Switch to interactive photo view'
                       : lang === 'es'
                         ? 'Reproducir recorrido animado'
@@ -476,7 +447,7 @@ export const RoomWalkthroughModal: React.FC<RoomWalkthroughModalProps> = ({
                   title={
                     effectiveShowVideo
                       ? lang === 'es'
-                        ? 'Explorar foto 180°'
+                        ? 'Explorar fotografía'
                         : 'Pan photo'
                       : lang === 'es'
                         ? 'Ver recorrido'
@@ -550,7 +521,7 @@ export const RoomWalkthroughModal: React.FC<RoomWalkthroughModalProps> = ({
           <footer className="showcase-modal-footer">
             <div className="showcase-modal-copy">
               <span className="showcase-modal-eyebrow">
-                TORRE ÁRBOL · {listing.ebId} · {activeRoom.badge}
+                {title} · {listing.ebId} · {activeRoom.badge}
               </span>
               <h3 id="showcase-modal-title" ref={modalHeadingRef} tabIndex={-1}>
                 {activeRoom.label[lang]}
@@ -580,7 +551,7 @@ export const RoomWalkthroughModal: React.FC<RoomWalkthroughModalProps> = ({
 
             <div className="showcase-modal-right">
               <div className="showcase-modal-chain" role="group" aria-label={copy.showcaseRoomsAria}>
-                {SHOWCASE_ROOMS.map((room) => {
+                {rooms.map((room) => {
                   const isCur = room.id === activeRoom.id;
                   return (
                     <button
@@ -606,7 +577,7 @@ export const RoomWalkthroughModal: React.FC<RoomWalkthroughModalProps> = ({
                   }
                 >
                   <Images size={16} aria-hidden="true" />
-                  <span>{fullGalleryLabel}</span>
+                  <span>{listing.id === 'punto-central-430-venta' ? ui.tabGallery : fullGalleryLabel}</span>
                 </button>
                 <a
                   className="showcase-modal-visit-btn"
@@ -622,7 +593,7 @@ export const RoomWalkthroughModal: React.FC<RoomWalkthroughModalProps> = ({
           </footer>
         </ImmersiveRoomPanStage>
       </article>
-    </div>,
+    </dialog>,
     document.body
   );
 };

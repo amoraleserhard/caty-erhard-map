@@ -49,7 +49,7 @@ import { TowerShowcaseHero } from './TowerShowcaseHero';
 import './landing.css';
 
 export type LandingMapTarget =
-  | { tower: TowerId; unitId?: string }
+  | { tower: TowerId; unitId?: string; showcase?: boolean; roomId?: string }
   | { zone: Zone }
   | { preset: CameraPresetKey };
 
@@ -263,17 +263,15 @@ function PropertyCard(props: CardProps) {
             </header>
             {tourOpen && <WalkthroughPlayer listing={unit} lang={lang} />}
           </dialog>
-          <button type="button" onClick={() => onEnterMap({ tower: unit.towerId, unitId: unit.id })}>
+          <button type="button" onClick={() => onEnterMap({ tower: unit.towerId, unitId: unit.id, showcase: true })}>
             {copy.viewOnMap}<ArrowUpRight />
           </button>
         </>}
         {house && <>
           <button type="button" onClick={gallery}><Images />{copy.viewGallery}</button>
-          {house.walkthroughVideoUrl && (
-            <button type="button" onClick={() => onOpenHouseVideo?.(house)}>
-              <Play />{copy.viewWalkthrough}
-            </button>
-          )}
+          <button type="button" onClick={() => onOpenHouseVideo?.(house)}>
+            <Play />{lang === 'es' ? 'Recorrido por fotos' : 'Photo tour'}
+          </button>
           <a href={whatsapp(ui.whatsappPrefill(title, house.ebId))} target="_blank" rel="noreferrer">
             {copy.inquirePrivate}<ArrowUpRight />
           </a>
@@ -295,7 +293,7 @@ function PropertyCard(props: CardProps) {
 
 export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
   const { lang, currency, highlightedHouseId, open, mapReady, onHeroSceneReady, onChangeLang, onChangeCurrency,
-    onClearHighlightedHouse, onEnterMap, onOpenVideos, onOpenQuiz, onOpenLightbox } = props;
+    onClearHighlightedHouse, onEnterMap, onOpenVideos, onOpenQuiz } = props;
   const copy = landingT(lang);
   const ui = t(lang);
   const root = useRef<HTMLDivElement>(null);
@@ -410,7 +408,6 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
           lang={lang}
           open={open}
           onEnterMap={onEnterMap}
-          onOpenLightbox={onOpenLightbox}
           onSceneReady={onHeroSceneReady}
         />
 

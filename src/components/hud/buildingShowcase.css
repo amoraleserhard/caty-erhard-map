@@ -1,0 +1,179 @@
+.map-building-hud {
+  --live-edge: clamp(18px, 3vw, 54px);
+  --live-top: max(env(safe-area-inset-top), 22px);
+  --live-bottom: max(env(safe-area-inset-bottom), 24px);
+  position: fixed; inset: 0; z-index: 36; pointer-events: none; overflow: clip;
+  color: var(--ce-ivory); font: 500 14px/1.4 var(--ce-font);
+}
+.map-building-hud :where(button,a) {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  min-height: 44px; padding-inline: 16px; gap: 8px; border-radius: 999px;
+  white-space: nowrap; font-weight: 600; cursor: pointer; pointer-events: auto;
+  transition: background .18s, color .18s, transform .18s;
+}
+.map-building-hud button:active { transform: scale(.97); }
+.map-building-hud :is(input,a,button):focus-visible { outline: 2px solid var(--ce-gold); outline-offset: -3px; }
+.map-building-hud .lucide { width: 18px; height: 18px; stroke-width: 1.7; flex-shrink: 0; }
+.map-building-hud small, .live-radar span {
+  color: var(--ce-sand); font-weight: 700; text-transform: uppercase;
+  font-size: 12px; letter-spacing: .12em;
+}
+.live-glass {
+  background: rgb(31 42 68 / 86%); box-shadow: 0 6px 26px rgb(31 42 68 / 22%);
+  border: 1px solid rgb(247 243 236 / 23%); border-radius: 999px;
+  backdrop-filter: blur(20px); pointer-events: auto;
+}
+.live-top, .live-bottom {
+  position: absolute; left: var(--live-edge); right: var(--live-edge);
+  display: flex; justify-content: space-between; gap: 12px; align-items: center;
+}
+.live-top { top: var(--live-top); }
+.live-bottom { bottom: var(--live-bottom); align-items: end; }
+.live-actions, .live-tabs, .live-units, .live-sun, .live-hint, .live-rooms, .live-radar {
+  display: flex; align-items: center; gap: 5px;
+}
+.live-ivory, .map-building-hud button[aria-pressed="true"]:not(.live-roof) {
+  color: var(--ce-navy); background: var(--ce-ivory);
+}
+.live-ivory { box-shadow: 0 5px 20px rgb(31 42 68 / 24%); font-weight: 700; }
+.live-ivory:hover { background: var(--ce-sand); }
+.live-actions { gap: 12px; }
+.live-tabs, .live-units, .live-strip, .live-sun { padding: 4px; }
+.live-tabs button, .live-units button, .live-sun button { min-height: 40px; padding-inline: 13px; }
+.live-tabs button:hover, .live-units button:hover, .live-rooms button:is(:hover,[data-hovered="true"]),
+.live-sun button:hover, .live-close:hover, .live-photo:hover { background: rgb(247 243 236 / 17%); }
+.live-units {
+  position: absolute; top: calc(var(--live-top) + 62px); left: 50%; transform: translateX(-50%);
+  max-width: calc(100% - var(--live-edge) * 2); overflow-x: auto; scrollbar-width: none;
+}
+.live-info, .live-cutaway-info {
+  padding: 24px 28px; border-radius: 22px; max-width: min(430px, 46vw);
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+}
+.live-info h2 { font-size: clamp(32px, 3.3vw, 52px); letter-spacing: -.045em; line-height: 1.12; }
+.live-info strong { color: var(--ce-sand); font-size: 17px; }
+.live-info p { font-size: 15px; }
+.live-info button { margin-top: 10px; }
+.live-guidance { display: flex; flex-direction: column; gap: 11px; align-items: end; min-width: 0; }
+.live-hint { min-height: 42px; padding: 0 16px; font-size: 13px; gap: 10px; }
+.live-sun { max-width: 100%; gap: 2px; padding-right: 16px; }
+.live-sun button { width: 40px; padding-inline: 0; }
+.live-sun input {
+  width: clamp(90px, 11vw, 190px); min-width: 64px; height: 40px; margin: 0 10px; cursor: pointer;
+  appearance: none; background: transparent; accent-color: var(--ce-ivory); border-radius: 20px;
+}
+.live-sun input::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 10px; background: linear-gradient(to right,var(--ce-ivory),var(--ce-gold) 70%,var(--ce-sand));
+}
+.live-sun input::-webkit-slider-thumb {
+  appearance: none; margin-top: -6px; width: 16px; height: 16px; border-radius: 50%;
+  box-shadow: 0 0 0 3px rgb(247 243 236 / 20%); background: var(--ce-ivory);
+}
+.live-sun time { font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.live-cutaway-info { flex: none; padding: 14px 19px; gap: 3px; border-radius: 18px; }
+.live-cutaway-info small { font-size: 11px; }
+.live-cutaway-info span, .live-provenance { color: var(--ce-sand); font-size: 13px; }
+.live-strip, .live-rooms { min-width: 0; max-width: 100%; }
+.live-rooms { gap: 3px; overflow-x: auto; pointer-events: auto; scrollbar-width: none; }
+.live-rooms button { padding-inline: 6px 12px; font-size: 14px; gap: 6px; }
+.live-rooms b {
+  background: rgb(247 243 236 / 15%); border-radius: 50%; width: 28px; height: 28px;
+  display: grid; place-items: center; font-size: 13px; font-variant-numeric: tabular-nums;
+}
+.live-rooms button[aria-pressed="true"] b { background: var(--ce-navy); color: var(--ce-ivory); }
+.live-loading { position: absolute; left: 50%; top: 47%; padding: 12px 18px; transform: translate(-50%,-50%); }
+.live-curtain { position: absolute; inset: 0; background: var(--ce-navy); opacity: 0; }
+.live-radar { padding: 7px 20px 7px 9px; border-radius: 19px; gap: 10px; }
+.live-radar svg { width: 56px; height: 56px; }
+.live-radar strong { display: block; font-size: 26px; letter-spacing: -.03em; line-height: 1.12; font-variant-numeric: tabular-nums; }
+.live-radar span { font-size: 11px; letter-spacing: .09em; }
+.live-room-bar {
+  position: absolute; bottom: var(--live-bottom); left: var(--live-edge); right: var(--live-edge);
+  display: grid; grid-template-columns: minmax(320px, 1fr) auto; align-items: center;
+  gap: 18px; padding: 18px 22px 18px 26px; border-radius: 24px;
+}
+.live-caption h2 { font-size: clamp(24px,2.1vw,34px); line-height: 1.13; margin: 5px 0; letter-spacing: -.03em; }
+.live-caption p { font-size: 14px; max-width: 54ch; }
+.live-room-options { display: grid; min-width: 0; justify-items: end; gap: 8px; }
+.live-room-options .live-actions { flex-wrap: wrap; justify-content: end; }
+.live-photo { border: 1px solid rgb(247 243 236 / 35%); padding-left: 4px; }
+.live-photo img { width: 50px; height: 34px; border-radius: 18px; object-fit: cover; }
+.live-photo .lucide { display: none; }
+.live-first .live-sun { position: absolute; left: 50%; transform: translateX(-50%); }
+@media (max-width: 1150px) {
+  .live-tabs button, .live-units button { padding-inline: 10px; }
+  .live-tabs .lucide, .live-close span { display: none; }
+  .live-close { padding: 0 13px; }
+  .live-room-options .live-rooms button:not([aria-pressed="true"]) span { display: none; }
+  .live-room-options .live-rooms button { padding-inline: 7px; }
+}
+@media (max-width: 940px) {
+  .live-top:not(.live-first) { display: grid; grid-template-columns: 1fr auto; gap: 9px; }
+  .live-tabs { grid-area: 2/1/3/3; justify-self: center; }
+  .live-back { justify-self: start; }
+  .live-units { top: calc(var(--live-top) + 113px); }
+  .map-building-hud[data-mode="cutaway"] .live-visit { display: none; }
+  .live-info { padding: 18px; }
+  .live-bottom { gap: 8px; }
+  .live-room-bar { grid-template-columns: minmax(0,1fr); padding: 16px; gap: 12px; }
+  .live-room-options { justify-items: stretch; }
+  .live-room-options .live-rooms { justify-content: center; }
+  .live-room-options .live-actions { justify-content: space-between; }
+  .live-rooms button:not([aria-pressed="true"]) span { display: none; }
+  .live-rooms button { padding-inline: 6px; }
+  .live-hint { display: none; }
+}
+@media (max-width: 750px) {
+  .map-building-hud {
+    --live-edge: 12px; --live-top: max(12px,env(safe-area-inset-top));
+    --live-bottom: max(12px,env(safe-area-inset-bottom)); font-size: 13px;
+  }
+  .live-top:not(.live-first) { gap: 6px; }
+  .live-top .live-actions { gap: 4px; }
+  .live-ivory, .map-building-hud .live-roof { padding-inline: 12px; min-height: 42px; font-size: 13px; }
+  .live-tabs { width: 100%; justify-content: space-between; gap: 0; }
+  .live-tabs button, .live-units button { font-size: 12px; padding-inline: 7px; min-height: 40px; }
+  .live-tabs button { flex: 1 1 auto; }
+  .live-units { top: calc(var(--live-top) + 105px); gap: 0; width: max-content; }
+  .live-bottom { flex-direction: column-reverse; align-items: center; }
+  .live-guidance { width: 100%; align-items: center; gap: 6px; }
+  .live-info { max-width: 100%; width: 100%; align-items: center; padding: 13px; gap: 4px; }
+  .live-info h2 { font-size: 28px; }
+  .live-info strong, .live-info p { font-size: 13px; }
+  .live-info button { margin-top: 5px; }
+  .live-info small, .live-cutaway-info small { font-size: 10.5px; }
+  .live-sun { width: min(100%, 380px); }
+  .live-sun input { flex: 1; }
+  .live-sun button { width: 36px; }
+  .live-cutaway-info { padding: 9px 16px; align-items: center; width: 100%; max-width: none; gap: 2px; }
+  .live-cutaway-info span { display: none; }
+  .live-strip { border-radius: 28px; }
+  .live-rooms button, .live-room-options .live-rooms button { padding-inline: 6px; min-width: 40px; }
+  .live-rooms button span, .live-room-options .live-rooms button span { display: none; }
+  .live-rooms { justify-content: flex-start; gap: 2px; }
+  .live-room-options .live-rooms { justify-content: safe center; }
+  .live-radar { padding: 6px 13px 6px 6px; gap: 7px; }
+  .live-radar svg { width: 48px; height: 48px; }
+  .live-radar strong { font-size: 22px; }
+  .live-first .live-sun { top: calc(100% + 10px); }
+  .live-caption small { font-size: 10.5px; letter-spacing: .077em; }
+  .live-caption h2 { font-size: 23px; }
+  .live-caption p { font-size: 13px; }
+  .live-room-bar { padding: 12px; gap: 6px; border-radius: 18px; }
+  .live-room-options { gap: 5px; }
+  .live-room-options .live-actions { gap: 5px; justify-content: center; }
+  .live-room-options .live-actions > * { flex: 1 1 auto; }
+  .live-room-options .live-provenance { flex-basis: 100%; text-align: center; font-size: 12px; }
+  .live-photo { gap: 5px; padding-right: 9px; }
+  .live-photo img { width: 41px; }
+}
+@media (max-height: 570px) {
+  .map-building-hud { --live-top: 7px; --live-bottom: 7px; }
+  .live-caption p, .live-provenance, .live-hint, .live-cutaway-info span, .live-info small { display: none; }
+  .live-room-bar { grid-template-columns: minmax(160px,1fr) minmax(0,1.4fr); padding: 8px 12px; }
+  .live-room-options .live-actions { justify-content: end; }
+  .live-room-options .live-rooms { justify-content: safe end; }
+  .live-info { padding: 12px; gap: 2px; }
+  .live-info h2 { font-size: 24px; }
+  .live-first .live-sun { top: 0; left: 56%; width: 310px; }
+}

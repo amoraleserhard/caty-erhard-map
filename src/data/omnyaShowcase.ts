@@ -1,4 +1,4 @@
-import { Language } from './listings';
+import type { Language, TimeOfDay, TowerId } from './listings';
 
 export interface ShowcaseFloorBand {
   id: string;
@@ -31,7 +31,7 @@ export interface ShowcaseRoomStop {
   photoUrl: string;
   photoCaption: Record<Language, string>;
   /** Extra verified real listing angles */
-  extraPhotos?: { url: string; caption: Record<Language, string> }[];
+  extraPhotos?: { url: string; caption: Record<Language, string>; conceptual?: boolean }[];
   /** Honest provenance badge: 'animated-from-real' | 'real-photo' | 'prototype' */
   provenance: 'animated-from-real' | 'real-photo' | 'prototype';
 }
@@ -325,25 +325,24 @@ export const SHOWCASE_ROOMS: ShowcaseRoomStop[] = [
   },
 ];
 
-export type MapBuildingMode = 'tower' | 'cutaway';
+export type RoomMedia = Omit<ShowcaseRoomStop, 'pin'>;
 
-export interface MapBuildingShowcaseState {
-  towerId: 'torre-arbol';
-  mode: MapBuildingMode;
-  roofLifted: boolean;
+export type MapBuildingMode = 'tower' | 'cutaway' | 'first-person';
+export type MapBuildingShowcaseState = {
+  towerId: TowerId;
+  listingId: string;
+} & (
+  | { mode: 'tower' | 'cutaway'; roofLifted: boolean; roomId?: never }
+  | { mode: 'first-person'; roomId: string; roofLifted: false }
+);
+
+/** The render loop writes through this bridge without scheduling React renders. */
+export interface LiveRoomControls {
+  minutes: number;
+  onBearing?: (degrees: number, horizontalFov: number) => void;
+  onReady?: (listingId: string) => void;
+  onTransition?: (opacity: number) => void;
+  readyListing?: string;
 }
 
-// World-space coordinates of the literal public/models/tower-arbol.glb standing in SanPedroSkyline:
-// Shaft center [-16.36, 14.15, 46.54], footprint ~6.28 (X) x 8.28 (Z), crown parapet y = 27.22.
-export const ARBOL_WORLD_X = -16.36;
-export const ARBOL_WORLD_Z = 46.54;
-
-export const ARBOL_EXTERIOR_CAMERA = {
-  position: [-45.5, 25.0, 15.2] as [number, number, number],
-  target: [ARBOL_WORLD_X, 15.6, ARBOL_WORLD_Z] as [number, number, number],
-};
-
-export const ARBOL_CUTAWAY_CAMERA = {
-  position: [-26.4, 37.8, 35.2] as [number, number, number],
-  target: [ARBOL_WORLD_X, 27.7, ARBOL_WORLD_Z] as [number, number, number],
-};
+export const SUN_TIMES: Record<TimeOfDay, number> = { day: 690, golden: 1125, evening: 1290 };

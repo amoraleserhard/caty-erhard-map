@@ -87,9 +87,9 @@ export function AmetriaPropertyModal({ property, visitorName, onClose, onVideo }
           <a href={property.sourceUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:underline">
             Ver ficha en AMETRÍA <ArrowUpRight size={16} />
           </a>
-          {house?.walkthroughVideoUrl && (
+          {house && (
             <button type="button" className="flex items-center gap-1 hover:underline" onClick={() => onVideo(house)}>
-              <Play size={16} /> Ver recorrido en video
+              <Play size={16} /> Explorar fotos
             </button>
           )}
         </div>
