@@ -1,14 +1,10 @@
 import React, { ComponentRef, Suspense, useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { OrbitControls, useGLTF } from '@react-three/drei';
+import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { Language } from '../../data/listings';
-import {
-  ListingTour3DConfig,
-  Tour3DStop,
-  releaseTour3DAsset,
-  retainTour3DAsset,
-} from '../../data/penthouseTour3d';
+import type { ListingTour3DConfig, Tour3DStop } from '../../data/penthouseTour3d';
+import { useApartmentModel } from '../scene/useApartmentModel';
 
 export type Tour3DLightingMode = 'sunset' | 'day';
 
@@ -85,66 +81,19 @@ interface ModelProps {
 }
 
 const PenthouseModel: React.FC<ModelProps> = ({ modelUrl, enableShadows, onLoaded }) => {
-  const gltf = useGLTF(modelUrl);
-  const scene = useMemo(() => gltf.scene.clone(true), [gltf.scene]);
-
+  const { scene, roof } = useApartmentModel(modelUrl);
   useEffect(() => {
-    scene.traverse((obj) => {
-      if (obj.name === 'RoofCutawayGroup') {
-        obj.visible = false;
-        return;
-      }
+    roof.visible = false;
+    scene.traverse(obj => {
       if (obj instanceof THREE.Mesh) {
-        const isGlass = obj.name.includes('Glazing') || obj.parent?.name.includes('Glazing');
-        const isHorizon = obj.name.includes('Horizon') || obj.parent?.name.includes('Horizon');
-        obj.castShadow = enableShadows && !isGlass && !isHorizon;
-        obj.receiveShadow = enableShadows && !isHorizon;
+        obj.castShadow = enableShadows && obj.material.name !== 'Glazing';
+        obj.receiveShadow = enableShadows;
       }
     });
     onLoaded?.();
-  }, [scene, enableShadows, onLoaded]);
+  }, [scene, roof, enableShadows, onLoaded]);
 
-  // Only dispose shared glTF GPU resources & clear drei cache when the last active consumer unmounts.
-  useEffect(() => {
-    retainTour3DAsset(modelUrl);
-    return () => {
-      releaseTour3DAsset(modelUrl, () => {
-        const disposedGeos = new Set<THREE.BufferGeometry>();
-        const disposedMats = new Set<THREE.Material>();
-        const disposedTex = new Set<THREE.Texture>();
-
-        const disposeRoot = (root: THREE.Object3D) => {
-          root.traverse((obj) => {
-            if (!(obj instanceof THREE.Mesh)) return;
-            if (obj.geometry && !disposedGeos.has(obj.geometry)) {
-              disposedGeos.add(obj.geometry);
-              obj.geometry.dispose();
-            }
-            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-            for (const mat of mats) {
-              if (!mat || disposedMats.has(mat)) continue;
-              disposedMats.add(mat);
-              for (const val of Object.values(mat)) {
-                if (val && typeof val === 'object' && 'isTexture' in val) {
-                  const tex = val as THREE.Texture;
-                  if (!disposedTex.has(tex)) {
-                    disposedTex.add(tex);
-                    tex.dispose();
-                  }
-                }
-              }
-              mat.dispose();
-            }
-          });
-        };
-
-        disposeRoot(gltf.scene);
-        useGLTF.clear(modelUrl);
-      });
-    };
-  }, [gltf.scene, modelUrl]);
-
-  return <primitive object={scene} />;
+  return <primitive object={scene} dispose={null} />;
 };
 
 interface CameraRigProps {
@@ -251,7 +200,7 @@ const CameraRig: React.FC<CameraRigProps> = ({
       zoomSpeed={0.85}
       panSpeed={0.75}
       minDistance={1.9}
-      maxDistance={36}
+      maxDistance={Math.max(config.revealStartPosition[1] * 2, 36)}
       minPolarAngle={0.18}
       maxPolarAngle={Math.PI * 0.485}
       onStart={() => {

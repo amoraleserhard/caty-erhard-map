@@ -28,13 +28,17 @@ import { ZoneRevealOverlay3D } from './ZoneRevealOverlay3D';
 import type { Zone } from '../../data/sanPedroZones';
 import type { ZoneRevealState } from '../../data/zoneReveal';
 import { RoundaboutsLayer3D } from './RoundaboutsLayer3D';
-import { SierraMadreLaM, shapeBaseTerrainForLaM } from './SierraMadreLaM';
+import { SierraMadreLaM, shapeBaseTerrainForLaM, type ValleyAtmosphere } from './SierraMadreLaM';
 import type { FootprintMask } from './Google3DTilesLayer';
-import { TorreArbolBuildingExperience3D } from './TorreArbolBuildingExperience3D';
+import { TowerBuildingExperience3D } from './TowerBuildingExperience3D';
+import { SkyReflections } from './SkyReflections';
+import { SUN_TIMES } from '../../data/omnyaShowcase';
+import { APARTMENTS } from '../../data/buildingShowcases';
+import { buildingCamera, useBuildingCamera } from './useBuildingCamera';
 import type {
   MapBuildingMode,
   MapBuildingShowcaseState,
-  ShowcaseFloorBand,
+  LiveRoomControls,
 } from '../../data/omnyaShowcase';
 
 function assetUrl(relPath: string) {
@@ -108,11 +112,11 @@ interface SanPedroSkylineProps {
   onSelectLaM?: () => void;
   buildingShowcase?: MapBuildingShowcaseState | null;
   hoveredBuildingFloorId?: string | null;
-  activeBuildingRoomId?: string | null;
+  liveRoom?: LiveRoomControls;
   hoveredBuildingRoomId?: string | null;
   reducedMotion?: boolean;
   onHoverBuildingFloor?: (id: string | null) => void;
-  onActivateBuildingFloor?: (band: ShowcaseFloorBand) => void;
+  onActivateBuildingFloor?: (listingId: string) => void;
   onHoverBuildingRoom?: (roomId: string | null) => void;
   onSelectBuildingRoom?: (roomId: string) => void;
 }
@@ -233,11 +237,47 @@ const LIGHTING_PRESETS: Record<TimeOfDay, LightingConfig> = {
   },
 };
 
+function daylight(minutes: number) {
+  const { day, golden, evening } = SUN_TIMES;
+  return THREE.MathUtils.clamp(minutes < golden ? (minutes - day) / (golden - day)
+    : 1 + (minutes - golden) / (evening - golden), 0, 2);
+}
+
+type ScalarKey = { [K in keyof LightingConfig]: LightingConfig[K] extends number ? K : never }[keyof LightingConfig];
+const lightingKeys = Object.keys(LIGHTING_PRESETS.day) as (keyof LightingConfig)[];
+function createLightingSample(mode: TimeOfDay) {
+  const preset = LIGHTING_PRESETS[mode];
+  return Object.fromEntries(lightingKeys.map(key => {
+    const value = preset[key];
+    return [key, typeof value === 'number' ? value : value.clone()];
+  })) as unknown as LightingConfig;
+}
+
+// Reuse the same colors and vectors in all city layers while the range control
+// moves. The three named stops retain the existing map's keyboard shortcuts.
+function sampleLighting(cfg: LightingConfig, moment: number) {
+  const a = moment < 1 ? LIGHTING_PRESETS.day : LIGHTING_PRESETS.golden;
+  const b = moment < 1 ? LIGHTING_PRESETS.golden : LIGHTING_PRESETS.evening;
+  const t = moment < 1 ? moment : moment - 1;
+  for (const key of lightingKeys) {
+    const field = cfg[key];
+    if (typeof field === 'number') {
+      cfg[key as ScalarKey] = THREE.MathUtils.lerp(a[key] as number, b[key] as number, t);
+    } else if (field instanceof THREE.Color) {
+      field.lerpColors(a[key] as THREE.Color, b[key] as THREE.Color, t);
+    } else {
+      field.lerpVectors(a.sunPosition, b.sunPosition, t);
+    }
+  }
+}
+
 // One set of linear-space uniforms drives the sky and every pool. The models
 // retain these references throughout a lighting change, including during a tour.
 function createAtmosphere(mode: TimeOfDay) {
   const cfg = LIGHTING_PRESETS[mode];
   return {
+    uMoment: { value: daylight(SUN_TIMES[mode]) },
+    lighting: { value: createLightingSample(mode) },
     windowIntensity: { value: cfg.texturedWindowEmissive },
     uTime: { value: 0 },
     uHorizon: { value: cfg.horizon.clone() },
@@ -314,7 +354,7 @@ function makeSkyTexture(mode: TimeOfDay) {
   const { zenith, horizon, sunPosition, sunColor } = LIGHTING_PRESETS[mode];
   const { ground, disc } = SKY_BOUNCE[mode];
   const sun = sunPosition.clone().normalize();
-  const width = 256, height = 128;
+  const width = 512, height = 256;
   const pixels = new Float32Array(width * height * 4);
   const azimuth = new Float32Array(width);
   const ridge = new Float32Array(width);
@@ -343,12 +383,18 @@ function makeSkyTexture(mode: TimeOfDay) {
       const light = sky * (mode === 'evening'
         ? 0.24 * alignment ** 10
         : 0.17 * alignment ** 9 + 0.54 * alignment ** 95
-          + disc * THREE.MathUtils.smoothstep(alignment, 0.9993, 0.9999));
+          + disc * 3.8 * THREE.MathUtils.smoothstep(alignment, 0.99983, 0.99998));
       const foothills = sky * THREE.MathUtils.smoothstep(ridge[x] - h, -0.015, 0.015);
+      const bay = Math.floor(x / 5);
+      const parapet = .016 + .077 * Math.pow(Math.sin(bay * 27.17), 8);
+      const skyline = h > -.085 && h < parapet ? .34 : 0;
+      const windows = skyline && (x % 5) && Math.sin(x * 43 + y * 13) > .18
+        ? LIGHTING_PRESETS[mode].nightFactor * .52 : 0;
+      const rim = Math.exp(-26 * Math.abs(h - .11)) * (mode === 'golden' ? .54 : .08);
       const i = (y * width + x) * 4;
-      pixels[i] = base.r * (1 - 0.62 * foothills) + light * sunColor.r;
-      pixels[i + 1] = base.g * (1 - 0.54 * foothills) + light * sunColor.g;
-      pixels[i + 2] = base.b * (1 - 0.43 * foothills) + light * sunColor.b;
+      pixels[i] = base.r * (1 - .57 * foothills - skyline) + light * sunColor.r + windows + rim;
+      pixels[i + 1] = base.g * (1 - .49 * foothills - skyline) + light * sunColor.g + .53*windows + .62*rim;
+      pixels[i + 2] = base.b * (1 - .37 * foothills - skyline) + light * sunColor.b + .26*windows + .4*rim;
       pixels[i + 3] = 1;
     }
   }
@@ -358,45 +404,32 @@ function makeSkyTexture(mode: TimeOfDay) {
   return texture;
 }
 
-function SkyEnvironment({ mode }: { mode: TimeOfDay }) {
+function SkyEnvironment({ atmosphere }: { atmosphere: Atmosphere }) {
   const { scene, gl } = useThree();
-  // Keep shader programs warm across time changes and reuse each tour preset.
-  const maps = useMemo(() => new Map<TimeOfDay, THREE.WebGLRenderTarget>(), [gl]);
-  const generator = useRef<THREE.PMREMGenerator | null>(null);
-  React.useLayoutEffect(() => {
-    generator.current = new THREE.PMREMGenerator(gl);
-    return () => {
-      generator.current?.dispose();
-      maps.forEach(target => target.dispose());
-      maps.clear();
-    };
-  }, [gl, maps]);
+  const reflection = useRef<SkyReflections | null>(null);
   React.useLayoutEffect(() => {
     const previous = scene.environment;
     const previousIntensity = scene.environmentIntensity;
-    scene.environmentIntensity = LIGHTING_PRESETS[mode].environmentIntensity;
-    let target = maps.get(mode);
-    if (!target) {
-      const source = makeSkyTexture(mode);
-      try {
-        target = generator.current!.fromEquirectangular(source);
-        maps.set(mode, target);
-      } finally {
-        source.dispose();
-      }
-    }
-    scene.environment = target.texture;
+    const sky = new SkyReflections(gl, makeSkyTexture, atmosphere.uMoment.value);
+    reflection.current = sky;
+    scene.environment = sky.texture;
     return () => {
       scene.environment = previous;
       scene.environmentIntensity = previousIntensity;
+      reflection.current = null;
+      sky.dispose();
     };
-  }, [scene, gl, maps, mode]);
+  }, [scene, gl, atmosphere]);
+  useFrame(() => {
+    reflection.current?.update(atmosphere.uMoment.value);
+    scene.environmentIntensity = atmosphere.lighting.value.environmentIntensity;
+  });
   return null;
 }
 
 // Only the distant DEM needs directional airlight. Use radial distance here so
 // a ridge keeps the same contrast as it moves across the camera's field of view.
-function addValleyHaze(mat: THREE.MeshStandardMaterial, atmosphere: Atmosphere) {
+function addValleyHaze(mat: THREE.MeshStandardMaterial, atmosphere: ValleyAtmosphere) {
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, atmosphere);
     shader.fragmentShader = `
@@ -411,10 +444,13 @@ function addValleyHaze(mat: THREE.MeshStandardMaterial, atmosphere: Atmosphere) 
         // Aerial views thin the near fog. Add extinction beyond the city
         // so the extended basin still fades out before the 16,000-unit far plane.
         float opticalDepth = fogDensity * distanceToEye
-          * (1.0 + 0.12 * lowAir * smoothstep(260.0, 850.0, distanceToEye))
+          * (1.0 + 0.24 * lowAir * smoothstep(160.0, 880.0, distanceToEye))
           + max(distanceToEye - 2750.0, 0.0) * 0.00032;
         float haze = 1.0 - exp(-opticalDepth * opticalDepth);
-        vec3 air = mix(fogColor, skyColor(ray), smoothstep(0.45, 2.0, opticalDepth));
+        vec3 air = mix(fogColor, skyColor(ray), smoothstep(0.42, 1.84, opticalDepth));
+        // Shade the foothills toward the valley's cool skylight, retaining
+        // detail on the nearest outcrops as the sun drops behind the ridge.
+        air = mix(air, uZenith, .13 * (1.0 - smoothstep(.35,1.6,opticalDepth)));
         gl_FragColor.rgb = mix(gl_FragColor.rgb, air, haze);
       #else
         #include <fog_fragment>
@@ -513,7 +549,7 @@ interface ModelProps {
   atmosphere: Atmosphere;
 }
 
-function useSceneModel({ url, timeOfDay, atmosphere }: ModelProps, receiveOnly: boolean, boost = 0) {
+function useSceneModel({ url, atmosphere }: ModelProps, receiveOnly: boolean, boost = 0) {
   const { scene } = useGLTF(assetUrl(url), assetUrl('draco/'), true, configureLoader);
   const gl = useThree(state => state.gl);
   const model = useMemo(
@@ -544,7 +580,7 @@ function useSceneModel({ url, timeOfDay, atmosphere }: ModelProps, receiveOnly: 
     if (model.reflective.length && model.reflective[0].envMap !== world.environment) {
       for (const mat of model.reflective) mat.envMap = world.environment;
     }
-    const cfg = LIGHTING_PRESETS[timeOfDay];
+    const cfg = atmosphere.lighting.value;
     const k = 1 - Math.exp(-3.8 * delta);
     for (const mat of model.textured) mat.emissiveIntensity = atmosphere.windowIntensity.value;
     fadeEmission(model.context, cfg.contextWindowEmissive, k);
@@ -665,10 +701,10 @@ function HeroTowers({
         showPin={nearby && !selectedTower && !tourActive && !buildingShowcase}
         lang={lang}
         onSelect={() => {
-          if (!isFocusedBuilding) onSelectTower(towerId);
+          if (!buildingShowcase) onSelectTower(towerId);
         }}
         onHover={(h) => {
-          if (!isFocusedBuilding) onHoverTower(h ? towerId : null);
+          if (!buildingShowcase) onHoverTower(h ? towerId : null);
         }}
       />
     );
@@ -781,10 +817,11 @@ function HeroTowerModel({
           position={towerCrown(anchor)}
           className="flex w-max flex-col items-center"
           style={{ transform: 'translate(-50%, -100%)', pointerEvents: 'none' }}
-          zIndexRange={[18, 0]}
+          zIndexRange={[23, 22]}
         >
           <button
             type="button"
+            data-tower-id={towerId}
             aria-label={`${meta.name}, ${copy.unitsCount(listings.length)}`}
             onClick={(e) => {
               e.stopPropagation();
@@ -1374,7 +1411,19 @@ function fogAtAltitude(density: number, altitude: number) {
   return THREE.MathUtils.lerp(density, THREE.MathUtils.lerp(0.000085, 0.000065, distant), overview);
 }
 
-function LightingRig({ timeOfDay, atmosphere }: { timeOfDay: TimeOfDay; atmosphere: Atmosphere }) {
+function LightingRig({ timeOfDay, atmosphere, buildingShowcase, liveRoom }: {
+  timeOfDay: TimeOfDay; atmosphere: Atmosphere;
+} & Pick<SanPedroSkylineProps, 'buildingShowcase' | 'liveRoom'>) {
+  const unit = buildingShowcase && APARTMENTS[buildingShowcase.listingId];
+  const roof = buildingShowcase?.mode !== 'tower';
+  const anchor = useMemo(() => {
+    if (!unit) return null;
+    const { mount, origin, width, depth, scale, ceiling } = unit;
+    const y = roof ? origin[1] + .5 * ceiling * scale : (mount.deck + mount.base) * .5;
+    const radius = roof ? Math.hypot(width, depth, ceiling) * scale * .56 + .35
+      : .62 * Math.hypot(mount.deck - mount.base, ...mount.shaft);
+    return { center: new THREE.Vector3(origin[0], y, origin[2]), radius };
+  }, [unit, roof]);
   const dirLight = useRef<THREE.DirectionalLight>(null);
   const fillLight = useRef<THREE.DirectionalLight>(null);
   const hemiLight = useRef<THREE.HemisphereLight>(null);
@@ -1390,13 +1439,18 @@ function LightingRig({ timeOfDay, atmosphere }: { timeOfDay: TimeOfDay; atmosphe
   const [initialDensity] = useState(() => fogAtAltitude(initial.fogDensity, camera.position.y));
 
   useFrame(({ scene, gl, clock, camera, controls }, delta) => {
-    const cfg = LIGHTING_PRESETS[timeOfDay];
-    const k = 1 - Math.exp(-2.65 * delta);
+    const desired = daylight(buildingShowcase && liveRoom ? liveRoom.minutes : SUN_TIMES[timeOfDay]);
+    const moment = atmosphere.uMoment;
+    moment.value = Math.abs(desired - moment.value) < .0002 ? desired
+      : THREE.MathUtils.damp(moment.value, desired, buildingShowcase ? 7 : 3.8, delta);
+    const cfg = atmosphere.lighting.value;
+    sampleLighting(cfg, moment.value);
+    const k = 1 - Math.exp(-(buildingShowcase ? 11 : 4.6) * delta);
     const sun = dirLight.current!;
     const fill = fillLight.current!;
     const hemi = hemiLight.current!;
     const urban = urbanLight.current!;
-    const focus = controls && 'target' in controls ? controls.target : null;
+    const focus = anchor?.center ?? (controls && 'target' in controls ? controls.target : null);
     const moving = sunOffset.distanceToSquared(cfg.sunPosition) > 0.0001;
     if (moving) sunOffset.lerp(cfg.sunPosition, k);
     if (focus instanceof THREE.Vector3) {
@@ -1405,7 +1459,7 @@ function LightingRig({ timeOfDay, atmosphere }: { timeOfDay: TimeOfDay; atmosphe
       right.crossVectors(sun.shadow.camera.up, dir).normalize();
       up.crossVectors(dir, right);
 
-      const goal = THREE.MathUtils.clamp(camera.position.distanceTo(focus) * .48, 75, 900);
+      const goal = anchor?.radius ?? THREE.MathUtils.clamp(camera.position.distanceTo(focus) * .48, 75, 900);
       // Settle at a fixed scale so tiny OrbitControls roundoff cannot cause a redraw.
       const difference = Math.abs(shadow.extent - goal);
       const d = difference < 1e-6 ? shadow.extent : !shadow.extent || difference < .001
@@ -1417,7 +1471,8 @@ function LightingRig({ timeOfDay, atmosphere }: { timeOfDay: TimeOfDay; atmosphe
         .addScaledVector(dir, Math.round(focus.dot(dir)));
       if (moving || d !== shadow.extent || !center.equals(sun.target.position)) {
         const ortho = sun.shadow.camera;
-        const reach = d + 150;
+        const wide = THREE.MathUtils.smoothstep(d, 8, 75);
+        const reach = d + THREE.MathUtils.lerp(42, 150, wide);
         sun.target.position.copy(center);
         sun.target.updateMatrixWorld();
         sun.position.copy(center).addScaledVector(dir, reach);
@@ -1427,7 +1482,9 @@ function LightingRig({ timeOfDay, atmosphere }: { timeOfDay: TimeOfDay; atmosphe
           ortho.right = ortho.top = d;
           ortho.far = 2 * reach;
           ortho.updateProjectionMatrix();
-          sun.shadow.normalBias = .04 * Math.sqrt(d / 75);
+          sun.shadow.normalBias = Math.min(.1, Math.max(.0014, texel * .54));
+          sun.shadow.bias = THREE.MathUtils.lerp(-.000023, -.00025, wide);
+          sun.shadow.radius = THREE.MathUtils.lerp(1.85, 1.25, wide);
         }
         gl.shadowMap.needsUpdate = true;
       }
@@ -1451,13 +1508,15 @@ function LightingRig({ timeOfDay, atmosphere }: { timeOfDay: TimeOfDay; atmosphe
     atmosphere.uTime.value = clock.elapsedTime;
     atmosphere.uNightFactor.value = THREE.MathUtils.lerp(atmosphere.uNightFactor.value, cfg.nightFactor, k);
     atmosphere.uSun.value.copy(sunOffset).normalize();
-    atmosphere.uDisc.value = THREE.MathUtils.lerp(atmosphere.uDisc.value, SKY_BOUNCE[timeOfDay].disc, k);
+    atmosphere.uDisc.value = moment.value < 1
+      ? THREE.MathUtils.lerp(SKY_BOUNCE.day.disc, SKY_BOUNCE.golden.disc, moment.value)
+      : SKY_BOUNCE.golden.disc * (2 - moment.value);
     atmosphere.uSunColor.value.copy(sun.color);
     atmosphere.uHorizon.value.lerp(cfg.horizon, k);
     atmosphere.uZenith.value.lerp(cfg.zenith, k);
     atmosphere.uCloud.value.lerp(cfg.cloud, k);
     atmosphere.uWater.value.lerp(cfg.water, k);
-    atmosphere.uNight.value = THREE.MathUtils.lerp(atmosphere.uNight.value, timeOfDay === 'evening' ? 1 : 0, k);
+    atmosphere.uNight.value = THREE.MathUtils.lerp(atmosphere.uNight.value, Math.max(0, moment.value - 1), k);
     if (scene.fog instanceof THREE.FogExp2) {
       scene.fog.color.lerp(cfg.fogColor, k);
       const density = fogAtAltitude(cfg.fogDensity, camera.position.y);
@@ -1468,7 +1527,7 @@ function LightingRig({ timeOfDay, atmosphere }: { timeOfDay: TimeOfDay; atmosphe
   return (
     <>
       <fogExp2 attach="fog" args={[initial.fogColor, initialDensity]} />
-      <SkyEnvironment mode={timeOfDay} />
+      <SkyEnvironment atmosphere={atmosphere} />
       <AtmosphericClouds atmosphere={atmosphere} />
       <hemisphereLight ref={hemiLight} args={[initial.hemiSky, initial.hemiGround, initial.hemiIntensity]} />
 
@@ -1561,7 +1620,8 @@ function createTour(manifest: SceneManifest) {
 
 type CameraRigProps = Pick<SanPedroSkylineProps,
   'manifest' | 'activeCamera' | 'cameraTrigger' | 'tourActive' | 'paused' | 'onTourStop' | 'onTourTimeOfDay'
-> & { buildingMode?: MapBuildingMode | null };
+  | 'buildingShowcase' | 'liveRoom' | 'reducedMotion'
+>;
 
 // Account for perspective foreshortening at the northern boundary and reserve
 // space for the masthead and controls on taller tablet screens.
@@ -1583,12 +1643,20 @@ function cityZoom(width: number, height: number) {
 }
 
 function CameraRig({
-  manifest, activeCamera, cameraTrigger, tourActive, paused, buildingMode = null, onTourStop, onTourTimeOfDay,
+  manifest, activeCamera: mapCamera, cameraTrigger, tourActive, paused, buildingShowcase = null,
+  liveRoom, reducedMotion = false, onTourStop, onTourTimeOfDay,
 }: CameraRigProps) {
   const { camera, size } = useThree();
   const fit = useMemo(() => cityZoom(size.width, size.height), [size.width, size.height]);
+  const buildingMode = buildingShowcase?.mode ?? null;
+  const unit = buildingShowcase ? APARTMENTS[buildingShowcase.listingId] : undefined;
+  const tower = buildingMode === 'tower';
+  const activeCamera = useMemo(() => unit
+    ? buildingCamera(unit, tower, size.width / size.height, CAMERA_FOV) : mapCamera,
+    [unit, tower, size.width, size.height, mapCamera]);
   const [initialTarget] = useState(() => activeCamera.target);
   const controlsRef = useRef<React.ComponentRef<typeof OrbitControls>>(null);
+  const firstPerson = useBuildingCamera(controlsRef, buildingShowcase, unit, activeCamera, liveRoom, reducedMotion, CAMERA_FOV);
   const tour = useMemo(() => createTour(manifest), [manifest]);
   const motion = useMemo(() => ({
     preset: true,
@@ -1644,6 +1712,10 @@ function CameraRig({
 
   React.useLayoutEffect(() => {
     if (motion.playing) return;
+    if (buildingMode === 'first-person') {
+      motion.nudging = motion.preset = false;
+      return;
+    }
     if (activeCamera.target.every((value, i) => value === municipio.target[i])) {
       glideToCity(activeCamera);
       return;
@@ -1651,17 +1723,18 @@ function CameraRig({
     const controls = controlsRef.current;
     if (controls) {
       // Keep wide orbit bounds while gliding so OrbitControls never clamps/teleports on frame 1.
-      controls.minDistance = 6.5;
+      controls.minDistance = .001;
       controls.maxDistance = 3400;
     }
     motion.nudging = false;
     motion.position.fromArray(activeCamera.position);
     motion.target.fromArray(activeCamera.target);
     motion.preset = true;
-  }, [motion, activeCamera, cameraTrigger, glideToCity]);
+  }, [motion, activeCamera, cameraTrigger, glideToCity, buildingMode]);
 
   useEffect(() => {
     const onNudge = (ev: Event) => {
+      if (buildingModeRef.current) return;
       const controls = controlsRef.current;
       if (!controls) return;
       const detail = (ev as CustomEvent<{ action?: string } | string>).detail;
@@ -1726,8 +1799,8 @@ function CameraRig({
     if (paused || buildingMode) keysRef.current.clear();
   }, [paused, buildingMode]);
   // Preserve full 24-bit depth precision (near=1.0) across the city map; tighten near only in close rooftop cutaway.
-  useEffect(() => {
-    const nextNear = buildingMode === 'cutaway' ? 0.45 : 1.0;
+  React.useLayoutEffect(() => {
+    const nextNear = buildingMode === 'first-person' ? .12 : buildingMode === 'cutaway' ? .45 : 1;
     if (camera.near !== nextNear) {
       camera.near = nextNear;
       camera.updateProjectionMatrix();
@@ -1773,7 +1846,7 @@ function CameraRig({
 
   useFrame((_, delta) => {
     const controls = controlsRef.current;
-    if (!controls) return;
+    if (!controls || firstPerson.current) return;
     // Drive the always-visible rotating North compass rose (points toward true North / Loma Larga on screen).
     camera.getWorldDirection(compassDir);
     if (compassDir.x * compassDir.x + compassDir.z * compassDir.z > 1e-6) {
@@ -1863,12 +1936,15 @@ function CameraRig({
       return;
     }
     if (!motion.preset) return;
-    const k = 1 - Math.exp(-3.4 * delta);
+    const k = reducedMotion ? 1 : 1 - Math.exp(-3.8 * delta);
     camera.position.lerp(motion.position, k);
     controls.target.lerp(motion.target, k);
     controls.update();
-    if (camera.position.distanceTo(motion.position) < 0.35 &&
-        controls.target.distanceTo(motion.target) < 0.25) {
+    if (camera.position.distanceTo(motion.position) < .025 &&
+        controls.target.distanceTo(motion.target) < .025) {
+      camera.position.copy(motion.position);
+      controls.target.copy(motion.target);
+      controls.update();
       motion.preset = false;
       const bm = buildingModeRef.current;
       controls.minDistance = bm === 'cutaway' ? 6.5 : bm === 'tower' ? 14 : 12;
@@ -1891,7 +1967,7 @@ function CameraRig({
     if (!controls) return;
     controls.mouseButtons.LEFT = mouseButtons.LEFT;
     controls.mouseButtons.RIGHT = mouseButtons.RIGHT;
-    if (!motion.preset) {
+    if (!motion.preset && !firstPerson.current) {
       controls.minDistance = buildingMode === 'cutaway' ? 6.5 : buildingMode === 'tower' ? 14 : 12;
       controls.maxDistance = buildingMode === 'cutaway' ? 56 : buildingMode === 'tower' ? 130 : 3400;
     }
@@ -1908,6 +1984,7 @@ function CameraRig({
       zoomSpeed={1.15}
       rotateSpeed={0.85}
       enableRotate
+      enablePan={!buildingMode}
       mouseButtons={mouseButtons}
       target={initialTarget}
       maxPolarAngle={ORBIT_CEILING}
@@ -1968,7 +2045,7 @@ function StreetCasters({ children }: React.PropsWithChildren) {
   const group = useRef<THREE.Group>(null);
   useFrame(({ gl, camera, controls }) => {
     const focus = controls && 'target' in controls ? controls.target : null;
-    const near = focus instanceof THREE.Vector3 && camera.position.distanceTo(focus) < 220;
+    const near = camera.near >= 1 && focus instanceof THREE.Vector3 && camera.position.distanceTo(focus) < 220;
     group.current?.traverse(mesh => {
       if (!(mesh instanceof THREE.InstancedMesh)) return;
       const vehicle = /^(Sedans|SUVs|Coupes|Vans|Golf carts)$/.test(mesh.name);
@@ -2163,7 +2240,7 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
   onSelectLaM,
   buildingShowcase = null,
   hoveredBuildingFloorId = null,
-  activeBuildingRoomId = null,
+  liveRoom,
   hoveredBuildingRoomId = null,
   reducedMotion = false,
   onHoverBuildingFloor,
@@ -2172,11 +2249,16 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
   onSelectBuildingRoom,
 }) => {
   const [atmosphere] = useState(() => createAtmosphere(timeOfDay));
-  const [initialPosition] = useState(() => activeCamera.position);
+  const [initialPosition] = useState(() => buildingShowcase
+    ? buildingCamera(APARTMENTS[buildingShowcase.listingId], buildingShowcase.mode === 'tower',
+        window.innerWidth / window.innerHeight, CAMERA_FOV).position
+    : activeCamera.position);
   const [contextLost, setContextLost] = useState(false);
   const [warmedUp, setWarmedUp] = useState(false);
   const terrain = useRef<THREE.Group>(null);
   const lighting = LIGHTING_PRESETS[timeOfDay];
+  const roomScale = buildingShowcase && buildingShowcase.mode !== 'tower'
+    ? APARTMENTS[buildingShowcase.listingId].scale : 0;
   const googleTilesActive = Boolean(useGoogleTiles && googleMapsApiKey);
   const [{ masks, supersededPerimeterNodes }, setSatelliteMasks] = useState<SatelliteMasks>({ masks: [] });
   const modelProps = { timeOfDay, atmosphere };
@@ -2229,11 +2311,14 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
         cameraTrigger={cameraTrigger}
         tourActive={tourActive}
         paused={paused}
-        buildingMode={buildingShowcase?.mode ?? null}
+        buildingShowcase={buildingShowcase}
+        liveRoom={liveRoom}
+        reducedMotion={reducedMotion}
         onTourStop={onTourStop}
         onTourTimeOfDay={onTourTimeOfDay}
       />
-      <LightingRig timeOfDay={timeOfDay} atmosphere={atmosphere} />
+      <LightingRig timeOfDay={timeOfDay} atmosphere={atmosphere}
+        buildingShowcase={buildingShowcase} liveRoom={liveRoom} />
 
       <Suspense fallback={null}>
         {googleTilesActive && googleMapsApiKey ? (
@@ -2268,13 +2353,13 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
           onHoverTower={onHoverTower}
         />
 
-        {buildingShowcase?.towerId === 'torre-arbol' && (
+        {buildingShowcase && liveRoom && (
           <OptionalLayer>
-            <TorreArbolBuildingExperience3D
+            <TowerBuildingExperience3D
               showcase={buildingShowcase}
               lang={lang}
               hoveredFloorId={hoveredBuildingFloorId}
-              activeRoomId={activeBuildingRoomId}
+              liveRoom={liveRoom}
               hoveredRoomId={hoveredBuildingRoomId}
               reducedMotion={reducedMotion}
               onHoverFloor={(id) => onHoverBuildingFloor?.(id)}
@@ -2359,16 +2444,18 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
       </Suspense>
 
       <EffectComposer multisampling={0}>
-        {/* The performance preset overrides explicit samples with 8/4. Keep 6/4 on dense views. */}
-        <N8AO ref={configureSceneDepth} halfRes aoRadius={5.5} distanceFalloff={1.3} intensity={1.75}
-          aoSamples={6} denoiseSamples={4} color="#181f2c" />
+        {/* Keep contact occlusion at furniture scale when the camera dives inside. */}
+        <N8AO ref={configureSceneDepth} halfRes
+          aoRadius={roomScale ? roomScale * .76 : buildingShowcase ? 1.15 : 5.5}
+          distanceFalloff={roomScale ? .72 : 1.3} intensity={roomScale ? 1.32 : 1.65}
+          aoSamples={roomScale ? 10 : 6} denoiseSamples={4} color="#181f2c" />
         <Bloom
-          intensity={lighting.bloomIntensity}
+          intensity={roomScale ? lighting.bloomIntensity * .78 : lighting.bloomIntensity}
           luminanceThreshold={1.05}
           luminanceSmoothing={0.12}
           mipmapBlur
         />
-        <HueSaturation saturation={0.11} />
+        <HueSaturation saturation={roomScale ? -.015 : .025} />
         {/* The composer renders linear HDR and takes over tone mapping from WebGLRenderer. */}
         <ToneMapping mode={ToneMappingMode.AGX} />
         <Vignette eskil={false} offset={0.23} darkness={timeOfDay === 'evening' ? 0.23 : 0.16} />

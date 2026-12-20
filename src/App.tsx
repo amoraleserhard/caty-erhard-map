@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   CuratedHouseListing,
+  HERO_TOWERS,
   Language,
   PropertyListing,
   TimeOfDay,
@@ -37,26 +38,21 @@ import {
 import { loadContact, ZoneMatchModal } from './components/quiz/ZoneMatchModal';
 import { ControlDock, type MapPanel } from './components/hud/ControlDock';
 import { ShortlistBar } from './components/hud/ShortlistBar';
-import { MapBuildingShowcaseHud } from './components/hud/MapBuildingShowcaseHud';
 import { CatyLandingPage, LandingMapTarget } from './components/landing/CatyLandingPage';
-import {
-  ARBOL_CUTAWAY_CAMERA,
-  ARBOL_EXTERIOR_CAMERA,
-  MapBuildingMode,
-  MapBuildingShowcaseState,
-  ShowcaseFloorBand,
-} from './data/omnyaShowcase';
+import { SUN_TIMES, type LiveRoomControls, type MapBuildingShowcaseState } from './data/omnyaShowcase';
 import { VideoGalleryView } from './components/videos/VideoGalleryView';
 import { PrintableDossier, PrintableProperty } from './components/print/PrintableDossier';
 import {
   Currency,
-  formatCurrencyPrice,
   loadShortlist,
   parseInitialDeepLink,
   saveShortlist,
   syncBrowserUrl,
 } from './utils/propertyHelpers';
 
+const MapBuildingShowcaseHud = lazy(() =>
+  import('./components/hud/MapBuildingShowcaseHud').then(m => ({ default: m.MapBuildingShowcaseHud }))
+);
 const AmetriaListingsLayer3D = lazy(() =>
   import('./components/scene/AmetriaListingsLayer3D').then(m => ({ default: m.AmetriaListingsLayer3D }))
 );
@@ -221,7 +217,7 @@ export const App: React.FC = () => {
   const [buildingShowcase, setBuildingShowcase] = useState<MapBuildingShowcaseState | null>(null);
   const [hoveredBuildingFloorId, setHoveredBuildingFloorId] = useState<string | null>(null);
   const [hoveredBuildingRoomId, setHoveredBuildingRoomId] = useState<string | null>(null);
-  const [activeBuildingRoomId, setActiveBuildingRoomId] = useState<string | null>(null);
+  const [liveRoom] = useState<LiveRoomControls>(() => ({ minutes: SUN_TIMES.golden }));
   const [reducedMotion, setReducedMotion] = useState(() =>
     typeof window !== 'undefined'
       ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -292,16 +288,13 @@ export const App: React.FC = () => {
   }, [portraitQuery]);
   const cityCamera = portrait ? portraitCity : municipio;
   const activeCamera = useMemo<CameraPreset>(() => {
-    if (buildingShowcase?.towerId === 'torre-arbol') {
-      return buildingShowcase.mode === 'cutaway' ? ARBOL_CUTAWAY_CAMERA : ARBOL_EXTERIOR_CAMERA;
-    }
     const target = property ?? preview;
-    if (target && 'worldPos' in target) {
+    if (target && 'worldPos' in target && !target.houseId) {
       const [x, y, z] = target.worldPos;
       return { position: [x + 46, y + 77, z - 112], target: [x, y, z] };
     }
     const scene = manifest ?? FALLBACK_MANIFEST;
-    const tower = selectedTower ?? target?.towerId;
+    const tower = selectedTower ?? (target && 'towerId' in target ? target.towerId : null);
     if (tower) {
       const anchor = scene.towers[tower];
       return { position: anchor.cameraPosition, target: anchor.cameraTarget };
@@ -318,7 +311,7 @@ export const App: React.FC = () => {
     if (activePreset === 'lomaLarga') return lomaLargaCity;
     if (activePreset === 'huasteca') return huastecaCity;
     return activePreset === 'municipio' ? cityCamera : scene.cameraPresets[activePreset ?? 'overview'];
-  }, [buildingShowcase, manifest, selectedTower, cityFocus, zoneReveal, activePreset, property, preview, cityCamera]);
+  }, [manifest, selectedTower, cityFocus, zoneReveal, activePreset, property, preview, cityCamera]);
   const [cameraTrigger, setCameraTrigger] = useState(0);
   const [showTraffic, setShowTraffic] = useState(true);
   const [tourActive, setTourActive] = useState(false);
@@ -346,9 +339,9 @@ export const App: React.FC = () => {
   // Keep shareable URL cleanly updated whenever the active property or language changes.
   useEffect(() => {
     const activePropId =
-      view === 'map' ? selectedUnitId : view === 'landing' ? highlightedHouseId : null;
+      view === 'map' ? buildingShowcase?.listingId ?? selectedUnitId : view === 'landing' ? highlightedHouseId : null;
     syncBrowserUrl(activePropId, lang, view, cityFocus?.zone.zone);
-  }, [view, selectedTower, selectedUnitId, highlightedHouseId, lang, cityFocus]);
+  }, [view, buildingShowcase?.listingId, selectedUnitId, highlightedHouseId, lang, cityFocus]);
 
   // Clear printable dossier after print dialog closes.
   useEffect(() => {
@@ -367,7 +360,6 @@ export const App: React.FC = () => {
       setBuildingShowcase(null);
       setHoveredBuildingFloorId(null);
       setHoveredBuildingRoomId(null);
-      setActiveBuildingRoomId(null);
     }
   }, [view, shouldMountScene]);
 
@@ -502,7 +494,17 @@ export const App: React.FC = () => {
     }
   };
 
-  const openTorreArbolShowcase = useCallback((initialMode: MapBuildingMode = 'tower') => {
+  const clearBuildingHover = useCallback(() => {
+    setHoveredBuildingFloorId(null);
+    setHoveredBuildingRoomId(null);
+  }, []);
+
+  const openBuilding = useCallback((
+    towerId: TowerId, unitId?: string, mode: 'tower' | 'cutaway' = 'tower', roomId?: string
+  ) => {
+    const units = getListingsForTower(towerId);
+    const listing = units.find(u => u.id === unitId) ?? units[0];
+    if (!listing) return;
     setPanel(null);
     setPreview(null);
     setZoneReveal(null);
@@ -512,102 +514,53 @@ export const App: React.FC = () => {
     setSelectedUnitId(null);
     setHoveredTower(null);
     setActivePreset(null);
-    setHoveredBuildingFloorId(null);
-    setHoveredBuildingRoomId(null);
-    setActiveBuildingRoomId(null);
-    setBuildingShowcase({
-      towerId: 'torre-arbol',
-      mode: initialMode,
-      roofLifted: initialMode === 'cutaway',
-    });
-    setCameraTrigger((n) => n + 1);
-  }, []);
+    clearBuildingHover();
+    liveRoom.minutes = SUN_TIMES[timeOfDay];
+    const base = { towerId, listingId: listing.id };
+    setBuildingShowcase(roomId
+      ? { ...base, mode: 'first-person', roomId, roofLifted: false }
+      : { ...base, mode, roofLifted: mode === 'cutaway' });
+  }, [clearBuildingHover, liveRoom, timeOfDay]);
 
   const handleCloseMapBuildingShowcase = useCallback(() => {
     setBuildingShowcase(null);
-    setHoveredBuildingFloorId(null);
-    setHoveredBuildingRoomId(null);
-    setActiveBuildingRoomId(null);
+    clearBuildingHover();
     setActivePreset('overview');
-    setCameraTrigger((n) => n + 1);
-  }, []);
+    setCameraTrigger(n => n + 1);
+  }, [clearBuildingHover]);
 
-  const handleBuildingShowcaseMode = useCallback((nextMode: MapBuildingMode) => {
-    setHoveredBuildingFloorId(null);
-    setHoveredBuildingRoomId(null);
-    setActiveBuildingRoomId(null);
-    setBuildingShowcase((prev) =>
-      prev
-        ? { ...prev, mode: nextMode, roofLifted: nextMode === 'cutaway' }
-        : { towerId: 'torre-arbol', mode: nextMode, roofLifted: nextMode === 'cutaway' }
-    );
-    setCameraTrigger((n) => n + 1);
-  }, []);
+  const handleBuildingMode = useCallback((mode: 'tower' | 'cutaway', listingId?: string) => {
+    clearBuildingHover();
+    setBuildingShowcase(prev => prev && ({
+      towerId: prev.towerId, listingId: listingId ?? prev.listingId, mode, roofLifted: mode === 'cutaway',
+    }));
+  }, [clearBuildingHover]);
+
+  const handleSelectRoom = useCallback((roomId: string) => {
+    clearBuildingHover();
+    setBuildingShowcase(prev => prev && ({ ...prev, mode: 'first-person', roomId, roofLifted: false }));
+  }, [clearBuildingHover]);
 
   const handleToggleBuildingRoof = useCallback(() => {
-    setBuildingShowcase((prev) => (prev ? { ...prev, roofLifted: !prev.roofLifted } : null));
+    setBuildingShowcase(prev => prev?.mode === 'cutaway' ? { ...prev, roofLifted: !prev.roofLifted } : prev);
   }, []);
 
-  const handleActivateBuildingFloor = useCallback((band: ShowcaseFloorBand) => {
-    setHoveredBuildingFloorId(null);
-    if (band.action.kind === 'room') {
-      const roomId = band.action.roomId;
-      setBuildingShowcase((prev) =>
-        prev ? { ...prev, mode: 'cutaway', roofLifted: true } : { towerId: 'torre-arbol', mode: 'cutaway', roofLifted: true }
-      );
-      setActiveBuildingRoomId(roomId);
-      setCameraTrigger((n) => n + 1);
-      return;
-    }
-    handleBuildingShowcaseMode('cutaway');
-  }, [handleBuildingShowcaseMode]);
-
-  const handleOpenTorreArbolDetails = useCallback(() => {
-    setBuildingShowcase(null);
-    setHoveredBuildingFloorId(null);
-    setHoveredBuildingRoomId(null);
-    setActiveBuildingRoomId(null);
-    handleSelectTower('torre-arbol', 'torre-arbol-penthouse');
-  }, [handleSelectTower]);
-
-  const handleOpenBuildingShowcaseFromDrawer = useCallback(() => {
-    openTorreArbolShowcase('cutaway');
-  }, [openTorreArbolShowcase]);
-
-  const torreArbolPriceLabel = useMemo(() => {
-    const units = getListingsForTower('torre-arbol');
-    const unit = units.find((u) => u.id === 'torre-arbol-penthouse') ?? units[0];
-    return unit
-      ? `${unit.operation === 'sale' ? t(lang).forSale : t(lang).forRent} · ${formatCurrencyPrice(unit.priceMxn, unit.operation, currency, lang)}`
-      : undefined;
-  }, [currency, lang]);
-
   const handleMapTower = (towerId: TowerId) => {
-    if (towerId === 'torre-arbol') {
-      openTorreArbolShowcase();
-      return;
-    }
-    if (preview && 'towerId' in preview && preview.towerId === towerId) {
-      handleDetails(preview);
-      return;
-    }
-    const match = getListingsForTower(towerId).find(unit => !showProperties || matchesFilter(unit, propertyFilter));
-    if (match) handleSelectTower(towerId, match.id);
+    if (buildingShowcase) return;
+    const match = preview && 'towerId' in preview && preview.towerId === towerId ? preview :
+      getListingsForTower(towerId).find(unit => !showProperties || matchesFilter(unit, propertyFilter));
+    if (match) openBuilding(towerId, match.id);
   };
 
   const handleLandmark = useCallback((landmark: Landmark) => {
-    const tower = landmark.linkedTowerId;
-    if (tower === 'torre-arbol') {
-      openTorreArbolShowcase();
-      return;
-    }
-    if (tower === 'punto-central') {
-      handleSelectTower(tower);
+    const tower = Object.values(HERO_TOWERS).find(item => item.id === landmark.linkedTowerId);
+    if (tower) {
+      openBuilding(tower.id);
       return;
     }
     const zone = zones.find(z => z.zone === landmark.zone);
     if (zone) handleFocus({ zone, landmark });
-  }, [handleFocus, handleSelectTower, openTorreArbolShowcase]);
+  }, [handleFocus, openBuilding]);
 
   const handleSelectCrossing = useCallback((crossing: SanPedroCrossing) => {
     const zone = zones.find(z => z.zone === crossing.zone) ?? zones[0];
@@ -692,7 +645,11 @@ export const App: React.FC = () => {
     (target?: LandingMapTarget) => {
       setShouldMountScene(true);
       if (target && 'tower' in target) {
-        handleSelectTower(target.tower, target.unitId);
+        if (target.showcase || target.roomId) {
+          openBuilding(target.tower, target.unitId, 'tower', target.roomId);
+        } else {
+          handleSelectTower(target.tower, target.unitId);
+        }
       } else if (target && 'zone' in target) {
         handleFocus({ zone: target.zone });
       } else {
@@ -700,7 +657,7 @@ export const App: React.FC = () => {
       }
       setView('map');
     },
-    [handleFocus, handleSelectTower, handleSelectPreset]
+    [handleFocus, handleSelectTower, handleSelectPreset, openBuilding]
   );
 
   const onJumpToSchool = useCallback((school: Landmark) => {
@@ -868,7 +825,7 @@ export const App: React.FC = () => {
                   tourActive={tourActive}
                   useGoogleTiles={useGoogleTiles}
                   googleMapsApiKey={GOOGLE_MAPS_API_KEY}
-                  paused={tour3DActive || Boolean(activeBuildingRoomId)}
+                  paused={tour3DActive}
                   lang={lang}
                   onSelectTower={handleMapTower}
                   onHoverTower={setHoveredTower}
@@ -887,13 +844,13 @@ export const App: React.FC = () => {
                   }
                   buildingShowcase={buildingShowcase}
                   hoveredBuildingFloorId={hoveredBuildingFloorId}
-                  activeBuildingRoomId={activeBuildingRoomId}
+                  liveRoom={liveRoom}
                   hoveredBuildingRoomId={hoveredBuildingRoomId}
                   reducedMotion={reducedMotion}
                   onHoverBuildingFloor={setHoveredBuildingFloorId}
-                  onActivateBuildingFloor={handleActivateBuildingFloor}
+                  onActivateBuildingFloor={id => handleBuildingMode('cutaway', id)}
                   onHoverBuildingRoom={setHoveredBuildingRoomId}
-                  onSelectBuildingRoom={setActiveBuildingRoomId}
+                  onSelectBuildingRoom={handleSelectRoom}
                 />
               </Suspense>
             )}
@@ -1036,9 +993,7 @@ export const App: React.FC = () => {
                 onToggleShortlist={handleToggleShortlist}
                 onUnitChange={setSelectedUnitId}
                 onTour3DActiveChange={setTour3DActive}
-                onOpenBuildingShowcase={
-                  selectedTower === 'torre-arbol' ? handleOpenBuildingShowcaseFromDrawer : undefined
-                }
+                onOpenBuildingShowcase={unitId => openBuilding(selectedTower, unitId, 'cutaway')}
                 onPrintDossier={handlePrintDossier}
                 onClose={handleCloseDrawer}
                 onOpenLightbox={(photos, index, title) =>
@@ -1075,36 +1030,38 @@ export const App: React.FC = () => {
           <Suspense fallback={null}>
             <HouseWalkthroughModal
               house={activeHouseVideo}
+              reducedMotion={reducedMotion}
+              onOpenLightbox={(photos, index, title) => setLightbox({ photos, index, title })}
               lang={lang}
               onClose={() => setActiveHouseVideo(null)}
             />
           </Suspense>
         )}
 
-        {/* Floating HUD over the LIVE 3D Torre Árbol building & rooftop penthouse cutaway */}
-        {view === 'map' && buildingShowcase && (
-          <MapBuildingShowcaseHud
-            showcase={buildingShowcase}
-            lang={lang}
-            priceLabel={torreArbolPriceLabel}
-            timeOfDay={timeOfDay}
-            hoveredFloorId={hoveredBuildingFloorId}
-            hoveredRoomId={hoveredBuildingRoomId}
-            activeRoomId={activeBuildingRoomId}
-            reducedMotion={reducedMotion}
-            onChangeMode={handleBuildingShowcaseMode}
-            onToggleRoof={handleToggleBuildingRoof}
-            onChangeTimeOfDay={setTimeOfDay}
-            onActivateFloor={handleActivateBuildingFloor}
-            onHoverRoom={setHoveredBuildingRoomId}
-            onSelectRoom={setActiveBuildingRoomId}
-            onCloseRoom={() => setActiveBuildingRoomId(null)}
-            onOpenDetails={handleOpenTorreArbolDetails}
-            onBackToMap={handleCloseMapBuildingShowcase}
-            onOpenLightbox={(photos, index, title) =>
-              setLightbox({ photos, index, title })
-            }
-          />
+        {view === 'map' && buildingShowcase && !sceneFailed && (
+          <Suspense fallback={null}>
+            <MapBuildingShowcaseHud
+              showcase={buildingShowcase}
+              lang={lang}
+              currency={currency}
+              liveRoom={liveRoom}
+              hoveredFloorId={hoveredBuildingFloorId}
+              hoveredRoomId={hoveredBuildingRoomId}
+              reducedMotion={reducedMotion}
+              onChangeMode={handleBuildingMode}
+              onToggleRoof={handleToggleBuildingRoof}
+              onChangeTimeOfDay={setTimeOfDay}
+              onHoverRoom={setHoveredBuildingRoomId}
+              onSelectRoom={handleSelectRoom}
+              onOpenDetails={() => {
+                setBuildingShowcase(null);
+                clearBuildingHover();
+                handleSelectTower(buildingShowcase.towerId, buildingShowcase.listingId);
+              }}
+              onBackToMap={handleCloseMapBuildingShowcase}
+              onOpenLightbox={(photos, index, title) => setLightbox({ photos, index, title })}
+            />
+          </Suspense>
         )}
 
         {/* Caty Erhard landing page, layered over the warming 3D map */}

@@ -16,7 +16,6 @@ import {
   TOWER_FLOOR_BANDS,
 } from '../../data/omnyaShowcase';
 import { whatsapp } from './LeadConversionBlocks';
-import { RoomWalkthroughModal } from './RoomWalkthroughModal';
 import type { LandingMapTarget } from './CatyLandingPage';
 
 export type ShowcaseMode = 'tower' | 'cutaway';
@@ -25,7 +24,6 @@ interface TowerShowcaseHeroProps {
   lang: Language;
   open: boolean;
   onEnterMap: (target?: LandingMapTarget) => void;
-  onOpenLightbox?: (photos: string[], index: number, title: string) => void;
   onSceneReady?: () => void;
 }
 
@@ -36,7 +34,6 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
   lang,
   open,
   onEnterMap,
-  onOpenLightbox,
   onSceneReady,
 }) => {
   const copy = landingT(lang);
@@ -47,7 +44,6 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const mediaBoxRef = useRef<HTMLDivElement | null>(null);
-  const lastRoomTriggerRef = useRef<HTMLElement | null>(null);
   const readyFiredRef = useRef(false);
 
   const [heroLoaded, setHeroLoaded] = useState(false);
@@ -56,7 +52,6 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
   const [hoveredFloorId, setHoveredFloorId] = useState<string | null>(null);
   const [tappedFloorId, setTappedFloorId] = useState<string | null>(null);
   const [hoveredRoomId, setHoveredRoomId] = useState<string | null>(null);
-  const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
   const [reducedMotion, setReducedMotion] = useState(() =>
     typeof window !== 'undefined'
       ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -81,7 +76,6 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
 
   useEffect(() => {
     if (!open) {
-      setActiveRoomId(null);
       setHoveredRoomId(null);
       setHoveredFloorId(null);
       setTappedFloorId(null);
@@ -106,14 +100,14 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
   // Subtle mouse parallax on desktop hero & cutaway plates (zero React re-renders)
   const handleStagePointerMove = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
-      if (isCompact || reducedMotion || activeRoomId !== null || !mediaBoxRef.current) return;
+      if (isCompact || reducedMotion || !mediaBoxRef.current) return;
       const rect = e.currentTarget.getBoundingClientRect();
       const nx = ((e.clientX - rect.left) / Math.max(rect.width, 1) - 0.5) * 2;
       const ny = ((e.clientY - rect.top) / Math.max(rect.height, 1) - 0.5) * 2;
       mediaBoxRef.current.style.setProperty('--px', `${(-nx * 1.1).toFixed(2)}%`);
       mediaBoxRef.current.style.setProperty('--py', `${(-ny * 0.85).toFixed(2)}%`);
     },
-    [isCompact, reducedMotion, activeRoomId]
+    [isCompact, reducedMotion]
   );
 
   const handleStagePointerLeave = useCallback(() => {
@@ -159,7 +153,6 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
     const focusFromOverlay =
       activeEl instanceof HTMLElement && Boolean(activeEl.closest('.omnya-interactive-layer'));
     setMode(nextMode);
-    setActiveRoomId(null);
     setHoveredRoomId(null);
     setHoveredFloorId(null);
     setTappedFloorId(null);
@@ -174,18 +167,9 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
   }, []);
 
   const handleOpenRoom = useCallback((roomId: string) => {
-    if (document.activeElement instanceof HTMLElement) {
-      lastRoomTriggerRef.current = document.activeElement;
-    }
-    setMode('cutaway');
     setHoveredRoomId(null);
-    setActiveRoomId(roomId);
-  }, []);
-
-  const handleCloseRoom = useCallback(() => {
-    setActiveRoomId(null);
-    requestAnimationFrame(() => lastRoomTriggerRef.current?.focus({ preventScroll: true }));
-  }, []);
+    onEnterMap({ tower: 'torre-arbol', roomId });
+  }, [onEnterMap]);
 
   const handleFloorActivate = useCallback(
     (floor: ShowcaseFloorBand, fromCard = false) => {
@@ -215,7 +199,6 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
         data-mode={mode}
         data-roof-open={mode === 'cutaway' && roofLifted}
         data-scene-ready={heroLoaded}
-        data-modal-open={activeRoomId !== null}
       >
         {/* Top Floating Architectural Bar */}
         <div className="showcase-top-bar">
@@ -428,7 +411,7 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
                         className="showcase-circle-pin omnya-pin"
                         data-pin={room.badge}
                         data-room-badge={room.badge}
-                        data-active={activeRoomId === room.id}
+                        data-active={hoveredRoomId === room.id}
                         tabIndex={roofLifted ? 0 : -1}
                         aria-hidden={!roofLifted}
                         aria-label={`${room.badge} · ${room.label[lang]}`}
@@ -486,7 +469,7 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
                         <span>
                           {hoveredRoom.videoUrl
                             ? lang === 'es'
-                              ? 'Clic para entrar al recorrido en video'
+                              ? 'Entrar a la vista 360°'
                               : 'Click to enter architectural film'
                             : copy.showcaseClickToOpen}
                         </span>
@@ -588,7 +571,7 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
                 aria-label={copy.showcaseRoomsAria}
               >
                 {SHOWCASE_ROOMS.map((room) => {
-                  const active = activeRoomId === room.id;
+                  const active = hoveredRoomId === room.id;
                   return (
                     <button
                       key={room.id}
@@ -608,17 +591,6 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
           )}
         </div>
 
-        <RoomWalkthroughModal
-          activeRoomId={activeRoomId}
-          listing={listing}
-          lang={lang}
-          isCompact={isCompact}
-          reducedMotion={reducedMotion}
-          inertSelector=".landing"
-          onSelectRoom={setActiveRoomId}
-          onClose={handleCloseRoom}
-          onOpenLightbox={onOpenLightbox}
-        />
       </div>
     </section>
   );

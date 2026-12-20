@@ -16,7 +16,9 @@ interface Props {
   onSelect: (listing: AmetriaListing) => void;
 }
 
-const pins = listings.map(property => {
+// Curated houses are photo-only. The separate consent registry owns any
+// future public 3D placement, including its approved map coordinates.
+const pins = listings.filter(property => !property.houseId).map(property => {
   const [x, y, z] = property.worldPos;
   const price = property.priceAmount
     ? '$' + property.priceAmount.toLocaleString('es-MX', { notation: 'compact', maximumFractionDigits: 2 })

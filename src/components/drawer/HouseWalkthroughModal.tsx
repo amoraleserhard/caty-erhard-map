@@ -1,105 +1,51 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, ChevronLeft, ChevronRight, X } from 'lucide-react';
-import { CATY_CONTACT, CuratedHouseListing, Language } from '../../data/listings';
-import { t } from '../../data/i18n';
+import { useMemo, useState } from 'react';
+import type { CuratedHouseListing, Language } from '../../data/listings';
+import type { RoomMedia } from '../../data/omnyaShowcase';
+import { RoomWalkthroughModal } from '../landing/RoomWalkthroughModal';
 
 interface HouseWalkthroughModalProps {
   house: CuratedHouseListing;
   lang: Language;
+  reducedMotion: boolean;
   onClose: () => void;
+  onOpenLightbox: (photos: string[], index: number, title: string) => void;
 }
 
-const withBase = (p: string) => (/^https?:\/\//.test(p) ? p : `${import.meta.env.BASE_URL}${p.replace(/^\/+/, '')}`);
-
-export const HouseWalkthroughModal: React.FC<HouseWalkthroughModalProps> = ({
-  house,
-  lang,
-  onClose,
-}) => {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const [videoFailed, setVideoFailed] = useState(false);
-  const [slideIdx, setSlideIdx] = useState(0);
-  const copy = t(lang);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (dialog && !dialog.open) dialog.showModal();
-  }, []);
-
-  useEffect(() => {
-    if (!videoFailed || house.photos.length <= 1) return;
-    const id = window.setInterval(() => {
-      setSlideIdx((i) => (i + 1) % house.photos.length);
-    }, 4000);
-    return () => window.clearInterval(id);
-  }, [videoFailed, house.photos.length]);
-
-  const waHref = `https://wa.me/${CATY_CONTACT.whatsappDigits}?text=${encodeURIComponent(
-    copy.whatsappPrefill(house.title[lang], house.ebId)
-  )}`;
-
-  return (
-    <dialog
-      ref={dialogRef}
-      className="lightbox house-video-modal"
-      aria-label={house.title[lang]}
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <header>
-        <h2>{house.title[lang]}</h2>
-        <span>{house.ebId} · {copy.walkthroughVideoTag}</span>
-        <button type="button" onClick={onClose} aria-label={copy.close}>
-          <X size={22} />
-        </button>
-      </header>
-
-      <div className="house-video-stage">
-        {house.walkthroughVideoUrl && !videoFailed ? (
-          <video
-            src={withBase(house.walkthroughVideoUrl)}
-            poster={house.photos[0] ? withBase(house.photos[0]) : undefined}
-            controls
-            autoPlay
-            muted
-            loop
-            playsInline
-            preload="metadata"
-            onError={() => setVideoFailed(true)}
-          />
-        ) : (
-          <div style={{ position: 'relative', width: '100%', height: '100%', display: 'grid', placeItems: 'center' }}>
-            <img
-              src={withBase(house.photos[slideIdx] || house.photos[0])}
-              alt={house.title[lang]}
-              style={{ maxWidth: '100%', maxHeight: '72vh', objectFit: 'contain', borderRadius: 4 }}
-            />
-            {house.photos.length > 1 && (
-              <div style={{ position: 'absolute', bottom: 16, display: 'flex', gap: 10, alignItems: 'center', background: 'rgba(31,42,68,0.82)', color: '#F7F3EC', padding: '6px 14px', borderRadius: 999 }}>
-                <button type="button" aria-label="Anterior" onClick={() => setSlideIdx((i) => (i - 1 + house.photos.length) % house.photos.length)}>
-                  <ChevronLeft size={16} />
-                </button>
-                <span style={{ fontSize: 12, fontWeight: 500 }}>{slideIdx + 1} / {house.photos.length}</span>
-                <button type="button" aria-label="Siguiente" onClick={() => setSlideIdx((i) => (i + 1) % house.photos.length)}>
-                  <ChevronRight size={16} />
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-
-      <footer className="house-video-foot">
-        <p>{copy.walkthroughDisclaimer}</p>
-        <a href={waHref} target="_blank" rel="noreferrer">
-          {copy.scheduleVisit} <ArrowUpRight size={15} />
-        </a>
-      </footer>
-    </dialog>
-  );
+// Numbering follows the six individual listing photographs. No addresses,
+// inferred geometry or world-space anchors are needed for these photo tours.
+const spaces: Record<string, [string, string, string, string][]> = {
+  'casa-olinala': [
+    ['Fachada', 'Facade', 'Arcos de piedra bajo los árboles', 'Stone arches beneath the trees'],
+    ['Jardín', 'Garden', 'Jardín con árboles maduros', 'Garden with mature trees'],
+    ['Terraza', 'Deck', 'Terraza de madera junto al jardín', 'Timber deck beside the garden'],
+    ['Sala', 'Living', 'Sala con chimenea de piedra', 'Living room with a stone fireplace'],
+    ['Comedor', 'Dining', 'Comedor rodeado de ventanas', 'Window-lined dining room'],
+    ['Acceso', 'Entry', 'Entrada bajo el arco de piedra', 'Entrance beneath the stone arch'],
+  ],
+  'casa-palo-blanco': [
+    ['Patio', 'Patio', 'Patio arbolado y alberca', 'Tree-shaded patio and pool'],
+    ['Sala', 'Living', 'Sala abierta al patio', 'Living room open to the patio'],
+    ['Comedor', 'Dining', 'Espacio integrado para comedor', 'Open-plan dining space'],
+    ['Acceso', 'Entry', 'Acceso al área social', 'Entrance to the living area'],
+    ['Ventanal', 'Window', 'Estancia con vista a los árboles', 'Family room overlooking the trees'],
+    ['Alberca', 'Pool', 'Alberca junto al muro de piedra', 'Pool beside a stone wall'],
+  ],
 };
+
+export function HouseWalkthroughModal({ house, lang, reducedMotion, onOpenLightbox, onClose }: HouseWalkthroughModalProps) {
+  const [active, setActive] = useState('01');
+  const rooms = useMemo<RoomMedia[]>(() => house.photos.map((url, i) => {
+    const badge = String(i + 1).padStart(2, '0');
+    const [es, en, title, titleEn] = spaces[house.id][i];
+    const label = { es: title, en: titleEn };
+    return {
+      id: badge, badge, shortLabel: { es, en }, label, photoCaption: label,
+      description: { es: 'Arrastra para explorar la foto.', en: 'Drag to explore the photo.' },
+      photoUrl: url, provenance: 'real-photo', videoUrl: i === 0 ? house.walkthroughVideoUrl : undefined,
+    };
+  }), [house]);
+
+  return <RoomWalkthroughModal listing={house} rooms={rooms} lang={lang} activeRoomId={active}
+    reducedMotion={reducedMotion} returnLabel={lang === 'es' ? 'Volver' : 'Back'}
+    onSelectRoom={setActive} onOpenLightbox={onOpenLightbox} onClose={onClose} />;
+}

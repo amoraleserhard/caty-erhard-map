@@ -44,7 +44,7 @@ interface ListingDrawerProps {
   onToggleShortlist: (id: string) => void;
   onUnitChange?: (unitId: string) => void;
   onTour3DActiveChange?: (active: boolean) => void;
-  onOpenBuildingShowcase?: () => void;
+  onOpenBuildingShowcase?: (listingId: string) => void;
   onPrintDossier: (item: PrintableProperty) => void;
   onClose: () => void;
   onOpenLightbox: (photos: string[], index: number, title: string) => void;
@@ -359,7 +359,7 @@ export const ListingDrawer: React.FC<ListingDrawerProps> = ({
               <button
                 type="button"
                 className="drawer-fullscreen-showcase-btn"
-                onClick={onOpenBuildingShowcase}
+                onClick={() => onOpenBuildingShowcase(listing.id)}
               >
                 <span>
                   {lang === 'es'
@@ -370,6 +370,7 @@ export const ListingDrawer: React.FC<ListingDrawerProps> = ({
               </button>
             )}
             <PenthouseTour3D
+              key={listing.id}
               listing={listing}
               config={tour3dConfig}
               lang={lang}
