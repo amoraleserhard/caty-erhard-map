@@ -44,6 +44,7 @@ interface ListingDrawerProps {
   onToggleShortlist: (id: string) => void;
   onUnitChange?: (unitId: string) => void;
   onTour3DActiveChange?: (active: boolean) => void;
+  onOpenBuildingShowcase?: () => void;
   onPrintDossier: (item: PrintableProperty) => void;
   onClose: () => void;
   onOpenLightbox: (photos: string[], index: number, title: string) => void;
@@ -179,6 +180,7 @@ export const ListingDrawer: React.FC<ListingDrawerProps> = ({
   onToggleShortlist,
   onUnitChange,
   onTour3DActiveChange,
+  onOpenBuildingShowcase,
   onPrintDossier,
   onClose,
   onOpenLightbox,
@@ -352,12 +354,28 @@ export const ListingDrawer: React.FC<ListingDrawerProps> = ({
           />
         )}
         {activeTab === 'tour3d' && tour3dConfig && (
-          <PenthouseTour3D
-            listing={listing}
-            config={tour3dConfig}
-            lang={lang}
-            onOpenLightbox={onOpenLightbox}
-          />
+          <>
+            {onOpenBuildingShowcase && (
+              <button
+                type="button"
+                className="drawer-fullscreen-showcase-btn"
+                onClick={onOpenBuildingShowcase}
+              >
+                <span>
+                  {lang === 'es'
+                    ? 'Abrir recorrido inmersivo en pantalla completa'
+                    : 'Open full-screen building & cutaway experience'}
+                </span>
+                <ArrowUpRight size={16} aria-hidden="true" />
+              </button>
+            )}
+            <PenthouseTour3D
+              listing={listing}
+              config={tour3dConfig}
+              lang={lang}
+              onOpenLightbox={onOpenLightbox}
+            />
+          </>
         )}
         {activeTab === 'gallery' && (
           <div className="photo-grid">

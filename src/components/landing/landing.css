@@ -110,6 +110,65 @@
   width: 100%;
   background: var(--ce-navy);
 }
+/* Full-screen interactive building experience launched directly from the 3D San Pedro Map */
+.omnya-map-overlay {
+  --edge: max(5vw, (100% - 1500px) / 2);
+  position: fixed;
+  inset: 0;
+  z-index: 48;
+  font-family: var(--ce-font);
+  color: var(--ce-ivory);
+  animation: showcase-modal-fade .28s ease-out;
+}
+.omnya-map-overlay .lucide { width: 18px; height: 18px; stroke-width: 1.65; flex: none; }
+.omnya-map-overlay :is(a, button):focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+.omnya-map-overlay .showcase-stage {
+  height: 100%;
+}
+.omnya-map-overlay .showcase-viewport {
+  flex: 1;
+  height: 100%;
+}
+.omnya-map-back-btn {
+  justify-self: start;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 18px;
+  border-radius: var(--ce-radius-pill);
+  background: var(--ce-ivory);
+  color: var(--ce-navy);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 10px 26px rgb(15 22 38 / 32%);
+}
+.omnya-map-back-btn:hover {
+  background: var(--ce-sand);
+}
+.drawer-fullscreen-showcase-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  border-radius: var(--ce-radius-sm);
+  background: var(--ce-navy);
+  color: var(--ce-ivory);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color .18s ease, transform .18s ease;
+}
+.drawer-fullscreen-showcase-btn:hover {
+  background: var(--ce-ink);
+  transform: translateY(-1px);
+}
 .showcase-stage {
   position: relative;
   isolation: isolate;
@@ -2059,6 +2118,11 @@
     grid-template-columns: auto 1fr;
     row-gap: 10px;
   }
+  .omnya-map-overlay .showcase-top-bar {
+    grid-template-columns: auto 1fr auto;
+    gap: 10px;
+  }
+  .omnya-map-overlay .showcase-tabs { justify-self: center; }
   .showcase-brand-chip { display: none; }
   .showcase-tabs { justify-self: start; }
   .showcase-identity { max-width: min(500px, 60vw); }
@@ -2146,6 +2210,15 @@
   .landing .landing-nav-cta { padding: 10px 12px; gap: 6px; font-size: 11px; min-height: 40px; }
   .landing-nav-cta .lucide { width: 14px; height: 14px; }
   .showcase-viewport { height: clamp(490px, calc(100svh - 196px), 600px); }
+  .omnya-map-overlay { --edge: 6vw; }
+  .omnya-map-overlay .showcase-viewport { flex: 1; height: auto; min-height: 0; }
+  .omnya-map-overlay .showcase-top-bar { display: flex; flex-direction: column; }
+  .omnya-map-overlay .omnya-map-back-btn {
+    align-self: flex-start;
+    min-height: 40px;
+    padding: 0 14px;
+    font-size: 13px;
+  }
   .showcase-top-bar {
     position: relative;
     top: auto;
@@ -2314,6 +2387,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .landing, .landing *, .landing[data-open="false"],
+  .omnya-map-overlay, .omnya-map-overlay *,
   .showcase-modal-backdrop, .showcase-modal-backdrop * { transition: none; animation: none; }
 }
 

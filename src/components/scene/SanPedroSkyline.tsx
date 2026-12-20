@@ -1538,7 +1538,7 @@ function createTour(manifest: SceneManifest) {
 }
 
 type CameraRigProps = Pick<SanPedroSkylineProps,
-  'manifest' | 'activeCamera' | 'cameraTrigger' | 'tourActive' | 'onTourStop' | 'onTourTimeOfDay'
+  'manifest' | 'activeCamera' | 'cameraTrigger' | 'tourActive' | 'paused' | 'onTourStop' | 'onTourTimeOfDay'
 >;
 
 // Account for perspective foreshortening at the northern boundary and reserve
@@ -1561,7 +1561,7 @@ function cityZoom(width: number, height: number) {
 }
 
 function CameraRig({
-  manifest, activeCamera, cameraTrigger, tourActive, onTourStop, onTourTimeOfDay,
+  manifest, activeCamera, cameraTrigger, tourActive, paused, onTourStop, onTourTimeOfDay,
 }: CameraRigProps) {
   const { camera, size } = useThree();
   const fit = useMemo(() => cityZoom(size.width, size.height), [size.width, size.height]);
@@ -1688,6 +1688,11 @@ function CameraRig({
   // WASD / Arrow keys pan horizontally relative to camera heading,
   // E / Space rise smoothly, Q / C lower smoothly (scaled by altitude).
   const keysRef = useRef<Set<string>>(new Set());
+  const pausedRef = useRef(Boolean(paused));
+  useEffect(() => {
+    pausedRef.current = Boolean(paused);
+    if (paused) keysRef.current.clear();
+  }, [paused]);
   useEffect(() => {
     const isTypingTarget = (el: EventTarget | null) => {
       if (!(el instanceof HTMLElement)) return false;
@@ -1695,7 +1700,7 @@ function CameraRig({
       return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target)) return;
+      if (pausedRef.current || e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target)) return;
       const k = e.code;
       if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyQ', 'KeyE', 'Space', 'KeyC'].includes(k)) {
         keysRef.current.add(k);
@@ -2146,6 +2151,7 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
         activeCamera={activeCamera}
         cameraTrigger={cameraTrigger}
         tourActive={tourActive}
+        paused={paused}
         onTourStop={onTourStop}
         onTourTimeOfDay={onTourTimeOfDay}
       />

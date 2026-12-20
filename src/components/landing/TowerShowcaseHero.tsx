@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Expand,
+  FileText,
   Film,
   Image as ImageIcon,
   Images,
@@ -35,7 +36,11 @@ export type ShowcaseMode = 'tower' | 'cutaway';
 interface TowerShowcaseHeroProps {
   lang: Language;
   open: boolean;
+  variant?: 'landing' | 'map-overlay';
+  priceLabel?: string;
   onEnterMap: (target?: LandingMapTarget) => void;
+  onBackToMap?: () => void;
+  onOpenDetails?: () => void;
   onOpenLightbox?: (photos: string[], index: number, title: string) => void;
   onSceneReady?: () => void;
 }
@@ -278,10 +283,15 @@ const ImmersiveRoomPanStage: React.FC<ImmersiveRoomPanStageProps> = ({
 export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
   lang,
   open,
+  variant = 'landing',
+  priceLabel,
   onEnterMap,
+  onBackToMap,
+  onOpenDetails,
   onOpenLightbox,
   onSceneReady,
 }) => {
+  const isMapOverlay = variant === 'map-overlay';
   const copy = landingT(lang);
   const ui = t(lang);
   const listing = useMemo(
@@ -289,8 +299,10 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
     []
   );
 
+  const overlaySectionRef = useRef<HTMLElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const mediaBoxRef = useRef<HTMLDivElement | null>(null);
+  const backToMapBtnRef = useRef<HTMLButtonElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const modalHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const lastRoomTriggerRef = useRef<HTMLElement | null>(null);
@@ -500,16 +512,79 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
     [isCompact, tappedFloorId, handleOpenRoom, handleSwitchMode]
   );
 
-  // Modal accessibility: inert background .landing, lock scroll, focus heading, Escape/Arrows/Tab trap.
+  // Focus management for full-screen map overlay: move focus inside on mount, restore cleanly on unmount
+  useEffect(() => {
+    if (!isMapOverlay || !open) return;
+    const prevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const frame = requestAnimationFrame(() => {
+      backToMapBtnRef.current?.focus({ preventScroll: true });
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      if (
+        prevFocus &&
+        prevFocus.isConnected &&
+        prevFocus !== document.body &&
+        prevFocus.tagName !== 'CANVAS'
+      ) {
+        prevFocus.focus({ preventScroll: true });
+        return;
+      }
+      requestAnimationFrame(() => {
+        if (document.activeElement && document.activeElement !== document.body) return;
+        const fallback =
+          document.querySelector<HTMLElement>('button[aria-label^="Torre Árbol"]') ??
+          document.getElementById('zone-toggle');
+        fallback?.focus({ preventScroll: true });
+      });
+    };
+  }, [isMapOverlay, open]);
+
+  // Escape & Tab trap for full-screen map overlay when no room modal or lightbox is open
+  useEffect(() => {
+    if (!isMapOverlay || !open || activeRoomId !== null || !onBackToMap) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (document.querySelector('dialog[open]')) return;
+      const activeTag = document.activeElement?.tagName;
+      if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
+
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onBackToMap();
+      } else if (event.key === 'Tab' && overlaySectionRef.current) {
+        const focusables = Array.from(
+          overlaySectionRef.current.querySelectorAll<HTMLElement>(
+            'button:not(:disabled), [href], [tabindex]:not([tabindex="-1"])'
+          )
+        ).filter((el) => el.offsetParent !== null && getComputedStyle(el).visibility !== 'hidden');
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isMapOverlay, open, activeRoomId, onBackToMap]);
+
+  // Modal accessibility: inert background (.landing or .omnya-map-overlay), lock scroll, focus heading, Escape/Arrows/Tab trap.
   useEffect(() => {
     if (!activeRoomId) return;
 
-    const landingEl = document.querySelector<HTMLElement>('.landing');
-    const wasInert = landingEl?.hasAttribute('inert') ?? false;
-    const prevOverflow = landingEl?.style.overflowY ?? '';
-    if (landingEl) {
-      landingEl.setAttribute('inert', '');
-      landingEl.style.overflowY = 'hidden';
+    const bgEl = isMapOverlay
+      ? document.querySelector<HTMLElement>('.omnya-map-overlay')
+      : document.querySelector<HTMLElement>('.landing');
+    const wasInert = bgEl?.hasAttribute('inert') ?? false;
+    const prevOverflow = bgEl?.style.overflowY ?? '';
+    if (bgEl) {
+      bgEl.setAttribute('inert', '');
+      bgEl.style.overflowY = 'hidden';
     }
 
     const frame = requestAnimationFrame(() => {
@@ -553,12 +628,12 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener('keydown', onKeyDown);
-      if (landingEl) {
-        if (!wasInert) landingEl.removeAttribute('inert');
-        landingEl.style.overflowY = prevOverflow;
+      if (bgEl) {
+        if (!wasInert) bgEl.removeAttribute('inert');
+        bgEl.style.overflowY = prevOverflow;
       }
     };
-  }, [activeRoomId, handleCloseRoom, handleStepRoom]);
+  }, [activeRoomId, isMapOverlay, handleCloseRoom, handleStepRoom]);
 
   if (!listing) return null;
 
@@ -594,23 +669,42 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
   };
 
   return (
-    <section className="showcase-hero-section" aria-label={copy.showcaseAria}>
+    <section
+      ref={overlaySectionRef}
+      className={isMapOverlay ? 'showcase-hero-section omnya-map-overlay' : 'showcase-hero-section'}
+      role={isMapOverlay ? 'dialog' : undefined}
+      aria-modal={isMapOverlay ? true : undefined}
+      aria-label={copy.showcaseAria}
+    >
       <div
         className="showcase-stage"
         data-mode={mode}
+        data-variant={variant}
         data-roof-open={mode === 'cutaway' && roofLifted}
         data-scene-ready={heroLoaded}
         data-modal-open={activeRoomId !== null}
       >
         {/* Top Floating Architectural Bar */}
         <div className="showcase-top-bar">
-          <div className="showcase-brand-chip">
-            <strong>TORRE ÁRBOL</strong>
-            <span>
-              {copy.showcaseStatDistrict} · {towerMeta.levels}{' '}
-              {lang === 'es' ? 'niveles' : 'floors'}
-            </span>
-          </div>
+          {isMapOverlay && onBackToMap ? (
+            <button
+              ref={backToMapBtnRef}
+              type="button"
+              className="omnya-map-back-btn"
+              onClick={onBackToMap}
+            >
+              <ArrowLeft size={16} aria-hidden="true" />
+              <span>{lang === 'es' ? 'Volver al Mapa 3D' : 'Back to 3D Map'}</span>
+            </button>
+          ) : (
+            <div className="showcase-brand-chip">
+              <strong>TORRE ÁRBOL</strong>
+              <span>
+                {copy.showcaseStatDistrict} · {towerMeta.levels}{' '}
+                {lang === 'es' ? 'niveles' : 'floors'}
+              </span>
+            </div>
+          )}
 
           <div className="showcase-tabs">
             <div className="showcase-mode-group" role="group" aria-label={copy.showcaseModeAria}>
@@ -633,16 +727,25 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
                 <span>{copy.showcaseTabCutaway}</span>
               </button>
             </div>
-            <button
-              type="button"
-              data-showcase-tab="map"
-              onClick={() =>
-                onEnterMap({ tower: 'torre-arbol', unitId: 'torre-arbol-penthouse' })
-              }
-            >
-              <MapIcon aria-hidden="true" />
-              <span>{copy.showcaseTabMap}</span>
-            </button>
+            {isMapOverlay && onOpenDetails ? (
+              <button
+                type="button"
+                data-showcase-tab="details"
+                onClick={onOpenDetails}
+              >
+                <FileText aria-hidden="true" />
+                <span>{lang === 'es' ? 'Ficha y precios' : 'Pricing & specs'}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                data-showcase-tab="map"
+                onClick={() => onEnterMap({ preset: 'overview' })}
+              >
+                <MapIcon aria-hidden="true" />
+                <span>{copy.showcaseTabMap}</span>
+              </button>
+            )}
           </div>
 
           <div className="showcase-top-right">
@@ -907,13 +1010,30 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
             aria-hidden="true"
           />
 
-          {/* Caty Erhard Lead Editorial Identity & Verified Stats (fades smoothly in Cutaway mode) */}
+          {/* Editorial Identity (landing) OR Pure Architectural Building Header (3D map overlay) */}
           <div className="showcase-identity" data-visible={mode === 'tower'}>
-            <p className="showcase-kicker">{copy.heroEyebrow}</p>
-            <h1>Caty Erhard</h1>
-            <p className="showcase-generation">{copy.generation}</p>
-            <p className="showcase-since">{copy.advisorSince}</p>
-            <p className="showcase-promise">{copy.heroPromise}</p>
+            {isMapOverlay ? (
+              <>
+                <p className="showcase-kicker">
+                  {copy.showcaseStatDistrict.toUpperCase()} · {listing.ebId}
+                </p>
+                <h1>Torre Árbol</h1>
+                {priceLabel && <p className="showcase-generation">{priceLabel}</p>}
+                <p className="showcase-promise">
+                  {lang === 'es'
+                    ? 'Elige un nivel en la fachada o levanta el techo del penthouse para recorrer cada espacio.'
+                    : 'Choose a floor on the facade or lift the penthouse roof to explore each space.'}
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="showcase-kicker">{copy.heroEyebrow}</p>
+                <h1>Caty Erhard</h1>
+                <p className="showcase-generation">{copy.generation}</p>
+                <p className="showcase-since">{copy.advisorSince}</p>
+                <p className="showcase-promise">{copy.heroPromise}</p>
+              </>
+            )}
 
             <div className="showcase-hero-footer">
               <button
