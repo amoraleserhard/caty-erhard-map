@@ -30,6 +30,12 @@ import type { ZoneRevealState } from '../../data/zoneReveal';
 import { RoundaboutsLayer3D } from './RoundaboutsLayer3D';
 import { SierraMadreLaM, shapeBaseTerrainForLaM } from './SierraMadreLaM';
 import type { FootprintMask } from './Google3DTilesLayer';
+import { TorreArbolBuildingExperience3D } from './TorreArbolBuildingExperience3D';
+import type {
+  MapBuildingMode,
+  MapBuildingShowcaseState,
+  ShowcaseFloorBand,
+} from '../../data/omnyaShowcase';
 
 function assetUrl(relPath: string) {
   if (/^(?:https?:|blob:|data:|\/\/)/.test(relPath)) return relPath;
@@ -100,6 +106,15 @@ interface SanPedroSkylineProps {
   zoneReveal?: ZoneRevealState | null;
   onRevealZoneChange?: (zone: Zone) => void;
   onSelectLaM?: () => void;
+  buildingShowcase?: MapBuildingShowcaseState | null;
+  hoveredBuildingFloorId?: string | null;
+  activeBuildingRoomId?: string | null;
+  hoveredBuildingRoomId?: string | null;
+  reducedMotion?: boolean;
+  onHoverBuildingFloor?: (id: string | null) => void;
+  onActivateBuildingFloor?: (band: ShowcaseFloorBand) => void;
+  onHoverBuildingRoom?: (roomId: string | null) => void;
+  onSelectBuildingRoom?: (roomId: string) => void;
 }
 
 interface LightingConfig {
@@ -623,9 +638,9 @@ function overviewPins(manifest: SceneManifest, width: number, height: number) {
 }
 
 function HeroTowers({
-  manifest, atmosphere, timeOfDay, selectedTower, hoveredTower, tourActive, lang, onSelectTower, onHoverTower,
+  manifest, atmosphere, timeOfDay, selectedTower, hoveredTower, tourActive, buildingShowcase, lang, onSelectTower, onHoverTower,
 }: Pick<SanPedroSkylineProps,
-  'manifest' | 'timeOfDay' | 'selectedTower' | 'hoveredTower' | 'tourActive' | 'lang' | 'onSelectTower' | 'onHoverTower'
+  'manifest' | 'timeOfDay' | 'selectedTower' | 'hoveredTower' | 'tourActive' | 'buildingShowcase' | 'lang' | 'onSelectTower' | 'onHoverTower'
 > & { atmosphere: Atmosphere }) {
   const { width, height } = useThree((state) => state.size);
   const pins = useMemo(() => overviewPins(manifest, width, height), [manifest, width, height]);
@@ -635,22 +650,29 @@ function HeroTowers({
     const next = camera.position.length() < (nearby ? 355 : 320);
     if (next !== nearby) setNearby(next);
   });
-  return pins.map(({ id: towerId, stem }) => (
-    <HeroTowerModel
-      key={towerId}
-      towerId={towerId}
-      anchor={manifest.towers[towerId]}
-      stem={stem}
-      atmosphere={atmosphere}
-      timeOfDay={timeOfDay}
-      isSelected={selectedTower === towerId}
-      isHovered={hoveredTower === towerId}
-      showPin={nearby && !selectedTower && !tourActive}
-      lang={lang}
-      onSelect={() => onSelectTower(towerId)}
-      onHover={(h) => onHoverTower(h ? towerId : null)}
-    />
-  ));
+  return pins.map(({ id: towerId, stem }) => {
+    const isFocusedBuilding = buildingShowcase?.towerId === towerId;
+    return (
+      <HeroTowerModel
+        key={towerId}
+        towerId={towerId}
+        anchor={manifest.towers[towerId]}
+        stem={stem}
+        atmosphere={atmosphere}
+        timeOfDay={timeOfDay}
+        isSelected={selectedTower === towerId || isFocusedBuilding}
+        isHovered={hoveredTower === towerId}
+        showPin={nearby && !selectedTower && !tourActive && !buildingShowcase}
+        lang={lang}
+        onSelect={() => {
+          if (!isFocusedBuilding) onSelectTower(towerId);
+        }}
+        onHover={(h) => {
+          if (!isFocusedBuilding) onHoverTower(h ? towerId : null);
+        }}
+      />
+    );
+  });
 }
 
 function StandaloneHeroMesh({
@@ -1539,7 +1561,7 @@ function createTour(manifest: SceneManifest) {
 
 type CameraRigProps = Pick<SanPedroSkylineProps,
   'manifest' | 'activeCamera' | 'cameraTrigger' | 'tourActive' | 'paused' | 'onTourStop' | 'onTourTimeOfDay'
->;
+> & { buildingMode?: MapBuildingMode | null };
 
 // Account for perspective foreshortening at the northern boundary and reserve
 // space for the masthead and controls on taller tablet screens.
@@ -1561,7 +1583,7 @@ function cityZoom(width: number, height: number) {
 }
 
 function CameraRig({
-  manifest, activeCamera, cameraTrigger, tourActive, paused, onTourStop, onTourTimeOfDay,
+  manifest, activeCamera, cameraTrigger, tourActive, paused, buildingMode = null, onTourStop, onTourTimeOfDay,
 }: CameraRigProps) {
   const { camera, size } = useThree();
   const fit = useMemo(() => cityZoom(size.width, size.height), [size.width, size.height]);
@@ -1605,6 +1627,8 @@ function CameraRig({
   // shortest-arc glide as reset-city, including when already facing south.
   const glideToCity = React.useCallback((preset: CameraPreset) => {
     const controls = controlsRef.current!;
+    controls.minDistance = 12;
+    controls.maxDistance = 3400;
     const { from, to, startTarget, target } = motion;
     startTarget.copy(controls.target);
     from.setFromVector3(camera.position.clone().sub(startTarget));
@@ -1623,6 +1647,12 @@ function CameraRig({
     if (activeCamera.target.every((value, i) => value === municipio.target[i])) {
       glideToCity(activeCamera);
       return;
+    }
+    const controls = controlsRef.current;
+    if (controls) {
+      // Keep wide orbit bounds while gliding so OrbitControls never clamps/teleports on frame 1.
+      controls.minDistance = 6.5;
+      controls.maxDistance = 3400;
     }
     motion.nudging = false;
     motion.position.fromArray(activeCamera.position);
@@ -1689,19 +1719,32 @@ function CameraRig({
   // E / Space rise smoothly, Q / C lower smoothly (scaled by altitude).
   const keysRef = useRef<Set<string>>(new Set());
   const pausedRef = useRef(Boolean(paused));
+  const buildingModeRef = useRef<MapBuildingMode | null>(buildingMode);
   useEffect(() => {
     pausedRef.current = Boolean(paused);
-    if (paused) keysRef.current.clear();
-  }, [paused]);
+    buildingModeRef.current = buildingMode;
+    if (paused || buildingMode) keysRef.current.clear();
+  }, [paused, buildingMode]);
+  // Preserve full 24-bit depth precision (near=1.0) across the city map; tighten near only in close rooftop cutaway.
+  useEffect(() => {
+    const nextNear = buildingMode === 'cutaway' ? 0.45 : 1.0;
+    if (camera.near !== nextNear) {
+      camera.near = nextNear;
+      camera.updateProjectionMatrix();
+    }
+  }, [camera, buildingMode]);
   useEffect(() => {
     const isTypingTarget = (el: EventTarget | null) => {
       if (!(el instanceof HTMLElement)) return false;
       const tag = el.tagName;
       return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
     };
+    const isButtonTarget = (el: EventTarget | null) =>
+      el instanceof HTMLElement && Boolean(el.closest('button, a, [role="button"]'));
     const onKeyDown = (e: KeyboardEvent) => {
-      if (pausedRef.current || e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target)) return;
+      if (pausedRef.current || buildingModeRef.current || e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target)) return;
       const k = e.code;
+      if (k === 'Space' && isButtonTarget(e.target)) return;
       if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyQ', 'KeyE', 'Space', 'KeyC'].includes(k)) {
         keysRef.current.add(k);
         if (k.startsWith('Arrow') || k === 'Space') e.preventDefault();
@@ -1827,8 +1870,32 @@ function CameraRig({
     if (camera.position.distanceTo(motion.position) < 0.35 &&
         controls.target.distanceTo(motion.target) < 0.25) {
       motion.preset = false;
+      const bm = buildingModeRef.current;
+      controls.minDistance = bm === 'cutaway' ? 6.5 : bm === 'tower' ? 14 : 12;
+      controls.maxDistance = bm === 'cutaway' ? 56 : bm === 'tower' ? 130 : 3400;
     }
   });
+
+  const mouseButtons = useMemo(
+    () => ({
+      // In building showcase mode, primary drag orbits 360° around the literal 3D tower & rooftop apartment.
+      LEFT: buildingMode ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN,
+      MIDDLE: THREE.MOUSE.DOLLY,
+      RIGHT: buildingMode ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE,
+    }),
+    [buildingMode]
+  );
+
+  useEffect(() => {
+    const controls = controlsRef.current;
+    if (!controls) return;
+    controls.mouseButtons.LEFT = mouseButtons.LEFT;
+    controls.mouseButtons.RIGHT = mouseButtons.RIGHT;
+    if (!motion.preset) {
+      controls.minDistance = buildingMode === 'cutaway' ? 6.5 : buildingMode === 'tower' ? 14 : 12;
+      controls.maxDistance = buildingMode === 'cutaway' ? 56 : buildingMode === 'tower' ? 130 : 3400;
+    }
+  }, [mouseButtons, buildingMode, motion]);
 
   return (
     <OrbitControls
@@ -1841,20 +1908,21 @@ function CameraRig({
       zoomSpeed={1.15}
       rotateSpeed={0.85}
       enableRotate
-      mouseButtons={{
-        // OrbitControls swaps PAN to ROTATE on Shift + primary pointer down.
-        LEFT: THREE.MOUSE.PAN,
-        MIDDLE: THREE.MOUSE.DOLLY,
-        RIGHT: THREE.MOUSE.ROTATE,
-      }}
-      minDistance={12}
-      maxDistance={3400}
+      mouseButtons={mouseButtons}
       target={initialTarget}
       maxPolarAngle={ORBIT_CEILING}
       minPolarAngle={0.14}
       onStart={() => {
+        const wasFlying = motion.preset;
         motion.preset = false;
         motion.nudging = false;
+        const controls = controlsRef.current;
+        if (controls && wasFlying) {
+          const bm = buildingModeRef.current;
+          const dist = camera.position.distanceTo(controls.target);
+          controls.minDistance = bm === 'cutaway' ? 6.5 : bm === 'tower' ? 14 : 12;
+          controls.maxDistance = Math.max(bm === 'cutaway' ? 56 : bm === 'tower' ? 130 : 3400, dist + 2);
+        }
         if (!motion.playing) return;
         motion.playing = false;
         onTourStop?.();
@@ -2093,6 +2161,15 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
   zoneReveal = null,
   onRevealZoneChange,
   onSelectLaM,
+  buildingShowcase = null,
+  hoveredBuildingFloorId = null,
+  activeBuildingRoomId = null,
+  hoveredBuildingRoomId = null,
+  reducedMotion = false,
+  onHoverBuildingFloor,
+  onActivateBuildingFloor,
+  onHoverBuildingRoom,
+  onSelectBuildingRoom,
 }) => {
   const [atmosphere] = useState(() => createAtmosphere(timeOfDay));
   const [initialPosition] = useState(() => activeCamera.position);
@@ -2152,6 +2229,7 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
         cameraTrigger={cameraTrigger}
         tourActive={tourActive}
         paused={paused}
+        buildingMode={buildingShowcase?.mode ?? null}
         onTourStop={onTourStop}
         onTourTimeOfDay={onTourTimeOfDay}
       />
@@ -2172,7 +2250,7 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
         ) : (
           <CityGround
             {...modelProps}
-            showLaMLabel={!tourActive && !selectedTower && !zoneReveal}
+            showLaMLabel={!tourActive && !selectedTower && !zoneReveal && !buildingShowcase}
             onSelectLaM={onSelectLaM}
           />
         )}
@@ -2184,12 +2262,30 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
           selectedTower={selectedTower}
           hoveredTower={hoveredTower}
           tourActive={tourActive}
+          buildingShowcase={buildingShowcase}
           lang={lang}
           onSelectTower={onSelectTower}
           onHoverTower={onHoverTower}
         />
 
-        {!tourActive && !selectedTower && (
+        {buildingShowcase?.towerId === 'torre-arbol' && (
+          <OptionalLayer>
+            <TorreArbolBuildingExperience3D
+              showcase={buildingShowcase}
+              lang={lang}
+              hoveredFloorId={hoveredBuildingFloorId}
+              activeRoomId={activeBuildingRoomId}
+              hoveredRoomId={hoveredBuildingRoomId}
+              reducedMotion={reducedMotion}
+              onHoverFloor={(id) => onHoverBuildingFloor?.(id)}
+              onActivateFloor={(band) => onActivateBuildingFloor?.(band)}
+              onHoverRoom={(roomId) => onHoverBuildingRoom?.(roomId)}
+              onSelectRoom={(roomId) => onSelectBuildingRoom?.(roomId)}
+            />
+          </OptionalLayer>
+        )}
+
+        {!tourActive && !selectedTower && !buildingShowcase && (
           zoneReveal ? (
             <ZoneRevealOverlay3D
               reveal={zoneReveal}
