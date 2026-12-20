@@ -110,24 +110,212 @@
   width: 100%;
   background: var(--ce-navy);
 }
-/* Full-screen interactive building experience launched directly from the 3D San Pedro Map */
-.omnya-map-overlay {
-  --edge: max(5vw, (100% - 1500px) / 2);
+/* Live 3D Map Building & Rooftop Penthouse HUD (transparent over interactive WebGL map) */
+.map-building-hud {
+  --edge: max(4vw, (100% - 1500px) / 2);
   position: fixed;
   inset: 0;
-  z-index: 48;
+  z-index: 36;
+  pointer-events: none;
   font-family: var(--ce-font);
   color: var(--ce-ivory);
-  animation: showcase-modal-fade .28s ease-out;
 }
-.omnya-map-overlay .lucide { width: 18px; height: 18px; stroke-width: 1.65; flex: none; }
-.omnya-map-overlay :is(a, button):focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
-.omnya-map-overlay .showcase-stage {
-  height: 100%;
+.map-building-hud .lucide { width: 18px; height: 18px; stroke-width: 1.65; flex: none; }
+.map-building-hud :is(a, button):focus-visible { outline: 2px solid var(--ce-sand); outline-offset: 3px; }
+.map-building-top-bar {
+  position: absolute;
+  top: clamp(14px, 2.2vh, 22px);
+  left: var(--edge);
+  right: var(--edge);
 }
-.omnya-map-overlay .showcase-viewport {
-  flex: 1;
-  height: 100%;
+.map-building-light-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: var(--ce-radius-pill);
+  background: rgb(31 42 68 / 80%);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgb(247 243 236 / 22%);
+}
+.map-building-light-switch button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--ce-radius-pill);
+  color: var(--ce-ivory);
+  transition: background-color .16s ease, color .16s ease;
+}
+.map-building-light-switch button:hover {
+  background: rgb(247 243 236 / 14%);
+}
+.map-building-light-switch button[aria-pressed="true"] {
+  background: var(--ce-ivory);
+  color: var(--ce-navy);
+}
+.map-building-bottom-row {
+  position: absolute;
+  left: var(--edge);
+  right: var(--edge);
+  bottom: clamp(18px, 3vh, 32px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  pointer-events: none;
+}
+.map-building-info-card {
+  pointer-events: auto;
+  max-width: min(440px, 44vw);
+  padding: 20px 24px;
+  border-radius: var(--ce-radius-lg);
+  background: rgb(20 28 46 / 82%);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgb(230 217 198 / 30%);
+  box-shadow: 0 20px 48px rgb(10 16 30 / 42%);
+}
+.map-building-info-card h2 {
+  margin: 0;
+  font-size: clamp(34px, 3.2vw, 52px);
+  line-height: 1.04;
+  letter-spacing: -.045em;
+  font-weight: 500;
+  color: var(--ce-ivory);
+}
+.map-building-price {
+  margin: 6px 0 0;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--ce-sand);
+}
+.map-building-lead {
+  margin: 10px 0 0;
+  font-size: 14.5px;
+  line-height: 1.48;
+  color: rgb(247 243 236 / 90%);
+}
+.map-building-cta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px 18px;
+  margin-top: 16px;
+}
+.map-building-mini-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--ce-sand);
+}
+.map-building-mini-stats strong {
+  color: var(--ce-ivory);
+  font-weight: 700;
+}
+.map-building-floor-dock {
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+.map-building-floor-card {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 268px;
+  max-width: 320px;
+  padding: 15px 18px;
+  border-radius: var(--ce-radius-md);
+  background: rgb(20 28 46 / 86%);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgb(230 217 198 / 48%);
+  color: var(--ce-ivory);
+  text-align: left;
+  box-shadow: 0 18px 42px rgb(10 16 30 / 44%);
+  transition: background-color .18s ease, border-color .18s ease, transform .18s ease;
+}
+.map-building-floor-card:hover {
+  background: rgb(31 42 68 / 96%);
+  border-color: var(--ce-ivory);
+  transform: translateY(-2px);
+}
+.map-building-orbit-cue {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: var(--ce-radius-pill);
+  background: rgb(20 28 46 / 74%);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgb(247 243 236 / 18%);
+  color: var(--ce-sand);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.map-building-cutaway-bar {
+  pointer-events: auto;
+}
+/* Real 3D world-space room sonar pins anchored inside the perched penthouse GLB on top of Torre Árbol */
+.map-3d-pin-anchor {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.map-3d-room-pin {
+  position: relative;
+  transform: none;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.map-3d-pin-tooltip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 210px;
+  padding: 6px 10px 6px 6px;
+  border-radius: var(--ce-radius-sm);
+  background: rgb(20 28 46 / 92%);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgb(230 217 198 / 48%);
+  color: var(--ce-ivory);
+  box-shadow: 0 14px 32px rgb(10 16 30 / 48%);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.map-3d-pin-tooltip img {
+  width: 48px;
+  height: 36px;
+  border-radius: 5px;
+  object-fit: cover;
+  flex: none;
+}
+.map-3d-pin-tooltip > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+.map-3d-pin-tooltip strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ce-ivory);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.map-3d-pin-tooltip span {
+  font-size: 11.5px;
+  color: var(--ce-sand);
 }
 .omnya-map-back-btn {
   justify-self: start;
@@ -2118,11 +2306,12 @@
     grid-template-columns: auto 1fr;
     row-gap: 10px;
   }
-  .omnya-map-overlay .showcase-top-bar {
+  .map-building-hud .map-building-top-bar {
     grid-template-columns: auto 1fr auto;
     gap: 10px;
   }
-  .omnya-map-overlay .showcase-tabs { justify-self: center; }
+  .map-building-hud .showcase-tabs { justify-self: center; }
+  .map-building-info-card { max-width: min(390px, 46vw); padding: 16px 18px; }
   .showcase-brand-chip { display: none; }
   .showcase-tabs { justify-self: start; }
   .showcase-identity { max-width: min(500px, 60vw); }
@@ -2210,15 +2399,68 @@
   .landing .landing-nav-cta { padding: 10px 12px; gap: 6px; font-size: 11px; min-height: 40px; }
   .landing-nav-cta .lucide { width: 14px; height: 14px; }
   .showcase-viewport { height: clamp(490px, calc(100svh - 196px), 600px); }
-  .omnya-map-overlay { --edge: 6vw; }
-  .omnya-map-overlay .showcase-viewport { flex: 1; height: auto; min-height: 0; }
-  .omnya-map-overlay .showcase-top-bar { display: flex; flex-direction: column; }
-  .omnya-map-overlay .omnya-map-back-btn {
+  .map-building-hud { --edge: 4.5vw; }
+  .map-building-hud .map-building-top-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 8px var(--edge);
+    background: rgb(20 28 46 / 88%);
+    backdrop-filter: blur(12px);
+  }
+  .map-building-hud .omnya-map-back-btn {
     align-self: flex-start;
-    min-height: 40px;
-    padding: 0 14px;
+    min-height: 38px;
+    padding: 0 13px;
     font-size: 13px;
   }
+  .map-building-hud .showcase-top-right {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .map-building-hud .omnya-roof-toggle {
+    min-height: 38px;
+    padding: 0 10px;
+    font-size: 12px;
+    gap: 5px;
+  }
+  .map-building-hud .map-building-light-switch {
+    padding: 3px;
+  }
+  .map-building-hud .map-building-light-switch button {
+    width: 36px;
+    height: 36px;
+  }
+  .map-building-hud .showcase-tab-visit {
+    min-height: 38px;
+    padding: 0 10px;
+    font-size: 12px;
+    gap: 5px;
+  }
+  .map-building-hud .showcase-tab-visit .lucide {
+    width: 14px;
+    height: 14px;
+  }
+  .map-building-bottom-row {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .map-building-info-card {
+    max-width: none;
+    padding: 14px 16px;
+  }
+  .map-building-info-card h2 { font-size: 30px; }
+  .map-building-lead { display: none; }
+  .map-building-cta-row { margin-top: 10px; gap: 10px; }
+  .map-building-floor-dock { display: none; }
+  .map-3d-pin-tooltip { display: none; }
   .showcase-top-bar {
     position: relative;
     top: auto;
@@ -2387,7 +2629,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .landing, .landing *, .landing[data-open="false"],
-  .omnya-map-overlay, .omnya-map-overlay *,
+  .map-building-hud, .map-building-hud *,
   .showcase-modal-backdrop, .showcase-modal-backdrop * { transition: none; animation: none; }
 }
 

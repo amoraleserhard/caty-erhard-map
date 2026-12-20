@@ -324,3 +324,26 @@ export const SHOWCASE_ROOMS: ShowcaseRoomStop[] = [
     provenance: 'animated-from-real',
   },
 ];
+
+export type MapBuildingMode = 'tower' | 'cutaway';
+
+export interface MapBuildingShowcaseState {
+  towerId: 'torre-arbol';
+  mode: MapBuildingMode;
+  roofLifted: boolean;
+}
+
+// World-space coordinates of the literal public/models/tower-arbol.glb standing in SanPedroSkyline:
+// Shaft center [-16.36, 14.15, 46.54], footprint ~6.28 (X) x 8.28 (Z), crown parapet y = 27.22.
+export const ARBOL_WORLD_X = -16.36;
+export const ARBOL_WORLD_Z = 46.54;
+
+export const ARBOL_EXTERIOR_CAMERA = {
+  position: [-45.5, 25.0, 15.2] as [number, number, number],
+  target: [ARBOL_WORLD_X, 15.6, ARBOL_WORLD_Z] as [number, number, number],
+};
+
+export const ARBOL_CUTAWAY_CAMERA = {
+  position: [-26.4, 37.8, 35.2] as [number, number, number],
+  target: [ARBOL_WORLD_X, 27.7, ARBOL_WORLD_Z] as [number, number, number],
+};
