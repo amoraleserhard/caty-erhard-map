@@ -224,7 +224,7 @@ export const LISTING_TOURS_3D: Record<string, ListingTour3DConfig> = {
         },
         cameraPosition: [-6.2, 1.72, -1.1],
         cameraTarget: [-9.4, 1.25, -2.5],
-        hotspotPosition: [-6.8, 2.55, -2.3],
+        hotspotPosition: [-6.4, 1.55, -2.1],
         showHotspot: true,
         photo: {
           url: '/assets/listings/torre-arbol-penthouse/08.webp',
@@ -266,4 +266,27 @@ export const LISTING_TOURS_3D: Record<string, ListingTour3DConfig> = {
 
 export function getTour3DForListing(listingId: string): ListingTour3DConfig | undefined {
   return LISTING_TOURS_3D[listingId];
+}
+
+// Reference-counted shared GLTF cache owner so unmounting ListingDrawer's 3D tour
+// never disposes geometries/textures while TowerShowcaseHero still draws from them,
+// and StrictMode double-effects don't prematurely destroy active GPU buffers.
+const tour3DAssetRefs = new Map<string, number>();
+
+export function retainTour3DAsset(url: string): void {
+  tour3DAssetRefs.set(url, (tour3DAssetRefs.get(url) ?? 0) + 1);
+}
+
+export function releaseTour3DAsset(url: string, onLastRelease: () => void): void {
+  const next = Math.max(0, (tour3DAssetRefs.get(url) ?? 1) - 1);
+  if (next > 0) {
+    tour3DAssetRefs.set(url, next);
+    return;
+  }
+  tour3DAssetRefs.delete(url);
+  queueMicrotask(() => {
+    if ((tour3DAssetRefs.get(url) ?? 0) === 0) {
+      onLastRelease();
+    }
+  });
 }

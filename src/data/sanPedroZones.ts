@@ -6,25 +6,25 @@ function vector([x, y, z]: number[]): Vec3 {
   return [x, y, z];
 }
 
-// Refined architectural cartography palette for the 15 zones:
-// echoes Caty's base deck color separation across adjacent zones while staying
-// cohesive with her Azul Tinta / Hueso / Lino / Champaña brand (no neon or terracotta).
+// Architectural cartography palette matched directly to Caty's 15-zone base document
+// (source/caty-deck/caty-feedback/caty-mapa-zonas-numeradas-1.jpg): every adjacent zone
+// has a distinct border + soft transparent fill color while remaining legible on 3D terrain.
 export const ZONE_PALETTE: Record<number, { fill: string; border: string; mapLabel: string }> = {
-  1: { fill: '#9E3B4A', border: '#E48490', mapLabel: 'Valle Oriente' },
-  2: { fill: '#A68C3B', border: '#E4CC76', mapLabel: 'Campestre\nSan Agustín' },
-  3: { fill: '#4668A6', border: '#92B6F0', mapLabel: 'Arboleda\nVereda Alta' },
-  4: { fill: '#2D7D56', border: '#70D4A0', mapLabel: 'Chipinque\nSan Ángel' },
-  5: { fill: '#964B7A', border: '#E092C2', mapLabel: 'Carrizalejo\nJ. Siller' },
-  6: { fill: '#3880A6', border: '#7CC8EC', mapLabel: 'Sta. Engracia\nCentrito' },
-  7: { fill: '#6A52A4', border: '#B29AF0', mapLabel: 'Del Valle\nLos Ríos' },
-  8: { fill: '#2B8A84', border: '#74DAD2', mapLabel: 'Bosques\nLomas del Valle' },
-  9: { fill: '#2B5094', border: '#7CA6F0', mapLabel: 'Pedregal\nEl Rosario' },
-  10: { fill: '#8B6240', border: '#DCAC82', mapLabel: 'Mirasierra\nPalo Blanco' },
-  11: { fill: '#7C4A8A', border: '#CC96DC', mapLabel: 'La Cima\nVillamontaña' },
-  12: { fill: '#AE8036', border: '#ECC47A', mapLabel: 'Callejones\nCasco' },
-  13: { fill: '#A44452', border: '#EA8E9A', mapLabel: 'Valle Poniente\nJiménez' },
-  14: { fill: '#8B9238', border: '#D6DD7C', mapLabel: 'San Pedro\nPoniente' },
-  15: { fill: '#2A7A70', border: '#70CEC4', mapLabel: 'Sta. Catarina\nV. Poniente' },
+  1: { fill: '#B84244', border: '#F27B78', mapLabel: 'Valle Oriente' },
+  2: { fill: '#9C8D34', border: '#DFC754', mapLabel: 'Campestre\nSan Agustín' },
+  3: { fill: '#6E64A8', border: '#B4A9F2', mapLabel: 'Arboleda\nVereda Alta' },
+  4: { fill: '#248A42', border: '#52DE78', mapLabel: 'Chipinque\nSan Ángel' },
+  5: { fill: '#A83F7D', border: '#EC78BC', mapLabel: 'Carrizalejo\nJ. Siller' },
+  6: { fill: '#377EB2', border: '#72C2F4', mapLabel: 'Sta. Engracia\nCentrito' },
+  7: { fill: '#7844A8', border: '#BE84F4', mapLabel: 'Del Valle\nLos Ríos' },
+  8: { fill: '#24A6A6', border: '#5AF0EC', mapLabel: 'Bosques\nLomas del Valle' },
+  9: { fill: '#2358B0', border: '#5E9CF6', mapLabel: 'Pedregal\nEl Rosario' },
+  10: { fill: '#6F482B', border: '#D49A6A', mapLabel: 'Mirasierra\nPalo Blanco' },
+  11: { fill: '#C48E24', border: '#F6C64E', mapLabel: 'La Cima\nVillamontaña' },
+  12: { fill: '#C46F24', border: '#F8A64C', mapLabel: 'Callejones\nCasco' },
+  13: { fill: '#B63434', border: '#F46A68', mapLabel: 'Valle Poniente\nJiménez' },
+  14: { fill: '#B8AB28', border: '#F4E85C', mapLabel: 'San Pedro\nPoniente' },
+  15: { fill: '#227C6C', border: '#58D6BE', mapLabel: 'Sta. Catarina\nV. Poniente' },
 };
 
 export const zones = map.zones.map(zone => {
@@ -136,6 +136,9 @@ export function isNearCrossing(x: number, z: number, extraPadding = 0): boolean 
 
 export const cityCredit = map.meta.credit +
   ' · Clasificación propia de 15 zonas y 38 calles (división oficial municipal: 6 sectores).';
+
+export const deckReference = map.meta.deckReference;
+export const DECK_ZONE_ORDER: readonly number[] = map.meta.deckReference.deckZoneOrder;
 
 // The western edge reaches x = -2006. Center the whole footprint, facing south.
 export const municipio: CameraPreset = {

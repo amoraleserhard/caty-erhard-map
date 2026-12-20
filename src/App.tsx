@@ -12,6 +12,7 @@ import { CameraPreset, CameraPresetKey, SceneManifest } from './types/scene';
 import { SceneErrorBoundary } from './components/scene/SceneErrorBoundary';
 import { TopBrandBar } from './components/hud/TopBrandBar';
 import { MapWatermark } from './components/hud/MapWatermark';
+import { NorthCompassRose } from './components/hud/NorthCompassRose';
 import { StreetLegendPanel } from './components/hud/StreetLegendPanel';
 import {
   Avenue,
@@ -24,7 +25,7 @@ import {
   Zone,
   zones,
 } from './data/sanPedroZones';
-import { buildZoneRevealSteps, type ZoneRevealState } from './data/zoneReveal';
+import { buildZoneRevealSteps, phaseStartStep, type ZoneRevealState } from './data/zoneReveal';
 import type { SanPedroCrossing } from './data/sanPedroCrossings';
 import { ZoneExplorerPanel } from './components/hud/ZoneExplorerPanel';
 import { ZoneRevealPlayer } from './components/hud/ZoneRevealPlayer';
@@ -133,6 +134,32 @@ const northUpCity: CameraPreset = {
   target: municipio.target,
 };
 
+// Oblique panorama from northern San Pedro looking SSW down the Av. Gómez Morín /
+// Roberto Garza Sada / Chipinque corridor toward La M (matching caty-la-m-7.jpg angle).
+const sierraMadreCity: CameraPreset = {
+  position: [-145, 225, -420],
+  target: [-355, 108, 860],
+};
+
+// Oblique panorama from western/central San Pedro looking east across Arboleda,
+// Club Campestre, and Valle Oriente toward Monterrey and Cerro de la Silla.
+const monterreyCity: CameraPreset = {
+  position: [-760, 250, 80],
+  target: [680, 45, 110],
+};
+
+// Oblique view from southern San Pedro looking north toward Cerro de la Loma Larga.
+const lomaLargaCity: CameraPreset = {
+  position: [-300, 220, 480],
+  target: [-140, 35, -620],
+};
+
+// Oblique view from central/eastern San Pedro looking west toward Cerro de la Huasteca.
+const huastecaCity: CameraPreset = {
+  position: [260, 240, -40],
+  target: [-1220, 55, -70],
+};
+
 function initialMapLink() {
   const link = parseInitialDeepLink();
   if (link.towerId || link.houseId || link.zone) return link;
@@ -180,8 +207,8 @@ export const App: React.FC = () => {
   };
   const [manifest, setManifest] = useState<SceneManifest | null>(null);
   const [sceneReady, setSceneReady] = useState(false);
-  const [sceneWarm, setSceneWarm] = useState(false);
   const [sceneFailed, setSceneFailed] = useState(false);
+  const [heroCoreReady, setHeroCoreReady] = useState(false);
   const [tour3DActive, setTour3DActive] = useState(false);
   const [lang, setLang] = useState<Language>(() => initialLink.lang ?? 'es');
   const [currency, setCurrency] = useState<Currency>('MXN');
@@ -206,7 +233,21 @@ export const App: React.FC = () => {
   const [zoneReveal, setZoneReveal] = useState<ZoneRevealState | null>(() => {
     if (!initialReveal) return null;
     const zone = zones.find(z => z.zone === initialLink.zone) ?? zones[0];
-    return { zone, stepIndex: 0, playing: false, cameraGuide: 'off' };
+    const params = new URLSearchParams(window.location.search);
+    const stepParam = params.get('step');
+    const steps = buildZoneRevealSteps(zone);
+    let stepIndex = 0;
+    if (stepParam === 'facts') {
+      stepIndex = phaseStartStep(zone, 'facts');
+    } else if (stepParam === 'street') {
+      stepIndex = phaseStartStep(zone, 'street');
+    } else if (stepParam !== null && stepParam !== '') {
+      const parsed = Number(stepParam);
+      if (Number.isInteger(parsed)) {
+        stepIndex = Math.max(0, Math.min(steps.length - 1, parsed));
+      }
+    }
+    return { zone, stepIndex, playing: false, cameraGuide: 'off' };
   });
   const [layers, setLayers] = useState<CityLayers>({
     zones: !initialLink.towerId,
@@ -245,6 +286,10 @@ export const App: React.FC = () => {
     }
     if (cityFocus) return focusCamera(cityFocus);
     if (activePreset === 'north') return northUpCity;
+    if (activePreset === 'sierraMadre') return sierraMadreCity;
+    if (activePreset === 'monterrey') return monterreyCity;
+    if (activePreset === 'lomaLarga') return lomaLargaCity;
+    if (activePreset === 'huasteca') return huastecaCity;
     return activePreset === 'municipio' ? cityCamera : scene.cameraPresets[activePreset ?? 'overview'];
   }, [manifest, selectedTower, cityFocus, zoneReveal, activePreset, property, preview, cityCamera]);
   const [cameraTrigger, setCameraTrigger] = useState(0);
@@ -285,19 +330,15 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('afterprint', onAfterPrint);
   }, []);
 
-  // Start after the first landing paint, independently of slow photos or fonts.
+  // Mount the full SanPedroSkyline WebGL canvas strictly while view === 'map' so only
+  // one city WebGL context runs at a time (hero and map share the same in-memory useGLTF cache).
   useEffect(() => {
-    // Phones load WebGL on demand to keep the landing page lightweight.
-    if (shouldMountScene || !window.matchMedia('(min-width: 768px)').matches) return;
-    let timer: number | undefined;
-    const frame = requestAnimationFrame(() => {
-      timer = window.setTimeout(() => setShouldMountScene(true), 600);
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-      window.clearTimeout(timer);
-    };
-  }, [shouldMountScene]);
+    if (view === 'map') {
+      if (!shouldMountScene) setShouldMountScene(true);
+    } else {
+      setSceneReady(false);
+    }
+  }, [view, shouldMountScene]);
 
   useEffect(() => {
     if (!shouldMountScene || manifest) return;
@@ -462,8 +503,10 @@ export const App: React.FC = () => {
     });
   };
 
-  const handleStartReveal = useCallback((targetZone?: Zone) => {
+  const handleStartReveal = useCallback((targetZone?: Zone, initialStep = 0) => {
     const zone = targetZone ?? cityFocus?.zone ?? zones[0];
+    const steps = buildZoneRevealSteps(zone);
+    const stepIndex = Math.max(0, Math.min(steps.length - 1, initialStep));
     setPanel(null);
     setPreview(null);
     setProperty(null);
@@ -473,9 +516,13 @@ export const App: React.FC = () => {
     setHoveredTower(null);
     setActivePreset(null);
     setCityFocus({ zone });
-    setZoneReveal({ zone, stepIndex: 0, playing: false, cameraGuide: 'off' });
+    setZoneReveal({ zone, stepIndex, playing: false, cameraGuide: 'off' });
     setCameraTrigger(n => n + 1);
   }, [cityFocus]);
+
+  const handleStartFacts = useCallback((targetZone: Zone) => {
+    handleStartReveal(targetZone, phaseStartStep(targetZone, 'facts'));
+  }, [handleStartReveal]);
 
   const handleUpdateReveal = useCallback((next: ZoneRevealState) => {
     const prevSteps = zoneReveal ? buildZoneRevealSteps(zoneReveal.zone) : [];
@@ -618,8 +665,6 @@ export const App: React.FC = () => {
     });
   }, []);
 
-  const handleSceneWarm = useCallback(() => setSceneWarm(true), []);
-
   const handleSceneReady = useCallback(() => {
     setSceneReady(true);
   }, []);
@@ -661,7 +706,13 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('keydown', onKey);
   }, [view, quizOpen, lightbox, activeHouseVideo, property, panel, selectedTower, zoneReveal, handleCloseDrawer]);
 
-  const mapReady = sceneReady && !sceneFailed && (sceneWarm || !showProperties || view === 'map');
+  const handleHeroCoreReady = useCallback(() => {
+    setHeroCoreReady(true);
+  }, []);
+
+  const mapReady =
+    !sceneFailed &&
+    (view === 'landing' ? heroCoreReady : sceneReady);
 
   return (
     <>
@@ -673,16 +724,15 @@ export const App: React.FC = () => {
         data-view={view}
         data-printing-dossier={Boolean(printableProperty)}
       >
-        {/* 3D Interactive Skyline Viewport — lazy-loaded after hero paint */}
+        {/* 3D Interactive Skyline Viewport — mounted only while view === 'map' (shares cached GLBs with landing hero) */}
         <div className="map-scene" inert={view !== 'map'}>
           <SceneErrorBoundary lang={lang} onError={() => setSceneFailed(true)}>
-            {shouldMountScene && manifest && (
+            {shouldMountScene && view === 'map' && manifest && (
               <Suspense fallback={null}>
                 <SanPedroSkyline
                   manifest={manifest}
                   extraOverlay={showProperties && !selectedTower && !tourActive && !zoneReveal && (
                     <AmetriaListingsLayer3D filter={propertyFilter === 'caty' ? 'all' : propertyFilter} showZones={layers.zones}
-                      onWarm={view === 'landing' && !sceneWarm ? handleSceneWarm : undefined}
                       onSelect={handleProperty} />
                   )}
                   timeOfDay={timeOfDay}
@@ -699,7 +749,7 @@ export const App: React.FC = () => {
                   tourActive={tourActive}
                   useGoogleTiles={useGoogleTiles}
                   googleMapsApiKey={GOOGLE_MAPS_API_KEY}
-                  paused={view !== 'map' || tour3DActive}
+                  paused={tour3DActive}
                   lang={lang}
                   onSelectTower={handleMapTower}
                   onHoverTower={setHoveredTower}
@@ -707,6 +757,7 @@ export const App: React.FC = () => {
                   onTourStop={handleTourStop}
                   onTourTimeOfDay={setTimeOfDay}
                   zoneReveal={zoneReveal}
+                  onSelectLaM={() => handleSelectPreset('sierraMadre')}
                   onRevealZoneChange={zone =>
                     handleUpdateReveal({
                       zone,
@@ -748,6 +799,16 @@ export const App: React.FC = () => {
             <MapWatermark timeOfDay={timeOfDay} />
           )}
 
+          {view === 'map' && sceneReady && !sceneFailed && (
+            <NorthCompassRose
+              lang={lang}
+              onAlignNorth={() => {
+                setPanel(null);
+                handleSelectPreset('north');
+              }}
+            />
+          )}
+
           {view === 'map' && zoneReveal && (
             <ZoneRevealPlayer
               reveal={zoneReveal}
@@ -766,6 +827,7 @@ export const App: React.FC = () => {
                 onOpenQuiz={openQuiz}
                 onFocusCity={handleFocus}
                 onStartReveal={handleStartReveal}
+              onStartFacts={handleStartFacts}
                 open={panel === 'zones'}
                 onToggle={() => setPanel(panel === 'zones' ? null : 'zones')}
                 onTower={handleSelectTower}
@@ -808,6 +870,7 @@ export const App: React.FC = () => {
               onToggleProperties={() => setShowProperties(value => !value)}
               lang={lang}
               timeOfDay={timeOfDay}
+              activePreset={activePreset}
               showTraffic={showTraffic}
               tourActive={tourActive}
               hasGoogleTilesKey={Boolean(GOOGLE_MAPS_API_KEY)}
@@ -815,6 +878,10 @@ export const App: React.FC = () => {
               onChangeTimeOfDay={(mode) => {
                 setTourActive(false);
                 setTimeOfDay(mode);
+              }}
+              onSelectPreset={preset => {
+                setPanel(null);
+                handleSelectPreset(preset);
               }}
               onReset={northUp => {
                 setPanel(null);
@@ -891,6 +958,7 @@ export const App: React.FC = () => {
           highlightedHouseId={highlightedHouseId}
           open={view === 'landing'}
           mapReady={mapReady}
+          onHeroSceneReady={handleHeroCoreReady}
           onChangeLang={setLang}
           onChangeCurrency={setCurrency}
           onToggleShortlist={handleToggleShortlist}

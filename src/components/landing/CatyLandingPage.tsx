@@ -3,7 +3,6 @@ import {
   ArrowUp,
   Download,
   Images,
-  ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   Bookmark,
@@ -46,6 +45,7 @@ import {
   BuyerAlerts, CommonQuestions, FloatingChat, SellerStrategy, ZoneTools,
   type Comparison, propertyCount, whatsapp,
 } from './LeadConversionBlocks';
+import { TowerShowcaseHero } from './TowerShowcaseHero';
 import './landing.css';
 
 export type LandingMapTarget =
@@ -62,6 +62,7 @@ interface CatyLandingPageProps {
   highlightedHouseId?: string | null;
   open: boolean;
   mapReady: boolean;
+  onHeroSceneReady?: () => void;
   onChangeLang: (lang: Language) => void;
   onChangeCurrency: (currency: Currency) => void;
   onToggleShortlist: (id: string) => void;
@@ -293,7 +294,7 @@ function PropertyCard(props: CardProps) {
 }
 
 export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
-  const { lang, currency, highlightedHouseId, open, mapReady, onChangeLang, onChangeCurrency,
+  const { lang, currency, highlightedHouseId, open, mapReady, onHeroSceneReady, onChangeLang, onChangeCurrency,
     onClearHighlightedHouse, onEnterMap, onOpenVideos, onOpenQuiz, onOpenLightbox } = props;
   const copy = landingT(lang);
   const ui = t(lang);
@@ -302,9 +303,6 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [comparison, setComparison] = useState<Comparison>();
   const [filter, setFilter] = useState<PortfolioFilter>('all');
-  const [plate, setPlate] = useState(0);
-  const featured = towers[plate];
-  const step = (delta: number) => setPlate(n => (n + delta + towers.length) % towers.length);
   const filters: Record<PortfolioFilter, string> = {
     all: copy.filterAll, sale: copy.filterSale, rent: copy.filterRent, houses: copy.filterHouses,
   };
@@ -408,46 +406,66 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
       </header>
 
       <main id="landing-main" inert={menuOpen}>
-        <section className="landing-hero">
-          <div className="landing-intro">
-            <p className="landing-kicker">{copy.heroEyebrow}</p>
-            <h1>Caty Erhard</h1>
-            <p className="landing-generation">{copy.generation}</p>
-            <p className="landing-promise">{copy.heroPromise}</p>
-            <p className="landing-invite">{copy.heroLede}</p>
-            <blockquote>{copy.sellerQuote}</blockquote>
-          </div>
-          <figure className="landing-feature">
-            <button type="button" className="landing-feature-image" aria-label={`${copy.viewGallery} · ${featured.name}`}
-              onClick={() => onOpenLightbox?.(featured.units[0].photos, 0, featured.name)}>
-              <img key={featured.id} src={assetUrl(featured.units[0].photos[0])} alt={featured.name}
-                fetchPriority="high" decoding="async" />
-            </button>
-            <div className="landing-portrait">
-              <img src={assetUrl('assets/brand/caty-portrait.webp')} alt={copy.portraitAlt}
-                width="1000" height="1000" fetchPriority="high" />
+        <TowerShowcaseHero
+          lang={lang}
+          open={open}
+          onEnterMap={onEnterMap}
+          onOpenLightbox={onOpenLightbox}
+          onSceneReady={onHeroSceneReady}
+        />
+
+        <section className="landing-hero-bridge" aria-label={copy.navStory}>
+          <div className="landing-bridge-author">
+            <div className="landing-portrait-badge">
+              <img
+                src={assetUrl('assets/brand/caty-portrait.webp')}
+                alt={copy.portraitAlt}
+                width="1000"
+                height="1000"
+                loading="lazy"
+              />
             </div>
-            <figcaption>
-              <button type="button" aria-live="polite" onClick={() => onEnterMap({ tower: featured.id })}>
-                {featured.name}<ArrowUpRight />
+            <div>
+              <blockquote>{copy.sellerQuote}</blockquote>
+              <p className="landing-bridge-lede">{copy.heroLede}</p>
+            </div>
+          </div>
+
+          <div className="landing-bridge-actions">
+            <div className="landing-invitations">
+              <a className="landing-btn" href="#propiedades" onClick={scrollTo('propiedades')}>
+                {copy.heroPrimary}<ArrowRight />
+              </a>
+              <button className="landing-text-link" type="button" onClick={enter}>
+                <MapIcon />{copy.heroSecondary}<ArrowUpRight />
               </button>
-              <button type="button" aria-label={ui.prevPhotoAria} onClick={() => step(-1)}><ArrowLeft /></button>
-              <button type="button" aria-label={ui.nextPhotoAria} onClick={() => step(1)}><ArrowRight /></button>
-            </figcaption>
-          </figure>
-          <div className="landing-invitations">
-            <a className="landing-btn" href="#propiedades" onClick={scrollTo('propiedades')}>
-              {copy.heroPrimary}<ArrowRight />
-            </a>
-            <button className="landing-text-link" type="button" onClick={enter}>
-              <MapIcon />{copy.heroSecondary}<ArrowUpRight />
-            </button>
-            <button className="landing-text-link landing-videos-link" type="button" onClick={openVideos}>
-              <Film />{copy.heroVideosCta}<ArrowRight />
-            </button>
-            <button className="landing-text-link landing-quiz" type="button" aria-haspopup="dialog" onClick={onOpenQuiz}>
-              {copy.openQuiz}<ArrowRight />
-            </button>
+              <button className="landing-text-link landing-videos-link" type="button" onClick={openVideos}>
+                <Film />{copy.heroVideosCta}<ArrowRight />
+              </button>
+              <button className="landing-text-link landing-quiz" type="button" aria-haspopup="dialog" onClick={onOpenQuiz}>
+                {copy.openQuiz}<ArrowRight />
+              </button>
+            </div>
+
+            <div className="showcase-towers-strip">
+              <span className="showcase-towers-label">{copy.showcaseOtherTowersLabel}</span>
+              <div className="showcase-towers-pills">
+                {(['torre-dana', 'torre-la-nube', 'torre-dahlia', 'punto-central'] as TowerId[]).map((towerId) => {
+                  const tower = HERO_TOWERS[towerId];
+                  return (
+                    <button
+                      key={towerId}
+                      type="button"
+                      onClick={() => onEnterMap({ tower: towerId })}
+                    >
+                      <span>{tower.name}</span>
+                      <small>{tower.levels} {lang === 'es' ? 'niveles' : 'floors'}</small>
+                      <ArrowUpRight size={14} aria-hidden="true" />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </section>
 
@@ -456,6 +474,10 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
             <div className="landing-about-lead">
               <p className="landing-kicker">{copy.storyEyebrow}</p>
               <h2 id="caty-story-heading">{copy.workTitle}</h2>
+              <p className="about-subhead">{copy.aboutSubhead}</p>
+              <blockquote className="about-quote">
+                {lang === 'es' ? `«${copy.quote}»` : `“${copy.quote}”`}
+              </blockquote>
               <ul className="landing-milestones">
                 {copy.milestones.map(item => (
                   <li key={item.figure}>
@@ -474,13 +496,54 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
               <p>{copy.careerBody}</p>
               <p>{copy.approach}</p>
               <div className="landing-about-actions">
-                <a className="landing-text-link" href={whatsapp(copy.whatsappPrefill)} target="_blank" rel="noreferrer">
-                  <MessageCircle />{copy.navChat}<ArrowUpRight />
-                </a>
                 <a className="landing-text-link" href="#zonas" onClick={scrollTo('zonas')}>
-                  <MapIcon />{copy.seeZonesCta}<ArrowRight />
+                  <MapIcon aria-hidden="true" />{copy.seeZonesCta}<ArrowRight aria-hidden="true" />
                 </a>
               </div>
+            </div>
+          </div>
+
+          <div className="about-cards">
+            <div className="about-card">
+              <h3>{copy.aboutCredentialsTitle}</h3>
+              <ul className="about-credentials">
+                {copy.aboutCredentials.map(cred => (
+                  <li key={cred.title}>
+                    <Check aria-hidden="true" />
+                    <div>
+                      <strong>{cred.title}</strong>
+                      <span>{cred.detail}</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <p className="about-affiliation">{copy.aboutAffiliation}</p>
+            </div>
+
+            <div className="about-card">
+              <h3>{copy.aboutCommunitiesTitle}</h3>
+              <p className="about-communities-intro">{copy.aboutCommunitiesIntro}</p>
+              <ul className="about-communities">
+                {copy.aboutCommunities.map(community => {
+                  const targetZone = zones.find(z => z.zone === community.zoneId);
+                  return (
+                    <li key={community.name}>
+                      <button
+                        type="button"
+                        onClick={() => targetZone && onEnterMap({ zone: targetZone })}
+                      >
+                        <span className="about-community-zone">{copy.zone} {padNumber(community.zoneId)}</span>
+                        <span className="about-community-copy">
+                          <strong>{community.name}</strong>
+                          <span>{community.detail}</span>
+                        </span>
+                        <span className="sr-only"> — {copy.viewOnMap}</span>
+                        <ArrowUpRight aria-hidden="true" />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
           </div>
 
@@ -496,6 +559,21 @@ export const CatyLandingPage: React.FC<CatyLandingPageProps> = (props) => {
               <span>{copy.credit}</span>
             </footer>
           </article>
+
+          <div className="about-actions">
+            <a className="landing-btn" href={whatsapp(copy.whatsappPrefill)} target="_blank" rel="noopener noreferrer">
+              <MessageCircle aria-hidden="true" />{copy.navChat}<ArrowUpRight aria-hidden="true" />
+            </a>
+            <a className="landing-text-link" href={CATY_CONTACT.phoneHref} aria-label={`${copy.phone} ${CATY_CONTACT.phoneDisplay}`}>
+              <Phone aria-hidden="true" />{CATY_CONTACT.phoneDisplay}
+            </a>
+            <a className="landing-text-link" href={`mailto:${CATY_CONTACT.email}`}>
+              <Mail aria-hidden="true" />{CATY_CONTACT.email}
+            </a>
+            <a className="landing-text-link" href={CATY_CONTACT.website} target="_blank" rel="noopener noreferrer">
+              {copy.aboutSiteLabel}<ArrowUpRight aria-hidden="true" />
+            </a>
+          </div>
         </section>
 
         <section className="landing-section landing-portfolio" id="propiedades">

@@ -26,11 +26,11 @@ Sin `--format` se generan las dos proporciones. El mapa general solo se genera e
 La opción predeterminada es `--reveal deck`. El mapa general del episodio dura 10 s y los cierres duran 6 s. Cada clip de zona tiene cuatro pasos a 30 cuadros por segundo.
 
 1. De 0 a 2 s se ven las 15 zonas numeradas.
-2. De 2 a 4.5 s la cámara se acerca a la zona. El contorno queda solo hasta el segundo 5.
-3. Cada calle se dibuja en 1.6 s. Los trazos se acumulan sin nombres ni fichas.
-4. Cada 2.4 s se resalta una calle y aparece su ficha. Los nombres anteriores permanecen en el mapa.
+2. De 2 a 4.5 s la cámara se acerca a la zona aislada.
+3. A partir de 4.5 s aparece una calle **junto con su letrero** cada 2.8 s en el orden del guion: primero se traza la línea y de inmediato aparece su nombre sobre el mapa y en la ficha lateral (una calle + su nombre a la vez, nunca en dos fases separadas). Los trazos y nombres anteriores permanecen visibles en el mapa.
+4. Al terminar las calles, se muestra durante 5 s la tarjeta **Datos de la zona** (`../data/zone-talking-points.json`) con las 5 categorías (colegios, centros comerciales y servicios, rango aproximado de precios, época de construcción y perfil de familias hoy), vacías y marcadas como `[POR VERIFICAR]` hasta confirmarse con Caty.
 
-El orden sigue `scriptAvenueOrder` y después agrega las calles de `streetNumbers` que faltan. La duración automática es de 5 s más 4 s por calle. La zona 1 tiene cinco calles y dura 25 s. Con `--reveal classic` se conserva la selección del guion original y aparece una ficha por trazo desde el segundo 4.5, cada 2.8 s. Ambas versiones usan el mismo nombre de archivo. Guarda una copia si necesitas conservar las dos.
+El orden sigue `scriptAvenueOrder` (o `streetNumbers` en zonas sin guion todavía). Con `includeFacts: false` se puede omitir la tarjeta final. Con `--reveal classic` se mantiene una calle a la vez con la misma sincronización de línea + letrero y tarjeta final. Ambas versiones usan el mismo nombre de archivo. Guarda una copia si necesitas conservar las dos.
 
 ```sh
 node video/scripts/render-episode.mjs --all-zones --format 9x16
