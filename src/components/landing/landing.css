@@ -340,10 +340,13 @@
   z-index: 5;
   pointer-events: none;
   opacity: 0;
-  transition: opacity .5s ease .35s;
+  visibility: hidden;
+  transition: opacity .5s ease .35s, visibility 0s linear .85s;
 }
 .omnya-pins-overlay[data-visible="true"] {
   opacity: 1;
+  visibility: visible;
+  transition: opacity .5s ease .35s, visibility 0s linear 0s;
 }
 .omnya-pins-overlay[data-visible="true"] .omnya-pin {
   pointer-events: auto;

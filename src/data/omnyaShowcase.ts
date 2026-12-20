@@ -32,8 +32,8 @@ export interface ShowcaseRoomStop {
   photoCaption: Record<Language, string>;
   /** Extra verified real listing angles */
   extraPhotos?: { url: string; caption: Record<Language, string> }[];
-  /** Honest provenance badge: 'real-video' | 'real-photo' | 'prototype' */
-  provenance: 'real-video' | 'real-photo' | 'prototype';
+  /** Honest provenance badge: 'animated-from-real' | 'real-photo' | 'prototype' */
+  provenance: 'animated-from-real' | 'real-photo' | 'prototype';
 }
 
 export const OMNYA_ASSETS = {
@@ -165,10 +165,10 @@ export const SHOWCASE_ROOMS: ShowcaseRoomStop[] = [
     videoUrl: 'assets/showcase/clips/01_arrival_elevator.mp4',
     photoUrl: '/assets/listings/torre-arbol-penthouse/06.webp',
     photoCaption: {
-      es: 'Video y fotografía real: vestíbulo privado de elevadores del Penthouse (EB-XL0394)',
-      en: 'Real footage & photo: private penthouse elevator vestibule (EB-XL0394)',
+      es: 'Recorrido animado a partir de fotografía real del vestíbulo de elevadores (EB-XL0394)',
+      en: 'Animated walkthrough generated from a real photo of the elevator vestibule (EB-XL0394)',
     },
-    provenance: 'real-video',
+    provenance: 'animated-from-real',
   },
   {
     id: 'cocina',
@@ -184,10 +184,10 @@ export const SHOWCASE_ROOMS: ShowcaseRoomStop[] = [
     videoStartSec: 0,
     photoUrl: '/assets/listings/torre-arbol-penthouse/01.webp',
     photoCaption: {
-      es: 'Video y fotografía real: cocina con isla central y ventanales panorámicos (EB-XL0394)',
-      en: 'Real footage & photo: main kitchen with central island and panoramic glazing (EB-XL0394)',
+      es: 'Recorrido animado a partir de fotografías reales de la cocina y el área social (EB-XL0394)',
+      en: 'Animated walkthrough generated from real photos of the kitchen and social gallery (EB-XL0394)',
     },
-    provenance: 'real-video',
+    provenance: 'animated-from-real',
   },
   {
     id: 'sala',
@@ -203,8 +203,8 @@ export const SHOWCASE_ROOMS: ShowcaseRoomStop[] = [
     videoStartSec: 3.1,
     photoUrl: '/assets/listings/torre-arbol-penthouse/03.webp',
     photoCaption: {
-      es: 'Video y fotografía real: esquina social panorámica hacia la Sierra Madre (EB-XL0394)',
-      en: 'Real footage & photo: wrap-around corner glazing overlooking the Sierra Madre (EB-XL0394)',
+      es: 'Recorrido animado a partir de fotografías reales de la esquina social hacia la Sierra Madre (EB-XL0394)',
+      en: 'Animated walkthrough generated from real photos of the corner gallery overlooking the Sierra Madre (EB-XL0394)',
     },
     extraPhotos: [
       {
@@ -215,7 +215,7 @@ export const SHOWCASE_ROOMS: ShowcaseRoomStop[] = [
         },
       },
     ],
-    provenance: 'real-video',
+    provenance: 'animated-from-real',
   },
   {
     id: 'terraza',
@@ -230,8 +230,8 @@ export const SHOWCASE_ROOMS: ShowcaseRoomStop[] = [
     videoUrl: 'assets/showcase/clips/03_pergola_terrace_glide.mp4',
     photoUrl: '/assets/listings/torre-arbol-penthouse/02.webp',
     photoCaption: {
-      es: 'Video y fotografía real: salida directa a la terraza pergolada con jardineras (EB-XL0394)',
-      en: 'Real footage & photo: direct access onto the slatted pergola terrace (EB-XL0394)',
+      es: 'Recorrido animado a partir de fotografía real de la terraza pergolada (EB-XL0394)',
+      en: 'Animated walkthrough generated from a real photo of the pergola terrace (EB-XL0394)',
     },
     extraPhotos: [
       {
@@ -242,7 +242,7 @@ export const SHOWCASE_ROOMS: ShowcaseRoomStop[] = [
         },
       },
     ],
-    provenance: 'real-video',
+    provenance: 'animated-from-real',
   },
   {
     id: 'recamara',
@@ -309,8 +309,8 @@ export const SHOWCASE_ROOMS: ShowcaseRoomStop[] = [
     videoUrl: 'assets/showcase/clips/04_arboleda_clubhouse_lounge.mp4',
     photoUrl: '/assets/listings/torre-arbol-penthouse/11.webp',
     photoCaption: {
-      es: 'Video y fotografía real: salón y bar de residentes en Arboleda',
-      en: 'Real footage & photo: Arboleda resident lounge and bar',
+      es: 'Recorrido animado a partir de fotografías reales del salón y bar de residentes en Arboleda',
+      en: 'Animated walkthrough generated from real photos of the Arboleda resident lounge and bar',
     },
     extraPhotos: [
       {
@@ -321,6 +321,6 @@ export const SHOWCASE_ROOMS: ShowcaseRoomStop[] = [
         },
       },
     ],
-    provenance: 'real-video',
+    provenance: 'animated-from-real',
   },
 ];

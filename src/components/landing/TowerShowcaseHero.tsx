@@ -48,7 +48,8 @@ interface ImmersiveRoomPanStageProps {
   alt: string;
   videoUrl?: string;
   videoStartSec?: number;
-  mediaKind: 'video' | 'photo';
+  showVideo: boolean;
+  onVideoError: () => void;
   zoomed: boolean;
   isCompact: boolean;
   reducedMotion: boolean;
@@ -63,7 +64,8 @@ const ImmersiveRoomPanStage: React.FC<ImmersiveRoomPanStageProps> = ({
   alt,
   videoUrl,
   videoStartSec = 0,
-  mediaKind,
+  showVideo,
+  onVideoError,
   zoomed,
   isCompact,
   reducedMotion,
@@ -87,19 +89,15 @@ const ImmersiveRoomPanStage: React.FC<ImmersiveRoomPanStageProps> = ({
   });
   const [draggingUi, setDraggingUi] = useState(false);
   const [hintDismissed, setHintDismissed] = useState(false);
-  const [videoFailed, setVideoFailed] = useState(false);
-
-  const showVideo = mediaKind === 'video' && Boolean(videoUrl) && !videoFailed && !reducedMotion;
 
   useEffect(() => {
-    setVideoFailed(false);
     const p = panRef.current;
     p.targetX = 0;
     p.targetY = 0;
     p.curX = 0;
     p.curY = 0;
     p.userDragged = false;
-  }, [src, videoUrl, mediaKind]);
+  }, [src, videoUrl, showVideo]);
 
   // Seek cleanly to videoStartSec (e.g. second half of kitchen→Sierra panorama clip for Living Room)
   useEffect(() => {
@@ -115,12 +113,24 @@ const ImmersiveRoomPanStage: React.FC<ImmersiveRoomPanStageProps> = ({
       }
       vid.play().catch(() => {});
     };
+    const handleEnded = () => {
+      try {
+        vid.currentTime = videoStartSec > 0 ? videoStartSec : 0;
+      } catch {
+        // ignore seek error
+      }
+      vid.play().catch(() => {});
+    };
+    vid.addEventListener('ended', handleEnded);
     if (vid.readyState >= 1) {
       applyStart();
     } else {
       vid.addEventListener('loadedmetadata', applyStart, { once: true });
-      return () => vid.removeEventListener('loadedmetadata', applyStart);
     }
+    return () => {
+      vid.removeEventListener('ended', handleEnded);
+      vid.removeEventListener('loadedmetadata', applyStart);
+    };
   }, [showVideo, videoUrl, videoStartSec]);
 
   // 60fps damped panoramic pan loop (active only in photo/pan mode)
@@ -239,10 +249,9 @@ const ImmersiveRoomPanStage: React.FC<ImmersiveRoomPanStageProps> = ({
           className="showcase-room-video"
           autoPlay
           muted
-          loop
           playsInline
           preload="auto"
-          onError={() => setVideoFailed(true)}
+          onError={onVideoError}
         />
       )}
 
@@ -295,6 +304,7 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
   const [hoveredRoomId, setHoveredRoomId] = useState<string | null>(null);
   const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
   const [roomMediaKind, setRoomMediaKind] = useState<'video' | 'photo'>('video');
+  const [roomVideoFailed, setRoomVideoFailed] = useState(false);
   const [photoVariantIdx, setPhotoVariantIdx] = useState(0);
   const [photoZoomed, setPhotoZoomed] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(() =>
@@ -448,6 +458,7 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
     setActiveRoomId(roomId);
     setPhotoVariantIdx(0);
     setPhotoZoomed(false);
+    setRoomVideoFailed(false);
     setRoomMediaKind(target?.videoUrl ? 'video' : 'photo');
   }, []);
 
@@ -468,6 +479,7 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
       setActiveRoomId(target.id);
       setPhotoVariantIdx(0);
       setPhotoZoomed(false);
+      setRoomVideoFailed(false);
       setRoomMediaKind(target.videoUrl ? 'video' : 'photo');
     },
     [activeRoomIndex]
@@ -558,12 +570,25 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
     String(listing.photos.length)
   );
 
+  const effectiveShowVideo = Boolean(
+    activeRoom?.videoUrl &&
+      photoVariantIdx === 0 &&
+      roomMediaKind === 'video' &&
+      !roomVideoFailed &&
+      !reducedMotion
+  );
+
   const provenanceLabel = (room: ShowcaseRoomStop) => {
+    if (photoVariantIdx > 0) {
+      return copy.showcaseRealPhotoBadge;
+    }
     if (room.provenance === 'prototype') {
       return lang === 'es' ? 'Prototipo conceptual' : 'Conceptual prototype';
     }
-    if (room.provenance === 'real-video' && roomMediaKind === 'video') {
-      return lang === 'es' ? 'Video arquitectónico real' : 'Real architectural film';
+    if (effectiveShowVideo) {
+      return lang === 'es'
+        ? 'Recorrido animado · fotos reales'
+        : 'Animated from real photos';
     }
     return copy.showcaseRealPhotoBadge;
   };
@@ -796,6 +821,8 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
                         data-pin={room.badge}
                         data-room-badge={room.badge}
                         data-active={activeRoomId === room.id}
+                        tabIndex={roofLifted ? 0 : -1}
+                        aria-hidden={!roofLifted}
                         aria-label={`${room.badge} · ${room.label[lang]}`}
                         style={{
                           left: `${room.pin[0]}%`,
@@ -840,8 +867,8 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
                               : 'Prototype'
                             : hoveredRoom.videoUrl
                               ? lang === 'es'
-                                ? 'Video real'
-                                : 'Real film'
+                                ? 'Animado · fotos reales'
+                                : 'Animated · real photos'
                               : copy.showcaseRealPhotoBadge}
                         </span>
                       </div>
@@ -998,9 +1025,8 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
                   alt={activePhoto.caption[lang]}
                   videoUrl={photoVariantIdx === 0 ? activeRoom.videoUrl : undefined}
                   videoStartSec={activeRoom.videoStartSec}
-                  mediaKind={
-                    photoVariantIdx === 0 && activeRoom.videoUrl ? roomMediaKind : 'photo'
-                  }
+                  showVideo={effectiveShowVideo}
+                  onVideoError={() => setRoomVideoFailed(true)}
                   zoomed={photoZoomed}
                   isCompact={isCompact}
                   reducedMotion={reducedMotion}
@@ -1024,41 +1050,41 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
                     </div>
 
                     <div className="showcase-modal-controls">
-                      {activeRoom.videoUrl && photoVariantIdx === 0 && !reducedMotion && (
+                      {activeRoom.videoUrl && photoVariantIdx === 0 && !reducedMotion && !roomVideoFailed && (
                         <button
                           type="button"
                           className="omnya-media-toggle"
                           onClick={() =>
                             setRoomMediaKind((k) => (k === 'video' ? 'photo' : 'video'))
                           }
-                          aria-pressed={roomMediaKind === 'photo'}
+                          aria-pressed={!effectiveShowVideo}
                           aria-label={
-                            roomMediaKind === 'video'
+                            effectiveShowVideo
                               ? lang === 'es'
                                 ? 'Cambiar a fotografía interactiva 180°'
                                 : 'Switch to interactive photo view'
                               : lang === 'es'
-                                ? 'Reproducir video arquitectónico'
-                                : 'Play architectural video'
+                                ? 'Reproducir recorrido animado'
+                                : 'Play animated walkthrough'
                           }
                           title={
-                            roomMediaKind === 'video'
+                            effectiveShowVideo
                               ? lang === 'es'
                                 ? 'Explorar foto 180°'
                                 : 'Pan photo'
                               : lang === 'es'
-                                ? 'Ver video'
-                                : 'Watch video'
+                                ? 'Ver recorrido'
+                                : 'Watch walkthrough'
                           }
                         >
-                          {roomMediaKind === 'video' ? (
+                          {effectiveShowVideo ? (
                             <ImageIcon size={18} />
                           ) : (
                             <Film size={18} />
                           )}
                         </button>
                       )}
-                      {(roomMediaKind === 'photo' || !activeRoom.videoUrl || photoVariantIdx > 0) && (
+                      {!effectiveShowVideo && (
                         <button
                           type="button"
                           onClick={() => setPhotoZoomed((z) => !z)}
@@ -1181,6 +1207,7 @@ export const TowerShowcaseHero: React.FC<TowerShowcaseHeroProps> = ({
                                 setActiveRoomId(room.id);
                                 setPhotoVariantIdx(0);
                                 setPhotoZoomed(false);
+                                setRoomVideoFailed(false);
                                 setRoomMediaKind(room.videoUrl ? 'video' : 'photo');
                               }}
                               title={`${room.badge} · ${room.label[lang]}`}
