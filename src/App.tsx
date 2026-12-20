@@ -12,6 +12,7 @@ import { CameraPreset, CameraPresetKey, SceneManifest } from './types/scene';
 import { SceneErrorBoundary } from './components/scene/SceneErrorBoundary';
 import { TopBrandBar } from './components/hud/TopBrandBar';
 import { MapWatermark } from './components/hud/MapWatermark';
+import { NorthCompassRose } from './components/hud/NorthCompassRose';
 import { StreetLegendPanel } from './components/hud/StreetLegendPanel';
 import {
   Avenue,
@@ -131,6 +132,32 @@ const portraitCity: CameraPreset = {
 const northUpCity: CameraPreset = {
   position: [-600, 2050, 1450],
   target: municipio.target,
+};
+
+// Oblique panorama from northern San Pedro looking SSW down the Av. Gómez Morín /
+// Roberto Garza Sada / Chipinque corridor toward La M (matching caty-la-m-7.jpg angle).
+const sierraMadreCity: CameraPreset = {
+  position: [-145, 225, -420],
+  target: [-355, 108, 860],
+};
+
+// Oblique panorama from western/central San Pedro looking east across Arboleda,
+// Club Campestre, and Valle Oriente toward Monterrey and Cerro de la Silla.
+const monterreyCity: CameraPreset = {
+  position: [-760, 250, 80],
+  target: [680, 45, 110],
+};
+
+// Oblique view from southern San Pedro looking north toward Cerro de la Loma Larga.
+const lomaLargaCity: CameraPreset = {
+  position: [-300, 220, 480],
+  target: [-140, 35, -620],
+};
+
+// Oblique view from central/eastern San Pedro looking west toward Cerro de la Huasteca.
+const huastecaCity: CameraPreset = {
+  position: [260, 240, -40],
+  target: [-1220, 55, -70],
 };
 
 function initialMapLink() {
@@ -259,6 +286,10 @@ export const App: React.FC = () => {
     }
     if (cityFocus) return focusCamera(cityFocus);
     if (activePreset === 'north') return northUpCity;
+    if (activePreset === 'sierraMadre') return sierraMadreCity;
+    if (activePreset === 'monterrey') return monterreyCity;
+    if (activePreset === 'lomaLarga') return lomaLargaCity;
+    if (activePreset === 'huasteca') return huastecaCity;
     return activePreset === 'municipio' ? cityCamera : scene.cameraPresets[activePreset ?? 'overview'];
   }, [manifest, selectedTower, cityFocus, zoneReveal, activePreset, property, preview, cityCamera]);
   const [cameraTrigger, setCameraTrigger] = useState(0);
@@ -726,6 +757,7 @@ export const App: React.FC = () => {
                   onTourStop={handleTourStop}
                   onTourTimeOfDay={setTimeOfDay}
                   zoneReveal={zoneReveal}
+                  onSelectLaM={() => handleSelectPreset('sierraMadre')}
                   onRevealZoneChange={zone =>
                     handleUpdateReveal({
                       zone,
@@ -765,6 +797,16 @@ export const App: React.FC = () => {
 
           {view === 'map' && sceneReady && !sceneFailed && !tourActive && (
             <MapWatermark timeOfDay={timeOfDay} />
+          )}
+
+          {view === 'map' && sceneReady && !sceneFailed && (
+            <NorthCompassRose
+              lang={lang}
+              onAlignNorth={() => {
+                setPanel(null);
+                handleSelectPreset('north');
+              }}
+            />
           )}
 
           {view === 'map' && zoneReveal && (
@@ -828,6 +870,7 @@ export const App: React.FC = () => {
               onToggleProperties={() => setShowProperties(value => !value)}
               lang={lang}
               timeOfDay={timeOfDay}
+              activePreset={activePreset}
               showTraffic={showTraffic}
               tourActive={tourActive}
               hasGoogleTilesKey={Boolean(GOOGLE_MAPS_API_KEY)}
@@ -835,6 +878,10 @@ export const App: React.FC = () => {
               onChangeTimeOfDay={(mode) => {
                 setTourActive(false);
                 setTimeOfDay(mode);
+              }}
+              onSelectPreset={preset => {
+                setPanel(null);
+                handleSelectPreset(preset);
               }}
               onReset={northUp => {
                 setPanel(null);
