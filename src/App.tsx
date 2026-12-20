@@ -38,10 +38,12 @@ import { loadContact, ZoneMatchModal } from './components/quiz/ZoneMatchModal';
 import { ControlDock, type MapPanel } from './components/hud/ControlDock';
 import { ShortlistBar } from './components/hud/ShortlistBar';
 import { CatyLandingPage, LandingMapTarget } from './components/landing/CatyLandingPage';
+import { TowerShowcaseHero } from './components/landing/TowerShowcaseHero';
 import { VideoGalleryView } from './components/videos/VideoGalleryView';
 import { PrintableDossier, PrintableProperty } from './components/print/PrintableDossier';
 import {
   Currency,
+  formatCurrencyPrice,
   loadShortlist,
   parseInitialDeepLink,
   saveShortlist,
@@ -209,6 +211,7 @@ export const App: React.FC = () => {
   const [sceneReady, setSceneReady] = useState(false);
   const [sceneFailed, setSceneFailed] = useState(false);
   const [heroCoreReady, setHeroCoreReady] = useState(false);
+  const [mapBuildingShowcase, setMapBuildingShowcase] = useState<'torre-arbol' | null>(null);
   const [tour3DActive, setTour3DActive] = useState(false);
   const [lang, setLang] = useState<Language>(() => initialLink.lang ?? 'es');
   const [currency, setCurrency] = useState<Currency>('MXN');
@@ -337,6 +340,7 @@ export const App: React.FC = () => {
       if (!shouldMountScene) setShouldMountScene(true);
     } else {
       setSceneReady(false);
+      setMapBuildingShowcase(null);
     }
   }, [view, shouldMountScene]);
 
@@ -471,7 +475,38 @@ export const App: React.FC = () => {
     }
   };
 
+  const openTorreArbolShowcase = useCallback(() => {
+    setPanel(null);
+    setPreview(null);
+    setTourActive(false);
+    setSelectedTower(null);
+    setSelectedUnitId(null);
+    setHoveredTower(null);
+    setMapBuildingShowcase('torre-arbol');
+  }, []);
+
+  const handleCloseMapBuildingShowcase = useCallback(() => {
+    setMapBuildingShowcase(null);
+  }, []);
+
+  const handleOpenTorreArbolDetails = useCallback(() => {
+    setMapBuildingShowcase(null);
+    handleSelectTower('torre-arbol', 'torre-arbol-penthouse');
+  }, [handleSelectTower]);
+
+  const torreArbolPriceLabel = useMemo(() => {
+    const units = getListingsForTower('torre-arbol');
+    const unit = units.find((u) => u.id === 'torre-arbol-penthouse') ?? units[0];
+    return unit
+      ? `${unit.operation === 'sale' ? t(lang).forSale : t(lang).forRent} · ${formatCurrencyPrice(unit.priceMxn, unit.operation, currency, lang)}`
+      : undefined;
+  }, [currency, lang]);
+
   const handleMapTower = (towerId: TowerId) => {
+    if (towerId === 'torre-arbol') {
+      openTorreArbolShowcase();
+      return;
+    }
     if (preview && 'towerId' in preview && preview.towerId === towerId) {
       handleDetails(preview);
       return;
@@ -482,13 +517,17 @@ export const App: React.FC = () => {
 
   const handleLandmark = useCallback((landmark: Landmark) => {
     const tower = landmark.linkedTowerId;
-    if (tower === 'torre-arbol' || tower === 'punto-central') {
+    if (tower === 'torre-arbol') {
+      openTorreArbolShowcase();
+      return;
+    }
+    if (tower === 'punto-central') {
       handleSelectTower(tower);
       return;
     }
     const zone = zones.find(z => z.zone === landmark.zone);
     if (zone) handleFocus({ zone, landmark });
-  }, [handleFocus, handleSelectTower]);
+  }, [handleFocus, handleSelectTower, openTorreArbolShowcase]);
 
   const handleSelectCrossing = useCallback((crossing: SanPedroCrossing) => {
     const zone = zones.find(z => z.zone === crossing.zone) ?? zones[0];
@@ -688,7 +727,7 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || quizOpen || view !== 'map' || lightbox || activeHouseVideo || property || zoneReveal) return;
+      if (e.key !== 'Escape' || quizOpen || view !== 'map' || lightbox || activeHouseVideo || property || zoneReveal || mapBuildingShowcase) return;
       if (selectedTower) handleCloseDrawer();
       else if (panel) {
         setPanel(null);
@@ -704,7 +743,7 @@ export const App: React.FC = () => {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [view, quizOpen, lightbox, activeHouseVideo, property, panel, selectedTower, zoneReveal, handleCloseDrawer]);
+  }, [view, quizOpen, lightbox, activeHouseVideo, property, panel, selectedTower, zoneReveal, mapBuildingShowcase, handleCloseDrawer]);
 
   const handleHeroCoreReady = useCallback(() => {
     setHeroCoreReady(true);
@@ -725,7 +764,7 @@ export const App: React.FC = () => {
         data-printing-dossier={Boolean(printableProperty)}
       >
         {/* 3D Interactive Skyline Viewport — mounted only while view === 'map' (shares cached GLBs with landing hero) */}
-        <div className="map-scene" inert={view !== 'map'}>
+        <div className="map-scene" inert={view !== 'map' || Boolean(mapBuildingShowcase)}>
           <SceneErrorBoundary lang={lang} onError={() => setSceneFailed(true)}>
             {shouldMountScene && view === 'map' && manifest && (
               <Suspense fallback={null}>
@@ -749,7 +788,7 @@ export const App: React.FC = () => {
                   tourActive={tourActive}
                   useGoogleTiles={useGoogleTiles}
                   googleMapsApiKey={GOOGLE_MAPS_API_KEY}
-                  paused={tour3DActive}
+                  paused={tour3DActive || Boolean(mapBuildingShowcase)}
                   lang={lang}
                   onSelectTower={handleMapTower}
                   onHoverTower={setHoveredTower}
@@ -779,8 +818,8 @@ export const App: React.FC = () => {
           </div>
         )}
 
-        {/* Map chrome stays out of the tab order while the landing or videos page is showing */}
-        <div className="map-chrome" inert={view !== 'map'} onKeyDown={event => {
+        {/* Map chrome stays out of the tab order while the landing, videos, or building showcase overlay is showing */}
+        <div className="map-chrome" inert={view !== 'map' || Boolean(mapBuildingShowcase)} onKeyDown={event => {
           // Leave Space available for native button activation in the HUD.
           if (event.code === 'Space' && event.target instanceof HTMLButtonElement) event.stopPropagation();
         }}>
@@ -908,6 +947,9 @@ export const App: React.FC = () => {
                 onToggleShortlist={handleToggleShortlist}
                 onUnitChange={setSelectedUnitId}
                 onTour3DActiveChange={setTour3DActive}
+                onOpenBuildingShowcase={
+                  selectedTower === 'torre-arbol' ? openTorreArbolShowcase : undefined
+                }
                 onPrintDossier={handlePrintDossier}
                 onClose={handleCloseDrawer}
                 onOpenLightbox={(photos, index, title) =>
@@ -948,6 +990,22 @@ export const App: React.FC = () => {
               onClose={() => setActiveHouseVideo(null)}
             />
           </Suspense>
+        )}
+
+        {/* Full-screen Omnya-style Building & Penthouse Experience launched directly from 3D Map */}
+        {view === 'map' && mapBuildingShowcase === 'torre-arbol' && (
+          <TowerShowcaseHero
+            lang={lang}
+            open
+            variant="map-overlay"
+            priceLabel={torreArbolPriceLabel}
+            onEnterMap={handleCloseMapBuildingShowcase}
+            onBackToMap={handleCloseMapBuildingShowcase}
+            onOpenDetails={handleOpenTorreArbolDetails}
+            onOpenLightbox={(photos, index, title) =>
+              setLightbox({ photos, index, title })
+            }
+          />
         )}
 
         {/* Caty Erhard landing page, layered over the warming 3D map */}
@@ -994,7 +1052,7 @@ export const App: React.FC = () => {
         )}
 
         {/* Floating shortlist dock (only appears when >= 1 property is saved) */}
-        {!lightbox && !activeHouseVideo && view !== 'videos' && (
+        {!lightbox && !activeHouseVideo && !mapBuildingShowcase && view !== 'videos' && (
           <ShortlistBar
             ids={shortlist}
             lang={lang}
