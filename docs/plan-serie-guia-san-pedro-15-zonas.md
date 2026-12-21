@@ -27,18 +27,19 @@ Caty ya tiene escritos los guiones del Episodio 1 (Zonas 1, 2 y 3) y del Episodi
 3. **1 Short vertical (9:16, < 60 s) por cada video:** recortado del bloque «▶ CLIP PARA SHORT» de cada episodio, siguiendo el formato de 7 partes fijas de `source/guia-caty-videos.md` §5.
 4. **Puente directo al Mapa 3D:** cada video enlaza en su descripción a la zona correspondiente del Mapa 3D interactivo de Caty para explorar calles y propiedades activas.
 
-### Embudo completo con los 2 videos urgentes
+### Embudo completo con los 5 videos ancla (diseñados para 10,000+ vistas)
 
 ```text
-[Descubrimiento amplio]
-  1. San Pedro Inaccesible (v2)           ──┐
-  2. Costo de vida SPGG vs. MTY 2027      ──┼──▶ [Episodio 0: Recorrido rápido de todo San Pedro]
-                                            │         │
-                                            │         ▼
-                                            └──▶ [Episodios 1 a 15: 1 video por cada zona]
-                                                      │ (oriente → poniente + 1 Short por zona)
-                                                      ▼
-                                                 [Mapa 3D interactivo + contacto directo 81 8087 2002]
+[Descubrimiento amplio · Meta >= 10,000 vistas (`docs/estrategia-10k-vistas-youtube.md`)]
+  1. San Pedro vs. Monterrey (San Pedro Inaccesible) ──┐
+  2. Ubícate en Monterrey (v2 · mapa completo)       ──┤
+  3. Costo de vida en San Pedro Garza García 2027    ──┼──▶ [Episodio 0: Recorrido rápido de todo San Pedro]
+  4. Costo de vida en Monterrey 2027                 ──┤         │
+  5. ¿Por qué NO vivir en Monterrey? y sus ventajas  ──┘         ▼
+                                                            [Episodios 1 a 15: 1 video por cada zona]
+                                                                 │ (oriente → poniente + 1 Short por zona)
+                                                                 ▼
+                                                            [Mapa 3D interactivo + contacto directo 81 8087 2002]
 ```
 
 ---
@@ -247,10 +248,10 @@ Para aprovechar el impulso de búsqueda de inicio de año 2027 sin saturar la ag
 
 | Fase | Piezas a publicar | Por qué en este orden |
 |---|---|---|
-| **Fase 1 · Gancho masivo (semanas 1–3)** | 1) *San Pedro Inaccesible (v2)*<br>2) *Costo de vida San Pedro vs. Monterrey 2027*<br>3) *Episodio 0 · Recorrido rápido de todo San Pedro* | Capturan la mayor demanda de búsqueda en YouTube y alimentan con tráfico calificado toda la serie de 15 zonas. |
-| **Fase 2 · Zonas 1 a 5 (semanas 4–8)** | 1 video por semana: Z1 Valle Oriente → Z2 Campestre → Z3 Arboleda → Z4 Chipinque → Z5 Carrizalejo (+ 1 Short 9:16 por zona) | Ya tienen guiones base avanzados (Ep. 1 y Ep. 2 de Caty) y la Zona 1 ya cuenta con 79 s de B-roll verificado. |
-| **Fase 3 · Corazón de San Pedro, Zonas 6 a 10 (semanas 9–13)** | Z6 Sta. Engracia/Centrito/Fuentes → Z7 Del Valle/Los Ríos → Z8 Bosques/Lomas → Z9 Pedregal/El Rosario → Z10 Mirasierra/Palo Blanco | Zonas con altísima búsqueda de familias y gran potencial para captar propietarios vendedores. |
-| **Fase 4 · Historia y Poniente, Zonas 11 a 15 (semanas 14–18)** | Z11 La Cima/Villamontaña → Z12 Callejones/Casco Urbano → Z13 Valle Poniente/Jiménez → Z14 San Pedro Poniente → Z15 Santa Catarina/Valle Poniente | Completa las 15 zonas, cierra la playlist oficial de referencia y consolida la autoridad total de Caty sobre el municipio. |
+| **Fase 1 · Gancho masivo 10k+ (semanas 1–5)** | 1) *San Pedro vs. Monterrey (San Pedro Inaccesible)*<br>2) *Ubícate en Monterrey (v2)*<br>3) *Costo de vida en San Pedro Garza García 2027*<br>4) *Costo de vida en Monterrey 2027*<br>5) *¿Por qué NO vivir en Monterrey? y sus ventajas*<br>6) *Episodio 0 · Recorrido rápido de todo San Pedro* | Capturan la mayor demanda de búsqueda en YouTube (siguiendo `docs/estrategia-10k-vistas-youtube.md`) y alimentan con tráfico calificado toda la serie de 15 zonas. |
+| **Fase 2 · Zonas 1 a 5 (semanas 6–10)** | 1 video por semana: Z1 Valle Oriente → Z2 Campestre → Z3 Arboleda → Z4 Chipinque → Z5 Carrizalejo (+ 1 Short 9:16 por zona) | Ya tienen guiones base avanzados (Ep. 1 y Ep. 2 de Caty) y la Zona 1 ya cuenta con 79 s de B-roll verificado. |
+| **Fase 3 · Corazón de San Pedro, Zonas 6 a 10 (semanas 11–15)** | Z6 Sta. Engracia/Centrito/Fuentes → Z7 Del Valle/Los Ríos → Z8 Bosques/Lomas → Z9 Pedregal/El Rosario → Z10 Mirasierra/Palo Blanco | Zonas con altísima búsqueda de familias y gran potencial para captar propietarios vendedores. |
+| **Fase 4 · Historia y Poniente, Zonas 11 a 15 (semanas 16–20)** | Z11 La Cima/Villamontaña → Z12 Callejones/Casco Urbano → Z13 Valle Poniente/Jiménez → Z14 San Pedro Poniente → Z15 Santa Catarina/Valle Poniente | Completa las 15 zonas, cierra la playlist oficial de referencia y consolida la autoridad total de Caty sobre el municipio. |
 
 ---
 

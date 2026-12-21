@@ -4,7 +4,9 @@
 **Canal analizado:** `https://www.youtube.com/@catyerhard` (`Caty Erhard`, ID `UC6_kLNzWKCPTuy5jH8gOAzA`)  
 **Alcance revisado:** 100 % del catálogo público del canal — **23 videos largos**, **27 Shorts** y **0 transmisiones en vivo publicadas** (50 piezas en total), incluyendo títulos originales en español, descripciones, capítulos, métricas de desempeño, miniaturas y transcripciones reales de los videos principales.
 
-> **Nota sobre referencias externas:** Caty enviará más adelante ejemplos de videos de otros creadores para estudiarlos como referencia. Al final de este documento queda preparada la **Sección 10** lista para sumar ese análisis comparativo sin rehacer el estudio base.
+> **Nota sobre referencias externas:** Caty enviará más adelante ejemplos de videos de otros creadores para estudiarlos como referencia. Al final de este documento queda preparada la **Sección 11** lista para sumar ese análisis comparativo sin rehacer el estudio base.
+
+> **Confirmación solicitada por Caty (20 dic 2026) sobre su video #1:** el video más popular de tu canal (**41,505 vistas**, publicado el 8 de mayo de 2024, duración 11:52) tiene exactamente el título **`San Pedro Garza García: La ciudad más rica de México y América Latina.`** y su miniatura dice **`¿SAN PEDRO INACCESIBLE? ¡VERDAD EXPUESTA!`**. En su descripción original empezaba con *«Costo de Vida en San Pedro Garza García I Monterrey»*.
 
 ---
 
@@ -18,7 +20,7 @@
 | Shorts publicados | 27 |
 | Vistas totales en Shorts | 32,340 (promedio: 1,198 · mediana: 582) |
 | Vistas totales del canal (largos + Shorts) | **149,273** |
-| Video #1 del canal | *San Pedro Garza García: La ciudad más rica de México y América Latina.* (**41,505 vistas** = **35.5 %** de todas las vistas de videos largos) |
+| Video #1 del canal | *San Pedro Garza García: La ciudad más rica de México y América Latina.* (**41,505 vistas** = **35.5 %** de todas las vistas de videos largos; su miniatura dice **`¿SAN PEDRO INACCESIBLE? ¡VERDAD EXPUESTA!`** y su descripción abre con *Costo de Vida en San Pedro Garza García*) |
 | Short #1 del canal | *Cómo llegar al Santuario de María Desatadora de Nudos Monterrey* (**13,996 vistas** = **43.3 %** de todas las vistas de Shorts) |
 
 ### Tres hallazgos estratégicos que explican el canal hoy
@@ -233,7 +235,22 @@ Se inspeccionaron directamente las miniaturas de los 12 videos más vistos y de 
 
 ---
 
-## 9. Auditoría rápida de higiene del canal (acciones opcionales para actualizar videos ya publicados)
+## 9. Diagnóstico específico: por qué *Ubícate en Monterrey* (`WFXTUx_tkhI`) se quedó en 6,918 vistas y cómo llevarlo arriba de 10,000
+
+Caty preguntó directamente por qué su video con mapas de Monterrey y el área metropolitana solo alcanzó **6,918 vistas** (siendo una ciudad enorme que tantísima gente busca conocer y visitar) y cómo mejorarlo. Al revisar título, miniatura, descripción y transcripción completa de `WFXTUx_tkhI` (12:29, 1,928 palabras), las **6 causas exactas** son claras:
+
+1. **Título partido en dos promesas contradictorias:** se tituló *«Como se divide Monterrey y su Zona Metropolitana: como manejar en Monterrey»*, pero el video nunca explica cómo manejar en Monterrey ni sus avenidas/vialidades clave. Eso genera rebote en quien hizo clic por manejo y confunde al algoritmo (además de no llevar acentos).
+2. **Miniatura saturada:** trae 8 palabras (*«¡UBÍCATE! en MONTERREY y su área metropolitana»*), ícono de mapa, marco dorado grueso y pestaña `7` — difícil de leer en un segundo en celular.
+3. **Arranque tipo clase de geografía (primeros 60 s):** empieza con *«¿Sabes cuántas personas vivimos... Nuevo León está ubicado en el noreste, al norte Texas, al oeste Coahuila...»*, lo que hace perder retención inicial frente a un gancho útil para quien se muda o visita la ciudad.
+4. **Lista plana de 16 municipios con el mismo peso:** dedica tiempo similar a municipios muy buscados (San Pedro, Monterrey, Santiago, Apodaca/Aeropuerto, Santa Catarina) y a municipios periféricos con la misma frase repetida (*«también tiene desarrollos...»*), lo que aplana la curva de retención a mitad del video.
+5. **Sin capítulos en la descripción:** un espectador que busca dónde está San Pedro, el aeropuerto, el estadio o Carretera Nacional no puede ubicar su bloque en Google ni en la barra de YouTube.
+6. **Descripción desactualizada y con bloque de palabras clave sueltas:** todavía menciona `eXp Realty`, el teléfono anterior `81 1278 0388`, «2024» y una lista larga de etiquetas pegadas al fondo.
+
+**Plan de solución completo:** la estrategia detallada para superar las **10,000 vistas** en este y los demás videos —incluyendo métricas de medición en YouTube Studio— está documentada en `docs/estrategia-10k-vistas-youtube.md`, y el guion completamente rediseñado de la nueva versión está en `docs/guion-02-ubicate-en-monterrey-v2.md`.
+
+---
+
+## 10. Auditoría rápida de higiene del canal (acciones opcionales para actualizar videos ya publicados)
 
 Al revisar las descripciones de los 23 videos largos aparecieron pendientes concretos que conviene tener en radar (sin tocar nada automáticamente sin autorización de Caty):
 
@@ -244,7 +261,7 @@ Al revisar las descripciones de los 23 videos largos aparecieron pendientes conc
 
 ---
 
-## 10. Referencias de otros creadores (espacio reservado)
+## 11. Referencias de otros creadores (espacio reservado)
 
 *Pendiente de los ejemplos de videos de otros creadores que Caty compartirá más adelante. Cuando lleguen, aquí se documentará:*
 
