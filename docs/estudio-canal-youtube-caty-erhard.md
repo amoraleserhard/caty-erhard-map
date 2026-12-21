@@ -261,11 +261,7 @@ Al revisar las descripciones de los 23 videos largos aparecieron pendientes conc
 
 ---
 
-## 11. Referencias de otros creadores (espacio reservado)
+## 11. Referencias de otros creadores y método de trabajo con Caty
 
-*Pendiente de los ejemplos de videos de otros creadores que Caty compartirá más adelante. Cuando lleguen, aquí se documentará:*
-
-- Canal / creador y enlace del video de referencia `[PENDIENTE DE CATY]`
-- Qué admira Caty de ese video (gancho, ritmo, narrativa visual, encuadre, tono o estructura) `[PENDIENTE DE CATY]`
-- Qué sí se adapta al estilo sobrio y cálido de **CATY ERHARD** (Montserrat, paleta Azul Tinta / Hueso / Lino / Carbón / Champaña, cero palabras prohibidas, sin B-roll ajeno) y qué se descarta `[PENDIENTE DE CATY]`
-- Ajustes puntuales a los guiones en curso tras revisar esas referencias `[PENDIENTE DE CATY]`
+- **Estudio de creadores de referencia (ya iniciado):** se documentó en `docs/estudio-creadores-referencia.md` el análisis real de los dos primeros creadores compartidos por Caty —**Sandy Erhard** (*Sandy Erhard Vivir en Saltillo*, 122 videos, 10 arriba de 10k vistas, #1 con 58,000) y **Felipe Padilla** (*FelipePadillaRealtor*, Houston, 223 videos, 10 arriba de 10k vistas, #1 con 38,000)— con qué adaptar y qué descartar. Quedan espacios listos en ese archivo para sumar el resto de su lista en cuanto la envíe.
+- **Método de trabajo acordado con Caty (20 dic 2026):** trabajar **un solo video y una sola pregunta corta a la vez** (por su déficit de atención, nunca mandar listas largas de preguntas ni varios pendientes juntos), investigando nosotros los datos públicos con fuente real antes de presentarle cada borrador.
