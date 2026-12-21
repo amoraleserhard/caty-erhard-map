@@ -4,7 +4,7 @@
 **Alcance:** Investigación directa de los canales, transcripciones, listas recomendadas, entrevistas, títulos, miniaturas y fórmulas de desempeño de:
 - **Coaches / arquitectos del método:** **Mike Sherrard** (*The Agent Wolf Pack*, eXp Realty) y su contraparte en español **Vane Monroe** (co-líder del Wolfpack en español y fundadora de *Cracks Inmobiliarios*).
 - **Agentes entrevistados por ellos:** **Soomin Kim**, **Gail DeMarco** y **Peter Twolan** (*Living in Ottawa*), además de los casos en español citados por Vane Monroe (**Felipe Padilla**, **Rosina Montero**, **Noah / Sarasota**).
-- **Los 8 creadores mencionados por Caty:** **Sandy Erhard** (Saltillo), **Felipe Padilla** (Houston), **Shannon Gillette** (Arizona), **Emilia Videgaray** (Puerto Vallarta), **Meghan y Noé** (Mérida), **Rosina Montero** (Tarragona, España), **Verónica Figueroa** (Orlando, FL), más el estatus transparente de **«Lily Balario»** *(pendiente de verificación exacta de nombre/enlace — cero canales inventados)*.
+- **Los 8 creadores mencionados por Caty (8/8 verificados con datos reales de YouTube):** **Sandy Erhard** (Saltillo), **Felipe Padilla** (Houston), **Shannon Gillette** (Arizona), **Emilia Videgaray** (Puerto Vallarta), **Meghan y Noé** (Mérida), **Rosina Montero** (Tarragona, España), **Lily Vallario** *(«Lily Valario», Maryland / DC / Virginia, EE. UU.)* y **Verónica Figueroa** (Orlando, FL).
 
 > **Regla permanente de método con Caty (20 dic 2026):** trabajar **un solo video y una sola pregunta corta a la vez** (respetando su déficit de atención; cero listas largas de tareas en sus mensajes), investigando nosotros todos los datos públicos con fuente real antes de presentarle cada guion.
 
@@ -70,7 +70,7 @@
 
 ## Parte 2 · Análisis de los 8 creadores mencionados por Caty
 
-### Resumen comparativo de los 7 canales verificados (más 1 pendiente de confirmar nombre)
+### Resumen comparativo de los 8 canales verificados (100 % con datos reales de YouTube)
 
 | Creador | Ciudad / Mercado | Susc. | Videos | Vistas totales | Videos ≥ 10k | Video #1 (vistas) | Fórmula ganadora |
 |---|---|---:|---:|---:|---:|---:|---|
@@ -80,8 +80,8 @@
 | **Emilia Videgaray** | Puerto Vallarta / Riviera Nayarit | 1,670 | 65 | 162,785 | **4** | **22,512** (*Qué hacer en Bucerías*) | Videos ágiles de 5–7 min (zonas, pros/contras, costo de vida y casas) + miniaturas azul marino limpias |
 | **Meghan y Noé** | Mérida, Yucatán (bilingüe / expats) | 2,790 | 119 | 177,494 | **1** | **15,550** (*Real Cost of Living Merida*) | Costo de vida hiperdetallado (12 capítulos) + casas con precio claro |
 | **Rosina Montero** | Tarragona, España (costa / mudanza) | 1,630 | 112 | 81,919 | 0 | **6,006** (*Pros y Contras Tarragona*) | Guías cortas y cálidas (5–9 min) de pros/contras, mejores zonas, coste de vida y trámites |
+| **Lily Vallario** | Maryland / DC / Virginia, EE. UU. | 1,330 | 132 | 75,469 | 0 | **9,795** (*Boost Your Home's Value*) | Especialista en **propietarios vendedores** (errores al vender, preparación/staging, mejoras que sí y que no convienen) |
 | **Verónica Figueroa** | Orlando, FL (mega-equipo / liderazgo) | ~1k | 31 | 9,864 | 0 | **8,800** (*Hiring Agents*) | Canal corporativo de reclutamiento y liderazgo (no es modelo de YouTube para compradores) |
-| **«Lily Balario»** | `[VERIFICAR NOMBRE/ENLACE]` | — | — | — | — | — | Referenciada como *Lily / Sold by Lily* en ecosistema eXp; canal propio por confirmar (ver §2.8) |
 
 ---
 
@@ -171,14 +171,27 @@
 - **Qué SÍ adaptar para Caty:** su enfoque de **un solo tema compacto sin relleno**, el gancho de miniatura *«Lo que nadie te cuenta de [zona]»* sobre fondo **Azul Tinta `#1F2A44`** con foto real propia y su monograma `CE`, y sus videos dedicados por micro-zona (como *Bucerías* o *La Cruz de Huanacaxtle* = paralelo exacto a cada una de las **15 zonas propias de Caty**).
 - **Qué NO copiar:** cintas rojas chillonas, íconos grandes de palomita verde / tache rojo (`✅ ❌`) y pedir suscripción en los primeros 10 segundos antes de dar valor.
 
-### 2.8 Un nombre pendiente de verificación exacta (cero invención)
-- **«Lily Balario»:** dentro del ecosistema de Vane Monroe / eXp aparece referenciada una agente llamada *Lily / Sold by Lily* (y existen registros en EE. UU. de *Lily Valerio*), pero no se confirmó un canal público de YouTube verificable con el apellido «Balario». **`[VERIFICAR NOMBRE EXACTO O ENLACE CON CATY]`**.
+### 2.8 Lily Vallario (*Lily Vallario - Real Estate Made Simple*, Maryland / DC / Virginia, EE. UU.)
+- **Canal verificado:** `https://www.youtube.com/channel/UCaZcpO4IlvzJD8OtY2lqukg` (`1,330` suscriptores —casi idéntico a Caty— · `132` videos · `75,469` vistas totales · líder de *The Sold By Lily Team*, eXp ICON Agent).
+- **Top videos:**
+  1. `Boost Your Home’s Value on a Budget | Top Tips for Sellers!` — **9,795 vistas** (9:31 · 8 capítulos exactos)
+  2. `Sell Your Home Faster with These Tips!` — **8,671 vistas** (8:12 · 10 capítulos exactos)
+  3. `Best Places To Live In Maryland For Families 2024` — **7,705 vistas** (8:29 · 10 capítulos exactos)
+  4. `The #1 Mistake Smart Home Sellers Keep Making in 2025` — **7,500 vistas** (14:52)
+  5. `Cheap Upgrades That Will Have Buyers Fighting Over Your Home` — **4,300 vistas** (13:16)
+  6. `Staging Mistakes that Could Cause You to Lose THOUSANDS` — **2,700 vistas** (7:23)
+  7. `Home Improvements to AVOID Before Selling Your House!` — **1,000 vistas** (9:28)
+- **Fórmula que aporta (la gran especialista en atraer PROPIETARIOS VENDEDORES):**
+  - Mientras los demás se concentran sobre todo en mudanza (*relocation*), Lily construyó casi todo su top 10 hablando directo a **dueños que quieren vender su casa**: qué arreglos SÍ suben el valor, qué mejoras NO conviene hacer antes de vender, errores de preparación (*staging*) y errores de vendedores inteligentes —todos entre **8 y 13 minutos** y con **8 a 10 capítulos exactos**.
+  - Esto conecta en línea recta con la segunda meta principal de Caty (**captar propietarios vendedores en San Pedro**: *«Pongo a todos de acuerdo y logro la venta»*) y explica por qué los videos de ISR (`5,442` vistas), valuación (`7.07 %` interacción) y herencias (`5.59 %` interacción) de Caty ya tienen tan buena respuesta.
+- **Qué SÍ adaptar para Caty:** sus temas de **propietarios vendedores** en Fase 2 (*Qué arreglar y qué NO arreglar antes de vender tu casa en San Pedro*, *El error #1 que cometen los propietarios al poner precio*, *Cómo preparar tu casa antes de enseñarla*) y su disciplina de **capítulos detallados** en cada video.
+- **Qué NO copiar:** bordes naranja/dorado brillante, flechas rojas gruesas en miniaturas (chocan con la paleta sobria de `CATY ERHARD`) y clichés de apertura (*«have you ever wondered…»*).
 
 ---
 
 ## Parte 3 · La Fórmula Maestra que comparten TODOS los ganadores (adaptada a `CATY ERHARD`)
 
-Al cruzar a **Mike Sherrard**, **Vane Monroe** y los **7 agentes verificados**, todos coinciden en **6 piezas exactas** —y la gran noticia es que **Caty ya tiene mejores vistas promedio por video (`5,084`) que Sandy Erhard (`2,969`), Emilia Videgaray (`2,504`) y Felipe Padilla (`1,510`)**: lo único que le faltaba era **empaque limpio + constancia + método sin abrumarse**.
+Al cruzar a **Mike Sherrard**, **Vane Monroe** y los **8 agentes verificados**, todos coinciden en **6 piezas exactas** —y la gran noticia es que **Caty ya tiene mejores vistas promedio por video (`5,084`) que Sandy Erhard (`2,969`), Emilia Videgaray (`2,504`), Felipe Padilla (`1,510`), Rosina Montero (`731`) y Lily Vallario (`572`)**: lo único que le faltaba era **empaque limpio + constancia + método sin abrumarse**.
 
 | Elemento de la fórmula | Qué hacen los referentes exitosos | Cómo lo aplicamos a `CATY ERHARD` |
 |---|---|---|
@@ -196,4 +209,4 @@ Al cruzar a **Mike Sherrard**, **Vane Monroe** y los **7 agentes verificados**, 
 *No se producen ahora para mantener el foco en un video a la vez; quedan anotadas como Fase 2 cuando Caty termine sus videos prioritarios:*
 1. **Recorridos cortos estilo Shannon Gillette (2–3 min)** de propiedades emblemáticas de San Pedro (narrando estilo de vida, vistas y privacidad con tomas propias de Caty) → herramienta directa para atraer propietarios vendedores.
 2. **Comparativas entre zonas de San Pedro (Mike Sherrard — *Community Comparisons*):** ej. *¿Valle Oriente o Arboleda?* / *¿Campestre o Chipinque?*.
-3. **Serie corta para propietarios vendedores (Mike Sherrard + Rosina Montero):** cómo preparar tu casa antes de vender, cómo poner el primer precio real y trámites clave (ya existen 3 borradores en `deliverables/para-caty/07-guiones-miniserie-propietarios-vendedores.md`).
+3. **Serie corta para propietarios vendedores (Mike Sherrard + Lily Vallario + Rosina Montero):** qué arreglar y qué NO arreglar antes de vender tu casa en San Pedro, cómo poner el primer precio real y trámites clave (ya existen 3 borradores en `deliverables/para-caty/07-guiones-miniserie-propietarios-vendedores.md`).
