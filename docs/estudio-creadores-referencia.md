@@ -4,7 +4,7 @@
 **Alcance:** Investigación directa de los canales, transcripciones, listas recomendadas, entrevistas, títulos, miniaturas y fórmulas de desempeño de:
 - **Coaches / arquitectos del método:** **Mike Sherrard** (*The Agent Wolf Pack*, eXp Realty) y su contraparte en español **Vane Monroe** (co-líder del Wolfpack en español y fundadora de *Cracks Inmobiliarios*).
 - **Agentes entrevistados por ellos:** **Soomin Kim**, **Gail DeMarco** y **Peter Twolan** (*Living in Ottawa*), además de los casos en español citados por Vane Monroe (**Felipe Padilla**, **Rosina Montero**, **Noah / Sarasota**).
-- **Los 8 creadores mencionados por Caty:** **Sandy Erhard** (Saltillo), **Felipe Padilla** (Houston), **Shannon Gillette** (Arizona), **Meghan y Noe** *(«Megan Ino» por voz, Mérida)*, **Rosina Montero** (Tarragona, España), **Verónica Figueroa** (Orlando, FL), más el estatus transparente de **«Emilio Edgaray»** y **«Lily Balario»** *(pendientes de verificación exacta de nombre/enlace — cero canales inventados)*.
+- **Los 8 creadores mencionados por Caty:** **Sandy Erhard** (Saltillo), **Felipe Padilla** (Houston), **Shannon Gillette** (Arizona), **Emilia Videgaray** (Puerto Vallarta), **Meghan y Noe** *(«Megan Ino» por voz, Mérida)*, **Rosina Montero** (Tarragona, España), **Verónica Figueroa** (Orlando, FL), más el estatus transparente de **«Lily Balario»** *(pendiente de verificación exacta de nombre/enlace — cero canales inventados)*.
 
 > **Regla permanente de método con Caty (20 dic 2026):** trabajar **un solo video y una sola pregunta corta a la vez** (respetando su déficit de atención; cero listas largas de tareas en sus mensajes), investigando nosotros todos los datos públicos con fuente real antes de presentarle cada guion.
 
@@ -70,18 +70,18 @@
 
 ## Parte 2 · Análisis de los 8 creadores mencionados por Caty
 
-### Resumen comparativo de los 6 canales verificados (más 2 pendientes de confirmar nombre)
+### Resumen comparativo de los 7 canales verificados (más 1 pendiente de confirmar nombre)
 
 | Creador | Ciudad / Mercado | Susc. | Videos | Vistas totales | Videos ≥ 10k | Video #1 (vistas) | Fórmula ganadora |
 |---|---|---:|---:|---:|---:|---:|---|
 | **Sandy Erhard** | Saltillo, Coahuila (popular / medio) | 2,650 | 122 | 362,169 | **10** | **58,000** (*Saltillo en el Mapa*) | Mapas + ganchos de 5 s + constancia + colegios |
 | **Felipe Padilla** | Houston, TX (hispanos / mudanza) | 4,350 | 223 | 336,729 | **10** | **38,000** (*10 lugares donde NO vivir*) | Tensión protectora + mapa completo + videos por zona |
 | **Shannon Gillette** | Phoenix / East Valley, AZ (alto nivel) | 9,990 | 789 | **14,484,571** | **346** | **225,882** (*Private Mesa Estate*) | Recorridos cinematográficos cortos (1.5–3.5 min) con narrativa de estilo de vida |
+| **Emilia Videgaray** | Puerto Vallarta / Riviera Nayarit | 1,670 | 65 | 162,785 | **4** | **22,512** (*Qué hacer en Bucerías*) | Videos ágiles de 5–7 min (zonas, pros/contras, costo de vida y casas) + miniaturas azul marino limpias |
 | **Meghan y Noe** *(«Megan Ino»)* | Mérida, Yucatán (bilingüe / expats) | 2,790 | 119 | 177,494 | **1** | **15,550** (*Real Cost of Living Merida*) | Costo de vida hiperdetallado (12 capítulos) + casas con precio claro |
 | **Rosina Montero** | Tarragona, España (costa / mudanza) | 1,630 | 112 | 81,919 | 0 | **6,006** (*Pros y Contras Tarragona*) | Guías cortas y cálidas (5–9 min) de pros/contras, mejores zonas, coste de vida y trámites |
 | **Verónica Figueroa** | Orlando, FL (mega-equipo / liderazgo) | ~1k | 31 | 9,864 | 0 | **8,800** (*Hiring Agents*) | Canal corporativo de reclutamiento y liderazgo (no es modelo de YouTube para compradores) |
-| **«Emilio Edgaray»** | `[VERIFICAR NOMBRE/ENLACE]` | — | — | — | — | — | No verificado en YouTube con ese apellido exacto (ver §2.7) |
-| **«Lily Balario»** | `[VERIFICAR NOMBRE/ENLACE]` | — | — | — | — | — | Referenciada como *Lily / Sold by Lily* en ecosistema eXp; canal propio por confirmar (ver §2.7) |
+| **«Lily Balario»** | `[VERIFICAR NOMBRE/ENLACE]` | — | — | — | — | — | Referenciada como *Lily / Sold by Lily* en ecosistema eXp; canal propio por confirmar (ver §2.8) |
 
 ---
 
@@ -156,16 +156,29 @@
 - **Qué SÍ tomar de ella:** su presencia ejecutiva, claridad de marca personal y visión de sistemas.
 - **Qué NO copiar en YouTube:** su estructura de canal ni sus temas corporativos internos (para atraer familias y propietarios en San Pedro y Monterrey, los modelos correctos son **Sandy Erhard**, **Felipe Padilla**, **Shannon Gillette**, **Meghan y Noe** y **Rosina Montero**).
 
-### 2.7 Dos nombres pendientes de verificación exacta (cero invención)
-Los siguientes dos nombres llegaron por transcripción de voz y **no pudieron confirmarse con certeza en YouTube** — se dejan registrados con transparencia para que Caty nos confirme cómo se escriben o nos pase su enlace si desea sumarlos después:
-- **«Emilio Edgaray»:** no se localizó un canal inmobiliario verificado en YouTube con ese nombre ni con variantes cercanas (`Emilio Garay` corresponde a un corredor en Cebú, Filipinas; `Emilio Braune` habla de FIBRAs/bolsa). **`[VERIFICAR NOMBRE EXACTO O ENLACE CON CATY]`**.
+### 2.7 Emilia Videgaray (Puerto Vallarta y Riviera Nayarit, México)
+- **Canal verificado:** `https://www.youtube.com/channel/UCFhEFtvZ-VLdtCAwVV3_eHg` (`1,670` suscriptores · `65` videos · `162,785` vistas totales · **4 videos ≥ 10,000 vistas**).
+- **Top videos:**
+  1. `Que Hacer en Bucerias Nayarit` — **22,512 vistas** (5:01 · miniatura: *«Lo que nadie te cuenta de BUCERÍAS»*)
+  2. `Casa en nuevo Nuevo Vallarta cerca de la playa / Rincón del Cielo` — **14,245 vistas** (5:12 · miniatura con precio claro)
+  3. `Pros y contras de vivir en Puerto Vallarta | Ventajas y desventajas` — **14,115 vistas** (6:26)
+  4. `Costo de vida en Puerto Vallarta | Vivir en Puerto Vallarta` — **11,000 vistas** (5:25)
+  5. `Por Qué Todos Hablan de La Cruz de Huanacaxtle | Real Estate y Estilo de Vida` — **6,100 vistas** (10:45)
+  6. `¿Dónde está Puerto Vallarta? | Lugares que debes conocer` — **3,200 vistas** (8:51)
+- **Fórmula que funciona (súper relevante para Caty — casi los mismos suscriptores y mercado mexicano):**
+  - **Videos enfocados y ágiles de 5 a 7 minutos:** sus cuatro éxitos de más de 10,000 vistas duran **5:01, 5:12, 6:26 y 5:25** — cero paja, directo a responder una sola búsqueda (*Qué hacer en [zona]*, *Pros y contras*, *Costo de vida*, *Recorrido de casa*).
+  - **Miniatura #1 (`22,512 vistas`) en azul marino + blanco + foto limpia:** fondo azul marino oscuro (muy parecido al **Azul Tinta `#1F2A44`** de Caty), texto blanco grande *«Lo que nadie te cuenta de…»*, foto enmarcada del lugar y monograma discreto. Prueba que la sobriedad elegante sí da clics masivos en México.
+- **Qué SÍ adaptar para Caty:** su enfoque de **un solo tema compacto sin relleno**, el gancho de miniatura *«Lo que nadie te cuenta de [zona]»* sobre fondo **Azul Tinta `#1F2A44`** con foto real propia y su monograma `CE`, y sus videos dedicados por micro-zona (como *Bucerías* o *La Cruz de Huanacaxtle* = paralelo exacto a cada una de las **15 zonas propias de Caty**).
+- **Qué NO copiar:** cintas rojas chillonas, íconos grandes de palomita verde / tache rojo (`✅ ❌`) y pedir suscripción en los primeros 10 segundos antes de dar valor.
+
+### 2.8 Un nombre pendiente de verificación exacta (cero invención)
 - **«Lily Balario»:** dentro del ecosistema de Vane Monroe / eXp aparece referenciada una agente llamada *Lily / Sold by Lily* (y existen registros en EE. UU. de *Lily Valerio*), pero no se confirmó un canal público de YouTube verificable con el apellido «Balario». **`[VERIFICAR NOMBRE EXACTO O ENLACE CON CATY]`**.
 
 ---
 
 ## Parte 3 · La Fórmula Maestra que comparten TODOS los ganadores (adaptada a `CATY ERHARD`)
 
-Al cruzar a **Mike Sherrard**, **Vane Monroe** y los **6 agentes verificados**, todos coinciden en **6 piezas exactas** —y la gran noticia es que **Caty ya tiene mejores vistas promedio por video (`5,084`) que Sandy Erhard (`2,969`) y Felipe Padilla (`1,510`)**: lo único que le faltaba era **empaque limpio + constancia + método sin abrumarse**.
+Al cruzar a **Mike Sherrard**, **Vane Monroe** y los **7 agentes verificados**, todos coinciden en **6 piezas exactas** —y la gran noticia es que **Caty ya tiene mejores vistas promedio por video (`5,084`) que Sandy Erhard (`2,969`), Emilia Videgaray (`2,504`) y Felipe Padilla (`1,510`)**: lo único que le faltaba era **empaque limpio + constancia + método sin abrumarse**.
 
 | Elemento de la fórmula | Qué hacen los referentes exitosos | Cómo lo aplicamos a `CATY ERHARD` |
 |---|---|---|
