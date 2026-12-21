@@ -49,6 +49,7 @@ function assetUrl(relPath: string) {
 const TERRAIN = 'models/gta-terrain-sierra-2026.glb';
 const ROADS = 'models/gta-roads-parks-2026.glb';
 const FABRIC = ['east', 'central', 'midwest', 'farwest'];
+const SURROUND = ['east', 'north', 'northwest', 'west'];
 // Meshopt's district primitives already share GPU buffers. Merging their
 // interleaved attributes again at runtime stalls the first landmark frame.
 const DISTRICTS = [
@@ -427,36 +428,9 @@ function SkyEnvironment({ atmosphere }: { atmosphere: Atmosphere }) {
   return null;
 }
 
-// Only the distant DEM needs directional airlight. Use radial distance here so
-// a ridge keeps the same contrast as it moves across the camera's field of view.
-function addValleyHaze(mat: THREE.MeshStandardMaterial, atmosphere: ValleyAtmosphere) {
-  mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, atmosphere);
-    shader.fragmentShader = `
-      ${skyRadiance}
-      ${shader.fragmentShader}
-    `.replace('#include <fog_fragment>', /* glsl */ `
-      #if defined(USE_FOG) && defined(FOG_EXP2)
-        vec3 ray = transformDirectionByInverseViewMatrix(-vViewPosition, viewMatrix);
-        float distanceToEye = length(vViewPosition);
-        // Keep the near slopes clear and soften the skyline toward the horizon.
-        float lowAir = 1.0 - smoothstep(0.04, 0.32, abs(ray.y));
-        // Aerial views thin the near fog. Add extinction beyond the city
-        // so the extended basin still fades out before the 16,000-unit far plane.
-        float opticalDepth = fogDensity * distanceToEye
-          * (1.0 + 0.24 * lowAir * smoothstep(160.0, 880.0, distanceToEye))
-          + max(distanceToEye - 2750.0, 0.0) * 0.00032;
-        float haze = 1.0 - exp(-opticalDepth * opticalDepth);
-        vec3 air = mix(fogColor, skyColor(ray), smoothstep(0.42, 1.84, opticalDepth));
-        // Shade the foothills toward the valley's cool skylight, retaining
-        // detail on the nearest outcrops as the sun drops behind the ridge.
-        air = mix(air, uZenith, .13 * (1.0 - smoothstep(.35,1.6,opticalDepth)));
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, air, haze);
-      #else
-        #include <fog_fragment>
-      #endif
-    `);
-  };
+// Keep distant terrain & ridges crystal clear (fog/haze disabled per user request).
+function addValleyHaze(_mat: THREE.MeshStandardMaterial, _atmosphere: ValleyAtmosphere) {
+  // Intentionally no-op: no valley haze washout over the city or Sierra Madre.
 }
 
 function cloneAndBucketScene(source: THREE.Object3D, receiveOnly: boolean, atmosphere: Atmosphere, url: string) {
@@ -1138,32 +1112,15 @@ function AtmosphericClouds({ atmosphere }: { atmosphere: Atmosphere }) {
         float disc = smoothstep(0.999981, 0.999995, sun);
         sky += disc * uSunColor * uDisc;
 
-        if (ray.y > 0.0) {
-          // Project onto a high cloud deck. An unbounded wind offset avoids UV seams.
-          vec2 uv = ray.xz / (ray.y + 0.085);
-          vec2 wind = vec2(0.003, -0.001) * uTime;
-          vec2 p = uv * vec2(0.62, 1.28) + wind;
-          p.y += 0.48 * noise2d(p * 0.74 - wind * 0.35);
-          float density = fbm(p);
-          float cover = smoothstep(0.49, 0.77, density) * smoothstep(0.01, 0.16, ray.y);
-          float edge = 1.0 - smoothstep(0.51, 0.74, density);
-          vec3 cloud = uCloud * (0.8 + edge * 0.28 + 0.31 * pow(sun, 6.0));
-          // Thin, stretched high cloud above the slower, denser lower deck.
-          vec2 streak = uv * vec2(0.53, 4.5) + wind * 1.6 + density * 0.8;
-          float cirrus = smoothstep(0.51, 0.88, noise2d(streak)) * smoothstep(0.05, 0.35, ray.y);
-          sky = mix(sky, uCloud, cirrus * mix(0.14, 0.045, uNight));
-          sky = mix(sky, cloud, cover * mix(0.58, 0.24, uNight));
-
-          if (uNight > 0.0 && ray.y > 0.08) {
-            // Fixed celestial coordinates with a sparse range of stellar magnitudes.
-            vec2 grid = ray.xz / (1.0 + ray.y) * 185.0;
-            vec2 cell = floor(grid);
-            float seed = hash21(cell);
-            vec2 point = fract(grid) - 0.2 - 0.6 * vec2(hash21(cell + 13.0), hash21(cell + 2.0));
-            float star = (1.0 - smoothstep(0.0, 0.13, length(point))) * smoothstep(0.974, 1.0, seed);
-            float light = 0.34 + 0.025 * sin(seed * 630.0 + uTime * (0.6 + seed));
-            sky += star * light * uNight * smoothstep(0.08, 0.34, ray.y) * (1.0 - cover);
-          }
+        if (ray.y > 0.0 && uNight > 0.0 && ray.y > 0.08) {
+          // Clear sky (no clouds) with subtle fixed stars at evening.
+          vec2 grid = ray.xz / (1.0 + ray.y) * 185.0;
+          vec2 cell = floor(grid);
+          float seed = hash21(cell);
+          vec2 point = fract(grid) - 0.2 - 0.6 * vec2(hash21(cell + 13.0), hash21(cell + 2.0));
+          float star = (1.0 - smoothstep(0.0, 0.13, length(point))) * smoothstep(0.974, 1.0, seed);
+          float light = 0.34 + 0.025 * sin(seed * 630.0 + uTime * (0.6 + seed));
+          sky += star * light * uNight * smoothstep(0.08, 0.34, ray.y);
         }
         gl_FragColor = vec4(sky, 1.0);
         #include <tonemapping_fragment>
@@ -1412,12 +1369,6 @@ function GlidingBirds({ timeOfDay }: { timeOfDay: TimeOfDay }) {
   );
 }
 
-function fogAtAltitude(density: number, altitude: number) {
-  const overview = THREE.MathUtils.smoothstep(altitude, 70, 650);
-  const distant = THREE.MathUtils.smoothstep(altitude, 650, 2400);
-  return THREE.MathUtils.lerp(density, THREE.MathUtils.lerp(0.000085, 0.000065, distant), overview);
-}
-
 function LightingRig({ timeOfDay, atmosphere, buildingShowcase, liveRoom }: {
   timeOfDay: TimeOfDay; atmosphere: Atmosphere;
 } & Pick<SanPedroSkylineProps, 'buildingShowcase' | 'liveRoom'>) {
@@ -1437,15 +1388,13 @@ function LightingRig({ timeOfDay, atmosphere, buildingShowcase, liveRoom }: {
   const urbanLight = useRef<THREE.PointLight>(null);
   // Keep initial JSX props stable so React never snaps the lights to the next preset.
   const [initial] = useState(() => LIGHTING_PRESETS[timeOfDay]);
-  const camera = useThree(state => state.camera);
   const [sunOffset] = useState(() => initial.sunPosition.clone());
   const [shadow] = useState(() => ({
     right: new THREE.Vector3(), up: new THREE.Vector3(), dir: new THREE.Vector3(),
     center: new THREE.Vector3(), extent: 0,
   }));
-  const [initialDensity] = useState(() => fogAtAltitude(initial.fogDensity, camera.position.y));
 
-  useFrame(({ scene, gl, clock, camera, controls }, delta) => {
+  useFrame(({ gl, clock, camera, controls }, delta) => {
     const desired = daylight(buildingShowcase && liveRoom ? liveRoom.minutes : SUN_TIMES[timeOfDay]);
     const moment = atmosphere.uMoment;
     moment.value = Math.abs(desired - moment.value) < .0002 ? desired
@@ -1533,16 +1482,10 @@ function LightingRig({ timeOfDay, atmosphere, buildingShowcase, liveRoom }: {
     atmosphere.uCloud.value.lerp(cfg.cloud, k);
     atmosphere.uWater.value.lerp(cfg.water, k);
     atmosphere.uNight.value = THREE.MathUtils.lerp(atmosphere.uNight.value, Math.max(0, moment.value - 1), k);
-    if (scene.fog instanceof THREE.FogExp2) {
-      scene.fog.color.lerp(cfg.fogColor, k);
-      const density = fogAtAltitude(cfg.fogDensity, camera.position.y);
-      scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, density, k);
-    }
   });
 
   return (
     <>
-      <fogExp2 attach="fog" args={[initial.fogColor, initialDensity]} />
       <SkyEnvironment atmosphere={atmosphere} />
       <AtmosphericClouds atmosphere={atmosphere} />
       <hemisphereLight ref={hemiLight} args={[initial.hemiSky, initial.hemiGround, initial.hemiIntensity]} />
@@ -2090,10 +2033,13 @@ function CityStream({
   const gl = useThree(state => state.gl);
   const [loadStage, setLoadStage] = useState(0);
   const [fabric, setFabric] = useState<string[]>([]);
+  const [surround, setSurround] = useState<string[]>([]);
   const zone = focus?.zone.zone ?? 1;
   const priority = FABRIC[zone <= 3 ? 0 : zone <= 7 ? 1 : zone <= 11 ? 2 : 3];
+  const surroundPriority = SURROUND[zone <= 3 ? 0 : zone <= 7 ? 1 : zone <= 11 ? 2 : 3];
   const { timeOfDay } = modelProps;
   const landmarksActive = loadStage >= 1;
+  const surroundTreesActive = loadStage >= 5;
   React.useLayoutEffect(() => {
     gl.shadowMap.needsUpdate = true;
   }, [gl, timeOfDay, landmarksActive]);
@@ -2105,25 +2051,28 @@ function CityStream({
   }, [onSceneReady]);
 
   useEffect(() => {
-    if (loadStage >= 5 || (googleTilesActive && loadStage >= 1)) return;
+    if (loadStage >= 9 || (googleTilesActive && loadStage >= 1)) return;
     let idle: number | undefined;
     const advance = () => {
-      if (loadStage >= 1) {
+      if (loadStage >= 1 && loadStage < 5) {
         // Append only. Changing focus never evicts an already streamed district.
         const next = [priority, ...FABRIC].find(key => !fabric.includes(key))!;
         setFabric([...fabric, next]);
+      } else if (loadStage >= 5) {
+        const next = [surroundPriority, ...SURROUND].find(key => !surround.includes(key))!;
+        setSurround([...surround, next]);
       }
       setLoadStage(loadStage + 1);
     };
     const timer = window.setTimeout(() => {
       if (window.requestIdleCallback) idle = window.requestIdleCallback(advance, { timeout: 80 });
       else advance();
-    }, loadStage === 0 ? 160 : 180);
+    }, loadStage === 0 ? 160 : loadStage < 5 ? 180 : 210);
     return () => {
       window.clearTimeout(timer);
       if (idle !== undefined) window.cancelIdleCallback(idle);
     };
-  }, [loadStage, priority, fabric, googleTilesActive]);
+  }, [loadStage, priority, surroundPriority, fabric, surround, googleTilesActive]);
 
   if (!landmarksActive) return null;
   return (
@@ -2145,11 +2094,21 @@ function CityStream({
             <OptionalLayer>
               <InstancedTrees3D url={assetUrl('models/gta-trees-2026.json')} timeOfDay={timeOfDay} />
             </OptionalLayer>
+            {surroundTreesActive && (
+              <OptionalLayer>
+                <InstancedTrees3D url={assetUrl('models/gta-surround-trees-2026.json')} timeOfDay={timeOfDay} />
+              </OptionalLayer>
+            )}
             <LivingCity3D timeOfDay={timeOfDay} showTraffic={showTraffic} paused={paused} />
           </StreetCasters>
           {fabric.map(key => (
             <OptionalLayer key={key}>
               <DistrictModel url={`models/gta-fabric-${key}-2026.glb`} {...modelProps} castShadow={false} />
+            </OptionalLayer>
+          ))}
+          {surround.map(key => (
+            <OptionalLayer key={`surround-${key}`}>
+              <DistrictModel url={`models/gta-surround-${key}-2026.glb`} {...modelProps} castShadow={false} />
             </OptionalLayer>
           ))}
           {featuredHomes.map(home => (

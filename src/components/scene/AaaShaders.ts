@@ -119,21 +119,13 @@ const surfaceDetail = /* glsl */ `
         * weight * (.073*asphalt + .09*turf));
     }
   }
-  if (uNight < .999) {
-    vec2 drift = (vWorldPos.xz + vec2(.94,.38)*uTime) * .0038;
-    float cloudMask = smoothstep(.24,.74, .72*surfaceNoise(drift) + .28*surfaceNoise(drift*2.67));
-    diffuseColor.rgb *= mix(.86, 1.0, mix(cloudMask, 1.0, uNight));
-  }
 `;
 
-export function addGroundDetail(mat: THREE.MeshStandardMaterial, sky: SkyUniforms, hasHaze: boolean) {
-  // The haze radiance function already declares the shared sky uniforms.
+export function addGroundDetail(mat: THREE.MeshStandardMaterial, _sky: SkyUniforms, hasHaze: boolean) {
   inject(mat, hasHaze ? 'limestone-haze' : 'ground', {
-    uTime: sky.uTime, uNight: sky.uNight,
     uTurf: { value: /^(Fairway|Rough|Putting|Meadow|Park|Pitch|Berm|Riparian|Lawn|Grass)$/.test(mat.name) ? 1 : 0 },
     uAsphalt: { value: /^(Avenue|Street|Residential|Road|Asphalt)$/i.test(mat.name) ? 1 : 0 },
-  }, (hasHaze ? '' : 'uniform float uTime, uNight;\n') +
-    'uniform float uTurf, uAsphalt;\n' + surfaceNoise, '#include <normal_fragment_maps>', surfaceDetail);
+  }, 'uniform float uTurf, uAsphalt;\n' + surfaceNoise, '#include <normal_fragment_maps>', surfaceDetail);
 }
 
 const rooms = /* glsl */ `

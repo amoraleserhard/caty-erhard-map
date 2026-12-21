@@ -1,7 +1,37 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { addGroundDetail } from './AaaShaders';
+
+// Matches scripts/build_gta_terrain_2026.py DEM -> satellite atlas UV breakpoints
+// so La M samples the exact same Sierra_Limestone_Pine textures as the rest of the mountain.
+const DEM_X0 = -2500;
+const DEM_DX = 3900 / 222;
+const DEM_Z0 = -1300;
+const DEM_DZ = 3500 / 200;
+const DEM_COLS = [0, 27, 93, 180, 222];
+const DEM_U = [0, 215 / 4096, 1310 / 4096, 3650 / 4096, 1];
+const DEM_ROWS = [0, 44, 60, 96, 119, 169, 200];
+const DEM_V = [0, 345 / 3072, 626 / 3072, 1598 / 3072, 1968 / 3072, 2840 / 3072, 1];
+
+function piecewiseInterp(x: number, xs: readonly number[], ys: readonly number[]): number {
+  if (x <= xs[0]) return ys[0];
+  const last = xs.length - 1;
+  if (x >= xs[last]) return ys[last];
+  for (let i = 0; i < last; i++) {
+    if (x <= xs[i + 1]) {
+      const t = (x - xs[i]) / (xs[i + 1] - xs[i]);
+      return ys[i] + t * (ys[i + 1] - ys[i]);
+    }
+  }
+  return ys[last];
+}
+
+function terrainUvForWorld(wx: number, wz: number): [number, number] {
+  const col = (wx - DEM_X0) / DEM_DX;
+  const row = (wz - DEM_Z0) / DEM_DZ;
+  return [piecewiseInterp(col, DEM_COLS, DEM_U), piecewiseInterp(row, DEM_ROWS, DEM_V)];
+}
 
 export interface ValleyAtmosphere {
   windowIntensity: { value: number };
@@ -401,18 +431,14 @@ function buildLaMGeometry(): THREE.BufferGeometry {
   const colors = new Float32Array(verts * 3);
   const uvs = new Float32Array(verts * 2);
 
-  // Warm-neutral weathered Sierra Madre limestone & rich pine-oak palette matched to
-  // gta-terrain-sierra-2026.glb and Caty's 7 reference photos: deep lush green Meseta apron
-  // below, crisp weathered grey-limestone monolith cliffs & chalky pale vertical scars above.
-  const cPineDark = new THREE.Color('#233a27');
-  const cPineMid = new THREE.Color('#3b5436');
-  const cPineLight = new THREE.Color('#566645');
-  const cCliffShadow = new THREE.Color('#585c57');
-  const cLimestone = new THREE.Color('#b8b5a8');
-  const cPaleScar = new THREE.Color('#dfded5');
-  const cCrestBright = new THREE.Color('#d2cfc2');
-  const cCouloirShadow = new THREE.Color('#323e38');
-  const cRearShade = new THREE.Color('#3c453d');
+  // Neutral shading modulation centered at white (#ffffff) so the cloned
+  // Sierra_Limestone_Pine satellite/limestone atlas drives the exact same mountain
+  // color as the rest of the Sierra Madre, with only gentle relief depth in crevices.
+  const cBase = new THREE.Color('#ffffff');
+  const cCliffShadow = new THREE.Color('#d4d0c8');
+  const cCliffLight = new THREE.Color('#fffcf5');
+  const cCouloirShadow = new THREE.Color('#b8b4ac');
+  const cRearShade = new THREE.Color('#d0ccc4');
   const tmp = new THREE.Color();
 
   let ptr = 0;
@@ -430,31 +456,24 @@ function buildLaMGeometry(): THREE.BufferGeometry {
       positions[ptr + 1] = y;
       positions[ptr + 2] = wz;
 
-      uvs[uvPtr] = tu;
-      uvs[uvPtr + 1] = tv;
+      // Exact DEM satellite atlas UVs (normalized [0,1]) matching Sierra_Limestone_Pine.
+      const [sU, sV] = terrainUvForWorld(wx, wz);
+      uvs[uvPtr] = sU;
+      uvs[uvPtr + 1] = sV;
       uvPtr += 2;
 
       const n1 = fbm(wx * 0.024, wz * 0.024, 3);
-      const n2 = fbm(wx * 0.09, wz * 0.09, 2);
       const verticalStreak = 0.5 + 0.5 * Math.sin(u * 0.36 + n1 * 3.4);
 
-      // Forested Meseta de Chipinque lower slope
-      tmp.copy(cPineDark).lerp(cPineMid, smoothstep(-0.35, 0.45, n1));
-      tmp.lerp(cPineLight, smoothstep(155, 226, y) * (0.35 + 0.25 * n2));
-
-      // Exposed weathered limestone cliffs with vertical shadow crevices & chalky pale scars
-      tmp.lerp(cCliffShadow, limestone * (0.44 + 0.24 * (1 - rockRib)));
-      tmp.lerp(cLimestone, limestone * (0.54 + 0.46 * rockRib) * (0.82 + 0.18 * verticalStreak));
-      if (paleScar > 0.01) {
-        tmp.lerp(cPaleScar, paleScar * (0.64 + 0.26 * verticalStreak));
-      }
-      tmp.lerp(cCrestBright, ridgeHighlight * (0.36 + 0.24 * rockRib));
+      tmp.copy(cBase);
+      tmp.lerp(cCliffShadow, limestone * 0.32 * (1 - rockRib));
+      tmp.lerp(cCliffLight, (limestone * rockRib * 0.16 + paleScar * 0.18 + ridgeHighlight * 0.12) * (0.75 + 0.25 * verticalStreak));
 
       if (couloir > 0.01) {
-        tmp.lerp(cCouloirShadow, couloir * 0.54);
+        tmp.lerp(cCouloirShadow, couloir * 0.38);
       }
       if (v > 12) {
-        tmp.lerp(cRearShade, smoothstep(12, 102, v) * 0.50);
+        tmp.lerp(cRearShade, smoothstep(12, 102, v) * 0.22);
       }
 
       colors[ptr] = tmp.r;
@@ -506,20 +525,64 @@ export const SierraMadreLaM: React.FC<SierraMadreLaMProps> = ({
   showLabel = false,
   onSelectLaM,
 }) => {
+  const groupRef = useRef<THREE.Group>(null);
   const geometry = useMemo(() => buildLaMGeometry(), []);
 
   const material = useMemo(() => {
     const mat = new THREE.MeshStandardMaterial({
       name: 'Sierra_LaM_Limestone',
+      color: '#8f8472',
       vertexColors: true,
-      roughness: 0.92,
+      roughness: 0.90,
       metalness: 0.0,
-      envMapIntensity: 0.50,
+      envMapIntensity: 0.65,
     });
     addValleyHaze(mat, atmosphere);
     addGroundDetail(mat, atmosphere, true);
     return mat;
   }, [atmosphere, addValleyHaze]);
+
+  // Share the exact satellite/limestone PBR textures from gta-terrain-sierra-2026.glb
+  // (Sierra_Limestone_Pine) so La M matches the rest of the Sierra Madre seamlessly.
+  useLayoutEffect(() => {
+    const parent = groupRef.current?.parent;
+    if (!parent) return;
+    let source: THREE.MeshStandardMaterial | null = null;
+    parent.traverse((obj) => {
+      if (source || !(obj instanceof THREE.Mesh)) return;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const m of mats) {
+        if (m instanceof THREE.MeshStandardMaterial && m.name === 'Sierra_Limestone_Pine' && m.map) {
+          source = m;
+          break;
+        }
+      }
+    });
+    if (!source) return;
+    const src = source as THREE.MeshStandardMaterial;
+    const clonedMaps: THREE.Texture[] = [];
+    const cloneClean = (tex: THREE.Texture | null) => {
+      if (!tex) return null;
+      const copy = tex.clone();
+      copy.offset.set(0, 0);
+      copy.repeat.set(1, 1);
+      copy.needsUpdate = true;
+      clonedMaps.push(copy);
+      return copy;
+    };
+    material.color.set('#ffffff');
+    material.map = cloneClean(src.map);
+    material.normalMap = cloneClean(src.normalMap);
+    if (src.normalScale) material.normalScale.copy(src.normalScale);
+    material.roughnessMap = cloneClean(src.roughnessMap);
+    material.roughness = src.roughness;
+    material.metalness = src.metalness;
+    material.envMapIntensity = src.envMapIntensity;
+    material.needsUpdate = true;
+    return () => {
+      for (const t of clonedMaps) t.dispose();
+    };
+  }, [material]);
 
   useEffect(() => {
     return () => {
@@ -529,7 +592,7 @@ export const SierraMadreLaM: React.FC<SierraMadreLaMProps> = ({
   }, [geometry, material]);
 
   return (
-    <group name="SierraMadre_LaM">
+    <group ref={groupRef} name="SierraMadre_LaM">
       <mesh geometry={geometry} material={material} receiveShadow castShadow={false} />
       {showLabel && (
         <Html position={LA_M_LABEL_POS} center zIndexRange={[20, 12]} style={{ pointerEvents: 'none' }}>
