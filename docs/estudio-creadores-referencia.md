@@ -1,113 +1,186 @@
-# Estudio de creadores de referencia en YouTube (para adaptar a `@catyerhard`)
+# Estudio completo de creadores de referencia y fórmulas de YouTube (Mike Sherrard, Vane Monroe y 8 agentes referentes)
 
-**Fecha de inicio:** 20 de diciembre de 2026  
-**Estado:** En curso — ya analizados los **2 primeros creadores** nombrados por Caty (**Sandy Erhard** y **Felipe Padilla**). Quedan espacios preparados en la Sección 4 para sumar el resto de la lista en cuanto Caty los comparta.
+**Fecha de corte:** 20 de diciembre de 2026  
+**Alcance:** Investigación directa de los canales, transcripciones, listas recomendadas, entrevistas, títulos, miniaturas y fórmulas de desempeño de:
+- **Coaches / arquitectos del método:** **Mike Sherrard** (*The Agent Wolf Pack*, eXp Realty) y su contraparte en español **Vane Monroe** *(nota de transcripción de voz: en el audio apareció como «Danny Monroe», verificado como Vane Monroe, co-líder del Wolfpack en español)*.
+- **Agentes entrevistados por ellos:** **Soomin Kim**, **Gail DeMarco** y **Peter Twolan** (*Living in Ottawa*), además de los casos en español citados por Vane Monroe (**Felipe Padilla**, **Rosina Montero**, **Noah / Sarasota**).
+- **Los 8 creadores mencionados por Caty:** **Sandy Erhard** (Saltillo), **Felipe Padilla** (Houston), **Shannon Gillette** (Arizona), **Meghan y Noe** *(«Megan Ino» por voz, Mérida)*, **Rosina Montero** (Tarragona, España), **Verónica Figueroa** (Orlando, FL), más el estatus transparente de **«Emilio Edgaray»** y **«Lily Balario»** *(pendientes de verificación exacta de nombre/enlace — cero canales inventados)*.
 
-> **Regla permanente de método de trabajo con Caty (20 dic 2026):** Caty nos compartió que tiene déficit de atención y se pierde con listas largas de pendientes. Desde hoy: **un solo video y una sola pregunta corta a la vez**; nosotros investigamos previamente todos los datos públicos con fuente real y le presentamos el borrador listo (*«este es el guion, ¿te suena o no te suena?»*) para ajustar paso a paso.
+> **Regla permanente de método con Caty (20 dic 2026):** trabajar **un solo video y una sola pregunta corta a la vez** (respetando su déficit de atención; cero listas largas de tareas en sus mensajes), investigando nosotros todos los datos públicos con fuente real antes de presentarle cada guion.
 
-> **Reglas de marca innegociables al adaptar ideas de otros canales:** nunca copiar ni usar B-roll o música de otros creadores (100 % material propio de Caty o con licencia registrada), respetar su paleta (**Azul Tinta `#1F2A44`**, **Hueso `#F7F3EC`**, **Lino `#E6D9C6`**, **Carbón `#2E2A27`**, detalle **Champaña `#A88B5C`**), tipografía **Montserrat** grande (audiencia 40+), `CATY ERHARD` primero, cero palabras prohibidas y cero datos inventados.
-
----
-
-## 1. Creador de referencia #1 · Sandy Erhard (*Sandy Erhard Vivir en Saltillo*)
-
-- **Canal:** `https://www.youtube.com/channel/UCYTM9OS199Vscr_6l_h48Aw` (hermana gemela de Caty · Saltillo, Coahuila)
-- **Métricas al 20 dic 2026:** ~2,650 suscriptores · **122 videos largos** · **362,169 vistas totales** · **10 videos por arriba de 10,000 vistas** (en una ciudad mucho más chica que Monterrey y con un mercado más popular, no de propiedades de alto valor).
-
-### Sus videos más vistos (Top 10 + video clave de colegios)
-
-| # | Vistas | Dur. | Fecha | Título publicado en YouTube |
-|---:|---:|---:|---|---|
-| 1 | **58,000** | 23:35 | 2025-10-20 | Como es Vivir en Saltillo Coahuila Actualmente ? Saltillo en el Mapa |
-| 2 | **35,000** | 6:04 | 2024-03-02 | Lo Malo de vivir en Saltillo I Pros y Contras de Vivir en Saltillo |
-| 3 | **16,000** | 34:58 | 2026-11-26 | DONDE VIVIR EN SALTILLO RECORRE LAS DIFERENTES ZONAS DESDE EL NORTE HASTA ARTEAGA Y RAMOS ARIZPE |
-| 4 | **16,000** | 16:57 | 2026-10-07 | CASA DE UNA PLANTA EN VENTA CON COCINA EN ZONA NORTE, PRIVANZAS DEL CAMPESTRE SECTOR CALIZAS |
-| 5 | **13,000** | 4:23 | 2023-08-16 | 5 Razones para Vivir en Saltillo Coahuila \| Cosas Que Debo De Saber Antes de Vivir en Saltillo |
-| 6 | **12,000** | 23:17 | — | Vuelos SALTILLO ! AEREOPUERTO SALTILLO VUELOS VIVA AEROBUS CIUDAD DE MEXICO AIFA |
-| 7 | **11,000** | 14:02 | — | MUSEO DEL DESIERTO SALTILLO TOUR COMPLETO MUSEO DINOSAURIOS CUANTO CUESTA |
-| 8 | **10,000** | 12:58 | — | SALTILLO 2026 ¿ EL MEJOR LUGAR PARA VIVIR EN MEXICO? |
-| 9 | **10,000** | 12:13 | — | Arteaga Coahuila Pueblo Mágico Mercadito Dominical, Turismo e Industria - Saltillo |
-| 10 | **10,000** | 13:34 | — | Que tan caro es Saltillo I Cuanto Cuesta Vivir en Saltillo |
-| 14 | **7,400** | 9:48 | — | Cuales son los mejores Colegios de Saltillo I Colegios Privados Saltillo Coahuila |
-
-### Por qué funciona tan bien (títulos, ganchos, miniaturas y estructura)
-- **Ganchos ultrarrápidos (en los primeros 5 segundos ya enganchó sin saludar de más):**
-  - *#1 (58,000 vistas):* «Norte, sur o centro. Hoy te enseño Saltillo rapidísimo.» → ¡y abre el mapa de inmediato!
-  - *#2 (35,000 vistas, 457 comentarios):* «Ni se te ocurra venir a vivir a Saltillo si no puedes tolerar estas tres cosas de la ciudad.»
-  - *#3 (16,000 vistas en menos de un mes, nov 2026):* «Si piensas mudarte a Saltillo, evita este error carísimo: escoger una casa antes de investigar bien la zona, porque no es lo mismo vivir acá que acá. En un lugar puedes vivir a 5 minutos de tu trabajo y en otro tener la montaña al pie de tu casa.»
-- **Miniaturas recientes (nov 2026, `#119 ¿DÓNDE VIVIR? EN SALTILLO · 8 ZONAS`):** evolución visual excelente — fondo aéreo con velo azul oscuro limpio, tipografía sans-serif grande en blanco y tono arena, rostro expresivo y cero saturación. Muy cercana al estilo elegante de Caty.
-- **Mapas como motor #1:** sus dos éxitos más grandes recientes (`58,000` y `16,000` vistas) son **recorridos por zonas en el mapa** —lo cual valida al 100 % el potencial masivo del **Mapa 3D + 15 zonas propias de Caty** y de **Ubícate en Monterrey (v2)**.
-- **Constancia y actualización anual:** 122 videos publicados y refresca sus temas ganadores con el año nuevo (`2025`, `2026`). Además, su video de **Colegios privados** (`7,400 vistas`) valida directo la intuición de Caty de hacer el de **Colegios privados en San Pedro**.
-
-### Qué SÍ adaptar para Caty (y qué NO copiar)
-- **SÍ adaptar:**
-  1. **Ganchos de 5 a 10 segundos con tensión práctica** (*«No elijas casa en San Pedro antes de entender esto…»*, *«Oriente, montaña o poniente: te ubico en San Pedro rapidísimo»*).
-  2. **Entrar al mapa en el primer minuto** (sin rodeos de libro de texto).
-  3. **Ritmo de publicación constante** en temas de mudanza/zonas/costos/colegios (más videos enfocados = más puertas de entrada al canal).
-  4. **Miniaturas tipo `#119`:** foto aérea limpia + velo en **Azul Tinta `#1F2A44`** + texto grande en **Hueso `#F7F3EC`** y detalle fino **Champaña `#A88B5C`** en **Montserrat** (sin el borde grueso ni la etiqueta de número `#85`).
-- **NO copiar:**
-  - Etiqueta de número de episodio en la esquina (`#27`, `#85`, `#119`) ni señales rojas de prohibido tipo clip art (restan sobriedad a la marca `CATY ERHARD`).
-  - Videos de 35 minutos sin cortes fuertes (para el público 40+ de Caty y su ritmo editorial, el rango ideal probado es **10 a 15 min** por video, o zonas individuales claras).
-  - Tono de «buena, bonita y barata» propio de vivienda popular (Caty atiende mercado patrimonial en San Pedro y Monterrey con tono cálido, clásico y discreto).
+> **Reglas de marca innegociables al adaptar fórmulas externas:** 100 % tomas y mapas propios de Caty (nunca B-roll ni música de otros canales), tipografía **Montserrat** (>= 60 px títulos / >= 36 px cuerpo), paleta **Azul Tinta `#1F2A44`**, **Hueso `#F7F3EC`**, **Lino `#E6D9C6`**, **Carbón `#2E2A27`**, detalle fino **Champaña `#A88B5C`**, `CATY ERHARD` primero, cero palabras prohibidas y cero datos inventados.
 
 ---
 
-## 2. Creador de referencia #2 · Felipe Padilla (*FelipePadillaRealtor*, Houston, Texas)
+## Parte 1 · Las listas oficiales de videos recomendados: Mike Sherrard y Vane Monroe
 
-- **Canal:** `https://www.youtube.com/channel/UCAU_VOkXjeqZuDQmBnuym-Q` (Houston, TX · bienes raíces en español y bilingüe)
-- **Métricas al 20 dic 2026:** ~4,350 suscriptores · **223 videos largos** · **336,729 vistas totales** · **10 videos por arriba de 10,000 vistas**.
+### 1.1 Mike Sherrard (*The Wolf Pack*, eXp Realty)
+- **Canal verificado:** `https://www.youtube.com/channel/UCIZwIF-RyQxQNroTd5AFKNQ` (`131,000` suscriptores · `755` videos · `6,708,957` vistas totales · `168` videos ≥ 10,000 vistas).
+- **Su lista #1 — Los 5 videos evergreen que generan clientes gratis durante años** *(fuente: su video `3R6DyrxZnpA`, «Realtors… These 5 YouTube Videos Will Generate FREE Leads For YEARS»)*:
+  1. **Community Tours (recorridos por colonias / zonas):** mostrar a fondo cada sector para quien busca mudarse → **es exactamente la Serie de las 15 zonas propias de Caty**.
+  2. **City Tours (recorrido general de toda la ciudad):** orientar de principio a fin a quien no conoce el mapa → **es exactamente *Ubícate en Monterrey (v2)* y el Episodio 0 de San Pedro**.
+  3. **Market Comparisons (comparativas de ciudades / mercados):** comparar dos ciudades o municipios relevantes.
+  4. **Community Comparisons (comparar zonas entre sí):** contrastar dos sectores del mismo municipio (ej. Valle Oriente vs. Arboleda vs. Campestre).
+  5. **Pillar Relocation Content (contenido pilar de mudanza):** **Costo de vida**, **Pros y contras**, **Ventajas y desventajas**, **Escuelas/colegios**, **Trámites reales** → **es exactamente la biblioteca de 10 guiones independientes de Caty**.
+- **Su lista #2 — Los 4 tipos de video probados para atraer clientes** *(fuente: `fzCZC9PO5Jk`, 15,754 vistas)*:
+  1. **Nutrir tu base de datos / actualidad del mercado** (explicar qué está pasando hoy para compradores, vendedores e inversionistas, sin sonar vendedor).
+  2. **Portafolio de recorridos de propiedades de alta calidad** (para que los propietarios te elijan mostrando tu canal en lugar de una presentación tradicional: *«mostrar vs. contar»*).
+  3. **Informar al mercado local** (cómo preparar tu casa para vender, cuándo conviene vender/comprar/invertir, entrevistas con expertos locales como notarios, arquitectos o valuadores).
+  4. **Contenido para compradores en mudanza (*relocation*)** (costo de vida, pros y contras, por qué mudarte aquí —y por qué algunos se van, lo cual también atrae propietarios que quieren vender—).
+- **Su lista #3 — Los 6 videos para captar propietarios vendedores (*Seller Leads*)** *(fuente: `52uO1Lc_AtQ`, 19,841 vistas)*:
+  1. Riesgos de vender sin asesor.
+  2. Cuándo conviene vender tu casa.
+  3. Recorridos de propiedades de alta calidad (prueba visual de cómo vendes).
+  4. Cómo preparar tu casa antes de sacarla a la venta.
+  5. Cómo vender tu casa rápido y al mejor precio (sin malbaratarla).
+  6. Actualizaciones periódicas del mercado local.
 
-### Sus videos más vistos (Top 10)
-
-| # | Vistas | Dur. | Fecha | Título publicado en YouTube |
-|---:|---:|---:|---|---|
-| 1 | **38,000** | 23:54 | 2022-07-20 | 10 Lugares donde NO vivir en Houston TX (Barrios mas peligrosos) part 1 |
-| 2 | **31,000** | 24:46 | 2024-01-17 | 10 Razones por que No Vivir En Houston Texas \| Lo que Necesitas saber de Houston Tx |
-| 3 | **21,000** | 20:00 | 2021-10-27 | 5 Cosas que Necesitas Saber si quieres vivir en Houston Texas |
-| 4 | **19,000** | 22:42 | 2021-12-27 | Donde Vivir en Houston Texas \| Todo Houston Explicado (Todo lo que Necesitas Saber) |
-| 5 | **17,000** | 19:07 | 2022-10-25 | The Woodlands Texas \| La Mejor Ciudad para vivir en Estados Unidos |
-| 6 | **15,000** | 5:19 | — | Escape the City Life, Retire Near the Lake \| 90 Piping Rock Pl, Coldspring TX |
-| 7 | **14,000** | 19:21 | — | 10 Vecindarios donde NO vivir en Houston TX (Barrios mas peligrosos) part 2 |
-| 8 | **11,000** | 29:14 | — | 5 Razones de Cómo Houston Texas Cambió Nuestras Vidas \| Por Que Vivir en Houston Tx |
-| 9 | **11,000** | 12:38 | — | Cuanto cuesta vivir en Houston Texas \| Costo de vida en Houston Tx |
-| 10 | **10,000** | 19:34 | — | Conroe Texas - Todo lo que necesitas saber de Conroe Tx aqui |
-
-### Por qué funciona tan bien (arquitectura de canal)
-- **Fórmula de biblioteca evergreen repetible:** Felipe construyó casi 340,000 vistas con exactamente la misma columna vertebral que ya armamos para Caty:
-  1. **Videos de advertencia/protección** (*Razones por qué NO vivir*, *5 cosas que necesitas saber antes de mudarte*) → sus #1, #2 y #3 (`38k`, `31k`, `21k`).
-  2. **Mapa completo de la metrópoli** (*Dónde vivir en Houston · Todo Houston explicado*) → `19k` (+ Parte 2 con `8k`). Paralelo directo a **Ubícate en Monterrey (v2)**.
-  3. **Videos dedicados por sub-ciudad / zona** (*The Woodlands* `17k`, *Conroe* `10k`). Paralelo directo a **San Pedro Garza García** y a cada una de las **15 zonas propias de Caty**.
-  4. **Costo de vida** (`11k`). Paralelo directo a **Guion 01** y **Guion 10**.
-- **Empatía directa al inmigrante / recién llegado:** en su video *Todo Houston Explicado* arranca validando la confusión real: *«Si te estás perdiendo al ver la ciudad y no sabes ni por dónde empezar porque es tan grande, yo lo sé, yo lo he vivido en carne propia…»*.
-
-### Qué SÍ adaptar para Caty (y qué NO copiar)
-- **SÍ adaptar:**
-  1. **La arquitectura de series por ciudad + por zona:** demuestra que hacer videos profundos por cada sector (como *The Woodlands* o *Conroe*) supera las 10,000 vistas cuando se responde *«todo lo que necesitas saber»*.
-  2. **El ángulo protector (*«5 cosas que necesitas saber antes de…»*, *«por qué NO vivir…»*):** atrae clics masivos porque el espectador quiere evitar errores caros.
-  3. **Empatía inmediata con quien viene de fuera** (validando lo abrumador que es llegar a una ciudad grande sin conocer las zonas).
-- **NO copiar:**
-  - **Estética chillona ni sensacionalismo:** caras gritando, bordes neón morado/naranja, cinta amarilla de policía, exceso de emojis (`🚫🙅🏻‍♂️☠️🚀`) o intros exageradas (*«un show espectacular»*). Todo eso choca de frente con la marca clásica, discreta y cálida de **CATY ERHARD**.
-  - **Enfoque de «barrios más peligrosos»:** en México/Monterrey hablar de zonas específicas como «peligrosas» es delicado e innecesario; Caty genera mucha más confianza hablando con respeto, objetividad y cifras oficiales (como ENSU-INEGI) sobre dónde se siente más tranquilidad y cómo elegir según tu rutina.
+#### Agentes entrevistados por Mike Sherrard con casos reales de YouTube y *Cost of Living / Relocation*
+1. **Peter Twolan (*Living in Ottawa*)** *(entrevista `WdzI6XweznM`, 19,964 vistas — «How to CLOSE 50+ DEALS / YEAR for FREE»)*:
+   - **Resultado:** más de 50 operaciones al año únicamente con videos orgánicos de YouTube grabados de forma sencilla (incluso con iPhone), enfocados en **Cost of Living**, **Pros & Cons** y recorridos de barrios (*Living in Ottawa*).
+   - **Clave para Caty:** educar con honestidad, no complicar la producción y mantener un llamado suave y constante a contactarte.
+2. **Gail DeMarco** *(entrevista `57r42j3voUE`, 30,064 vistas — «69-Year-Old Agent Makes $1,200,000 From YouTube»)*:
+   - **Resultado:** empezó en YouTube a los **68 años** teniendo miedo a la cámara; cerró **$340,000 USD en comisiones su primer año** y proyectó **$1.2M USD el segundo año** con clientes que le llegaban directo por YouTube.
+   - **Claves para Caty:** equipo sencillo, decir las palabras clave y la propuesta de valor en los primeros **30 segundos**, y constancia sin abandonar en los primeros meses mientras el algoritmo indexa el canal.
+3. **Soomin Kim** *(entrevistas `zc2OQAgR8wU`, 61,303 vistas y `_dn4uqLMCxs`, 22,915 vistas)*:
+   - **Resultado:** 87 operaciones ($67M USD en volumen) en su primer año y $5M USD en comisiones brutas en 2.5 años sin pagar publicidad, arrancando con videos de mudanza (*relocation*) y recorridos directos de desarrollos nuevos.
+   - **Clave para Caty:** sencillez en grabación y aprovechar su cercanía directa con desarrollos nuevos (como las torres de Arboleda y Valle Oriente).
 
 ---
 
-## 3. Síntesis práctica: las 5 palancas que YA aplicamos a los guiones de Caty
-
-| Palanca probada en Sandy Erhard + Felipe Padilla | Cómo se adapta a la marca `CATY ERHARD` |
-|---|---|
-| **1. Gancho de 5–10 segundos sin saludos largos** (Sandy: *«Norte, sur o centro…»* / *«Evita este error carísimo…»*) | Abrir directo con la pregunta real o el error caro que evita el espectador; presentación sobria de Caty en 15 s después del gancho. |
-| **2. Recorridos con mapa como imán #1** (Sandy `58k` y `16k`; Felipe `19k`) | Usar el Mapa 3D propio y las **15 zonas / 38 calles** (clasificación propia de Caty) desde el minuto 1 en *Ubícate en Monterrey v2* y la serie de 15 zonas. |
-| **3. Tensión protectora sin gritar** (Sandy *«¿No es para ti?»* `35k`; Felipe *«Por qué NO vivir»* `31k`) | Títulos y miniaturas sobrios que desafían el mito (*«¿SAN PEDRO INACCESIBLE?»*, *«¿POR QUÉ NO VIVIR EN MONTERREY?»*) en Montserrat + Azul Tinta/Hueso, sin emojis ni caras exageradas. |
-| **4. Videos dedicados por zona y por dolor familiar** (Felipe *The Woodlands* `17k`; Sandy *Colegios* `7.4k`) | Un tema por video (los 10 guiones independientes + 1 video por cada una de las 15 zonas + *Colegios privados en San Pedro*). |
-| **5. Volumen y constancia** (Sandy `122` videos; Felipe `223` videos; Caty hoy solo `23` largos) | Caty ya logra mejores vistas promedio por video (`5,084`) que ambos canales (`~2,969` Sandy / `~1,510` Felipe). Su gran cuello de botella no es el talento: es **publicar con constancia** esta biblioteca ya diseñada. |
+### 1.2 Vane Monroe (contraparte en español de Mike Sherrard · *The Wolf Pack Latino*, eXp Realty)
+- **Aclaración de nombre:** en la nota de voz apareció transcrito como «Danny Monroe»; corresponde a **Vane Monroe**, fundadora de *Cracks Inmobiliarios* y co-líder del *Wolf Pack* en español.
+- **Canal verificado:** `https://www.youtube.com/channel/UCu4ytLq78nhWdlduR3AJUHg` (`146,000` suscriptores · `547` videos · `2,998,906` vistas totales · `50` videos ≥ 10,000 vistas).
+- **Su lista oficial en español — Los 8 temas comprobados para explotar un canal inmobiliario en YouTube** *(fuente: su video `1kQmYv_SODM`, «8 Ideas de Videos Inmobiliarios para YouTube que EXPLOTARÁN TU CANAL» — donde incluso pone a **Monterrey** como ejemplo de búsqueda: «costo de vida, escuelas, colonias, universidades»)*:
+  1. **5 cosas que debes saber antes de venirte a vivir a [Ciudad]** (tráfico, clima, tiempos, trámites que te hubiera gustado saber).
+  2. **Costo de vida en [Ciudad]** *(la señala como una de las búsquedas más fuertes de YouTube; pone como caso de éxito el video de **Felipe Padilla** en Houston)*.
+  3. **5 cosas que puedes hacer en [Ciudad]** (parques, entretenimiento, fin de semana).
+  4. **5 cosas que no sabes de [Ciudad]** (curiosidades y datos locales de alguien que sí vive ahí).
+  5. **Pros y contras de vivir en [Ciudad]**.
+  6. **Los eventos / lugares más importantes de [Ciudad]**.
+  7. **Recorridos de propiedades saliendo tú a cámara** (nunca videos mudos donde solo se abre una puerta: la gente quiere verte, oír tu criterio y confiar en ti).
+  8. **Entrevistas o recorridos con negocios locales** (restaurantes, cafés y sitios emblemáticos de la ciudad).
+- **Cuatro reglas prácticas de Vane Monroe que encajan perfecto con Caty:**
+  1. **Grabar bloque por bloque (nunca todo el guion de corrido si te distraes):** Vane explica explícitamente que cuando intentas decir los 5 puntos de un jalón te pierdes pensando en el punto 5 mientras dices el 1; grabar **punto por punto con pausas** hace el video más natural y **ayuda muchísimo con el déficit de atención**.
+  2. **1 video a la semana como serie de Netflix:** la consistencia semanal es lo que hace que YouTube empuje el canal con el paso de los meses (contenido *evergreen* que sigue trayendo clientes años después, a diferencia de un Reel que muere en 48 horas).
+  3. **Gancho directo antes del saludo:** abrir primero con la promesa o el problema (*«Hoy vamos a hablar de…»*), y recién después decir tu nombre.
+  4. **Casos de éxito que ella muestra en español:** **Felipe Padilla** (Houston), **Rosina Montero** (Tarragona, España) y **Noah** (Sarasota, Florida), todos replicando exactamente el modelo de *Costo de vida / Dónde vivir / Cosas que debes saber*.
 
 ---
 
-## 4. Espacios reservados para el resto de creadores que enviará Caty
+## Parte 2 · Análisis de los 8 creadores mencionados por Caty
 
-*En cuanto Caty envíe el resto de nombres/enlaces de su lista, analizaremos cada canal con el mismo método (videos más vistos, ganchos reales, títulos, miniaturas, duración, estructura y qué adaptar vs. qué descartar):*
+### Resumen comparativo de los 6 canales verificados (más 2 pendientes de confirmar nombre)
 
-- **Creador #3:** `[PENDIENTE DE LISTA DE CATY]`
-- **Creador #4:** `[PENDIENTE DE LISTA DE CATY]`
-- **Creador #5:** `[PENDIENTE DE LISTA DE CATY]`
-- **Creador #6+:** `[PENDIENTE DE LISTA DE CATY]`
+| Creador | Ciudad / Mercado | Susc. | Videos | Vistas totales | Videos ≥ 10k | Video #1 (vistas) | Fórmula ganadora |
+|---|---|---:|---:|---:|---:|---:|---|
+| **Sandy Erhard** | Saltillo, Coahuila (popular / medio) | 2,650 | 122 | 362,169 | **10** | **58,000** (*Saltillo en el Mapa*) | Mapas + ganchos de 5 s + constancia + colegios |
+| **Felipe Padilla** | Houston, TX (hispanos / mudanza) | 4,350 | 223 | 336,729 | **10** | **38,000** (*10 lugares donde NO vivir*) | Tensión protectora + mapa completo + videos por zona |
+| **Shannon Gillette** | Phoenix / East Valley, AZ (alto nivel) | 9,990 | 789 | **14,484,571** | **346** | **225,882** (*Private Mesa Estate*) | Recorridos cinematográficos cortos (1.5–3.5 min) con narrativa de estilo de vida |
+| **Meghan y Noe** *(«Megan Ino»)* | Mérida, Yucatán (bilingüe / expats) | 2,790 | 119 | 177,494 | **1** | **15,550** (*Real Cost of Living Merida*) | Costo de vida hiperdetallado (12 capítulos) + casas con precio claro |
+| **Rosina Montero** | Tarragona, España (costa / mudanza) | 1,630 | 112 | 81,919 | 0 | **6,006** (*Pros y Contras Tarragona*) | Guías cortas y cálidas (5–9 min) de pros/contras, mejores zonas, coste de vida y trámites |
+| **Verónica Figueroa** | Orlando, FL (mega-equipo / liderazgo) | ~1k | 31 | 9,864 | 0 | **8,800** (*Hiring Agents*) | Canal corporativo de reclutamiento y liderazgo (no es modelo de YouTube para compradores) |
+| **«Emilio Edgaray»** | `[VERIFICAR NOMBRE/ENLACE]` | — | — | — | — | — | No verificado en YouTube con ese apellido exacto (ver §2.7) |
+| **«Lily Balario»** | `[VERIFICAR NOMBRE/ENLACE]` | — | — | — | — | — | Referenciada como *Lily / Sold by Lily* en ecosistema eXp; canal propio por confirmar (ver §2.7) |
+
+---
+
+### 2.1 Sandy Erhard (*Sandy Erhard Vivir en Saltillo* — hermana gemela de Caty)
+- **Canal:** `https://www.youtube.com/channel/UCYTM9OS199Vscr_6l_h48Aw` (`122` videos · `362,169` vistas · `10` videos ≥ 10k).
+- **Top videos:**
+  1. `Como es Vivir en Saltillo Coahuila Actualmente ? Saltillo en el Mapa` — **58,000 vistas** (23:35, oct 2025)
+  2. `Lo Malo de vivir en Saltillo I Pros y Contras de Vivir en Saltillo` — **35,000 vistas** (6:04, 457 comentarios)
+  3. `DONDE VIVIR EN SALTILLO RECORRE LAS DIFERENTES ZONAS DESDE EL NORTE HASTA ARTEAGA Y RAMOS ARIZPE` — **16,000 vistas** (34:58, nov 2026)
+  4. `Que tan caro es Saltillo I Cuanto Cuesta Vivir en Saltillo` — **10,000 vistas** (13:34)
+  5. `Cuales son los mejores Colegios de Saltillo I Colegios Privados Saltillo Coahuila` — **7,400 vistas** (9:48)
+- **Ganchos y miniaturas que funcionan:** arranca en **5 segundos** sin saludos largos (*«Norte, sur o centro. Hoy te enseño Saltillo rapidísimo»*; *«Ni se te ocurra venir a vivir a Saltillo si no puedes tolerar estas tres cosas»*; *«Evita este error carísimo: escoger una casa antes de investigar bien la zona»*). Su miniatura reciente (`#119 ¿DÓNDE VIVIR? EN SALTILLO · 8 ZONAS`) usa foto aérea con velo azul oscuro, texto blanco/arena muy limpio y rostro expresivo — casi idéntica a la dirección elegante de Caty.
+- **Qué SÍ adaptar:** ganchos de 5–10 s, abrir el mapa desde el minuto 1, actualizar temas ganadores cada año, hacer el video de colegios y mantener constancia semanal.
+- **Qué NO copiar:** etiquetas de número (`#85`, `#119`), señales rojas tipo clip art, videos de 35 min sin cortes dinámicos y vocabulario de vivienda popular (*«buena, bonita y barata»*).
+
+### 2.2 Felipe Padilla (*FelipePadillaRealtor*, Houston, Texas)
+- **Canal:** `https://www.youtube.com/channel/UCAU_VOkXjeqZuDQmBnuym-Q` (`223` videos · `336,729` vistas · `10` videos ≥ 10k).
+- **Top videos:**
+  1. `10 Lugares donde NO vivir en Houston TX (Barrios mas peligrosos) part 1` — **38,000 vistas** (23:54)
+  2. `10 Razones por que No Vivir En Houston Texas` — **31,000 vistas** (24:46)
+  3. `5 Cosas que Necesitas Saber si quieres vivir en Houston Texas` — **21,000 vistas** (20:00)
+  4. `Donde Vivir en Houston Texas | Todo Houston Explicado` — **19,000 vistas** (22:42)
+  5. `The Woodlands Texas | La Mejor Ciudad para vivir en Estados Unidos` — **17,000 vistas** (19:07)
+  6. `Cuanto cuesta vivir en Houston Texas | Costo de vida en Houston Tx` — **11,000 vistas** (12:38)
+- **Qué SÍ adaptar:** su arquitectura de embudo (advertencias/protección + mapa completo de la metrópoli + videos dedicados por sub-ciudad/zona como *The Woodlands* = paralelo directo a San Pedro y a las 15 zonas + costo de vida) y su empatía inmediata con quien llega a una ciudad gigante sin saber por dónde empezar.
+- **Qué NO copiar:** estética de bordes neón morado/naranja, caras exageradas gritando, cinta amarilla de policía, exceso de emojis (`🚫🙅🏻‍♂️☠️🚀`) y clasificar colonias como «las más peligrosas» (en San Pedro/Monterrey es mucho más elegante y confiable citar datos oficiales ENSU-INEGI).
+
+### 2.3 Shannon Gillette (Phoenix / East Valley, Arizona)
+- **Canal:** `https://www.youtube.com/channel/UCzu7Cd3a9-8h7SXZ7TZQiXA` (`9,990` suscriptores · `789` videos · **14,484,571 vistas totales** · **346 videos ≥ 10,000 vistas**).
+- **Top videos:**
+  1. `Private Mesa Estate on 7+ Acres Incredible City Views` — **225,882 vistas** (2:09)
+  2. `Inside a $2,750,000 Queen Creek Estate` — **183,000 vistas** (3:17)
+  3. `Queen Creek Bridal Ranch Estate Tour Casita Guest House + Solar` — **176,000 vistas** (2:21)
+  4. `East Valley Top Realtors - Moving to Arizona` — **174,000 vistas** (1:25)
+- **Fórmula que la hace brillar (mercado de alto nivel, muy afín a San Pedro):**
+  - **Recorridos cortos y cinematográficos (1.5 a 3.5 minutos)** narrados con calma sobre el **estilo de vida** de la propiedad (ubicación respecto a la ciudad, privacidad, vistas a las montañas, vida exterior), nunca una lista aburrida de «3 recámaras, 4 baños».
+  - **Miniaturas ultra limpias de alto contraste:** foto aérea luminosa con montañas, retrato nítido de la asesora y bloques de texto sobrios blanco/negro sin saturar.
+  - **Capítulos exactos** incluso en videos de 2 minutos (`Ubicación`, `Exteriores`, `Interiores`, `Ventajas de la zona`).
+- **Qué SÍ adaptar para Caty:** cuando Caty grabe **recorridos de propiedades en San Pedro** (torres de Arboleda, casas en Campestre o Valle Oriente), usar esta fórmula de **2–3 minutos con narrativa de estilo de vida y tomas propias luminosas** —además sirve como prueba visual muy fuerte para que más propietarios te elijan para vender su casa, exactamente como recomienda Mike Sherrard.
+- **Qué NO copiar:** su volumen de 789 videos pagados con productora masiva diaria ni términos en inglés que chocan con las palabras prohibidas de la marca de Caty.
+
+### 2.4 Meghan y Noe (*Merida Mexico Bilingual Realtors* — «Megan Ino» por voz)
+- **Canal:** `https://www.youtube.com/channel/UCDO1TpwuGw3KCLoPQYOkDjQ` (`2,790` suscriptores · `119` videos · `177,494` vistas).
+- **Top videos:**
+  1. `Exposing the Truth: Real Cost of living in Merida, Mexico 2024` — **15,550 vistas** (20:15, **12 capítulos exactos**)
+  2. `Unexpected surprises when MOVING to MERIDA MEXICO: 5 things you need to know!` — **9,500 vistas** (17:31)
+  3. `Living in Mérida Mexico in 2026: Real Cost, Weather & Expat Truths After 6 Years` — **6,400 vistas** (22:07)
+  4. `The Unfiltered PROS and CONS of Living in MERIDA MEXICO` — **3,900 vistas** (19:11)
+- **Fórmula que funciona:** su video #1 (el único arriba de 15k) triunfó porque usa **12 capítulos súper específicos** (servicios básicos, internet, súper, transporte, mantenimiento, predial, seguros médicos, entretenimiento, presupuesto final y seguridad) y habla desde la **experiencia real de vivir ahí a diario** (*«la verdad de gente que sí vive aquí»*). Además muestran «qué compras con $X presupuesto» en recorridos reales.
+- **Qué SÍ adaptar:** el desglose ordenado con capítulos claros en el video de **Costo de vida en San Pedro 2027** y el ángulo *«sorpresas inesperadas al mudarte»* (como el fiador/aval y el recibo de luz en verano).
+- **Qué NO copiar:** miniaturas con fondo morado e íconos neón (chocan con la elegancia clásica de `CATY ERHARD`) ni chistes largos al inicio antes de entrar al tema.
+
+### 2.5 Rosina Montero (*Rosina Montero | Agente Inmobiliario Tarragona*, España)
+- **Canal:** `https://www.youtube.com/channel/UCG-8_WDDSD2_2N8hrsaKsTw` (`1,630` suscriptores · `112` videos · `81,919` vistas · caso de éxito citado por Vane Monroe).
+- **Top videos:**
+  1. `Tarragona el Lugar Ideal para Vivir | Pros y Contras de Vivir en Tarragona` — **6,006 vistas** (5:26)
+  2. `Vivir en Tarragona. Todo lo que debes saber de esta provincia` — **5,900 vistas** (5:41)
+  3. `Cómo Resolver Discrepancias entre Catastro y Registro` — **5,300 vistas** (6:42 — ¡tema legal/técnico para propietarios!)
+  4. `Todo lo que necesitas saber antes de venir a Tarragona | 2026` — **3,900 vistas** (7:51)
+  5. `Las 7 mejores zonas para vivir en Tarragona en 2026` — **3,700 vistas** (9:43)
+  6. `Coste de Vivir en Tarragona ¿Es Caro Vivir Aquí?` — **3,500 vistas** (8:42) y `¿Cuánto cuesta vivir en Tarragona al mes en 2026?` — **3,200 vistas** (11:15)
+- **Fórmula que funciona:**
+  - **Tono cálido, sobrio y maduro (20+ años de experiencia):** es la referente más parecida a Caty en edad, calidez y credibilidad.
+  - **Miniaturas limpias y muy legibles:** fondo liso sobrio (verde azulado oscuro), letra blanca grande sin serifas, acento arena/dorado suave y sonrisa genuina — cero sensacionalismo.
+  - **Mezcla de guías de ciudad + temas legales para propietarios** (como su video #3 sobre catastro/registro, paralelo directo al éxito de Caty de **Cómo exentar ISR ante el SAT** con 5,442 vistas y **Heredar vs. Donar**).
+- **Qué SÍ adaptar:** su limpieza visual en miniaturas (traducida a **Azul Tinta `#1F2A44`** + **Hueso `#F7F3EC`** + **Montserrat**), su uso constante de capítulos y su combinación de **guías para compradores** + **trámites reales para propietarios vendedores**.
+- **Qué NO copiar:** poner emojis de señal roja (`🛑`) en todos los títulos ni presentaciones largas con CTA comercial en el segundo 15 (mejor dar valor primero y poner el llamado suave al final).
+
+### 2.6 Verónica Figueroa (*The Figueroa Team / Veronica Figueroa TV*, Orlando, Florida)
+- **Canal verificado:** `https://www.youtube.com/channel/UCikVWLnz7AVCCoRrY5en80w` (`31` videos · `9,864` vistas totales · #1 `Now Hiring Agents | Join the #1 eXp Team in Florida!` con `8,800` vistas).
+- **Diagnóstico honesto:** Verónica Figueroa es una líder gigante de la industria inmobiliaria (mega-equipo de más de 2,000 casas/año en Orlando, eXp/PLACE, conferencista e invitada recurrente en pódcasts de liderazgo), pero **su canal de YouTube está orientado a reclutar agentes y liderazgo de equipos, NO a atraer compradores o vendedores de casas**.
+- **Qué SÍ tomar de ella:** su presencia ejecutiva, claridad de marca personal y visión de sistemas.
+- **Qué NO copiar en YouTube:** su estructura de canal ni sus temas corporativos internos (para atraer familias y propietarios en San Pedro y Monterrey, los modelos correctos son **Sandy Erhard**, **Felipe Padilla**, **Shannon Gillette**, **Meghan y Noe** y **Rosina Montero**).
+
+### 2.7 Dos nombres pendientes de verificación exacta (cero invención)
+Los siguientes dos nombres llegaron por transcripción de voz y **no pudieron confirmarse con certeza en YouTube** — se dejan registrados con transparencia para que Caty nos confirme cómo se escriben o nos pase su enlace si desea sumarlos después:
+- **«Emilio Edgaray»:** no se localizó un canal inmobiliario verificado en YouTube con ese nombre ni con variantes cercanas (`Emilio Garay` corresponde a un corredor en Cebú, Filipinas; `Emilio Braune` habla de FIBRAs/bolsa). **`[VERIFICAR NOMBRE EXACTO O ENLACE CON CATY]`**.
+- **«Lily Balario»:** dentro del ecosistema de Vane Monroe / eXp aparece referenciada una agente llamada *Lily / Sold by Lily* (y existen registros en EE. UU. de *Lily Valerio*), pero no se confirmó un canal público de YouTube verificable con el apellido «Balario». **`[VERIFICAR NOMBRE EXACTO O ENLACE CON CATY]`**.
+
+---
+
+## Parte 3 · La Fórmula Maestra que comparten TODOS los ganadores (adaptada a `CATY ERHARD`)
+
+Al cruzar a **Mike Sherrard**, **Vane Monroe** y los **6 agentes verificados**, todos coinciden en **6 piezas exactas** —y la gran noticia es que **Caty ya tiene mejores vistas promedio por video (`5,084`) que Sandy Erhard (`2,969`) y Felipe Padilla (`1,510`)**: lo único que le faltaba era **empaque limpio + constancia + método sin abrumarse**.
+
+| Elemento de la fórmula | Qué hacen los referentes exitosos | Cómo lo aplicamos a `CATY ERHARD` |
+|---|---|---|
+| **1. Temas pilar (1 tema = 1 video)** | Costo de vida, Desventajas/NO vivir, Ventajas, Pros y contras, Mapa de toda la ciudad, Videos por zona, Colegios, Recorridos con rostro y Trámites de vendedores. | **Ya cubierto al 100 %** en los **10 guiones independientes** (`guion-01`..`guion-10`) + **Serie de 15 zonas** (`plan-serie-guia-san-pedro-15-zonas.md`). |
+| **2. Gancho en los primeros 10–15 s** | Entrar directo a un error caro o paradoja real sin saludos largos (Sandy `58k` y `35k`, Vane Monroe). | Gancho directo en 15 s → presentación breve de Caty (15 s) → entrar de inmediato al primer dato o mapa. |
+| **3. Miniaturas sobrias de 3–5 palabras** | Limpieza y legibilidad tipo Sandy `#119`, Rosina Montero y Shannon Gillette (descartando neón/emojis de Felipe y Meghan). | **Montserrat** >= 60 px, **Azul Tinta `#1F2A44`**, **Hueso `#F7F3EC`**, detalle fino **Champaña `#A88B5C`**, foto real propia + prueba A/B de 2–3 variantes en YouTube Studio. |
+| **4. Grabación bloque por bloque** | Enseñado por Vane Monroe (1 punto a la vez con pausa) + sencillez de equipo de Gail DeMarco y Peter Twolan. | Ideal para el déficit de atención de Caty: revisar y grabar **bloque por bloque**, sin memorizar 12 minutos de corrido. |
+| **5. Capítulos + Shorts puente** | Capítulos detallados tipo Meghan y Noe (12 capítulos) y Rosina + clips verticales enlazados al video largo. | Capítulos exactos en el 100 % de videos + 2–3 Shorts puente en las primeras 2 semanas (editados por Astra 6.3 con cadencia 2.0–3.0 s, `docs/RULES-EDICION.md`). |
+| **6. Constancia semanal + actualización anual** | Sandy (`122` videos), Felipe (`223`), Shannon (`789`), Rosina (`112`) — todos superan los 100 videos y refrescan sus hits cada año (`2025`, `2026`, `2027`). | Publicar de forma constante los 10 videos ancla + la serie de 15 zonas, sumando después **recorridos cortos de 2–3 min estilo Shannon Gillette** (con tomas propias de Caty) para atraer a más propietarios vendedores. |
+
+---
+
+## Parte 4 · Qué ideas adicionales de Mike Sherrard / Vane Monroe podemos sumar DESPUÉS (sin saturar hoy)
+
+*No se producen ahora para mantener el foco en un video a la vez; quedan anotadas como Fase 2 cuando Caty termine sus videos prioritarios:*
+1. **Recorridos cortos estilo Shannon Gillette (2–3 min)** de propiedades emblemáticas de San Pedro (narrando estilo de vida, vistas y privacidad con tomas propias de Caty) → herramienta directa para atraer propietarios vendedores.
+2. **Comparativas entre zonas de San Pedro (Mike Sherrard — *Community Comparisons*):** ej. *¿Valle Oriente o Arboleda?* / *¿Campestre o Chipinque?*.
+3. **Serie corta para propietarios vendedores (Mike Sherrard + Rosina Montero):** cómo preparar tu casa antes de vender, cómo poner el primer precio real y trámites clave (ya existen 3 borradores en `deliverables/para-caty/07-guiones-miniserie-propietarios-vendedores.md`).
