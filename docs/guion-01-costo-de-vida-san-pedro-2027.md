@@ -1,4 +1,4 @@
-# Guion 03 · Costo de vida en San Pedro Garza García 2027
+# Guion 01 · Costo de vida en San Pedro Garza García 2027
 
 **Título pedido por Caty (20 dic 2026):** **`Costo de vida en San Pedro Garza García 2027`**  
 **Por qué existe esta pieza dedicada:** actualiza específicamente el núcleo de costo de vida de su video #1 de mayo 2024 (`if7NmlO8gbM`, 41,505 vistas, cuya descripción abría con *Costo de Vida en San Pedro Garza García*), ahora 100 % vigente para **2027**, en su voz auténtica y listo para capturar todas las búsquedas exactas con año `2027`.
@@ -115,7 +115,7 @@ En resumen, para vivir en San Pedro Garza García en **2027** sin vivir ahogado:
 - **Una pareja:** alrededor de `[VERIFICAR 2027 total SPGG pareja]` al mes.
 - **Una familia con hijos en colegio privado:** a partir de `[VERIFICAR 2027 total SPGG familia]` al mes.
 
-Si quieres comparar estos números contra el resto de la ciudad, mira ahora mi video **Costo de vida en Monterrey 2027** —o el comparativo **San Pedro vs. Monterrey**—. Y si quieres ver en qué zona específica de San Pedro rinde mejor tu presupuesto, te espero en mi serie de las **15 zonas de San Pedro**.
+Si quieres comparar estos números contra el resto de la ciudad, mira ahora mi video **Costo de vida en Monterrey 2027** —o mis videos de **Ventajas y Desventajas de San Pedro**—. Y si quieres ver en qué zona específica de San Pedro rinde mejor tu presupuesto, te espero en mi serie de las **15 zonas de San Pedro**.
 
 Si estás planeando mudarte o quieres revisar el valor de una propiedad aquí, escríbeme con calma y platicamos. Vendo propiedades. Asesoro personas. Mis datos están en la descripción y nos vemos en el próximo video.
 

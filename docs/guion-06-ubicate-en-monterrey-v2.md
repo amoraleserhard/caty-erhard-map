@@ -1,4 +1,4 @@
-# Guion urgente 02 · Ubícate en Monterrey (v2): mapa real de la ciudad y sus municipios
+# Guion 06 · Ubícate en Monterrey (v2): mapa real de la ciudad y sus municipios
 
 **Por qué es urgente (Caty, 20 dic 2026):** la primera versión de este video (`WFXTUx_tkhI`, 20 jul 2024) tuvo solo **6,918 vistas** —muy por debajo del potencial de una metrópoli gigante que millones de personas buscan conocer, visitar o elegir para mudarse—. Caty pidió **una versión nueva, mucho mejor empaquetada y con explicación clara de CÓMO vamos a llevarla arriba de las 10,000 vistas**.
 
@@ -135,10 +135,10 @@ Para que todo esto te sirva hoy mismo:
 
 ---
 
-### [10:50 – 11:30] CIERRE SUAVE + PUENTE A SAN PEDRO VS. MONTERREY Y 15 ZONAS
-*(Pantalla final oficial: `CATY ERHARD` · `Cuarta generación en bienes raíces.` · `81 8087 2002` grande · logo AMETRÍA al pie. Tarjeta siguiente apuntando a «San Pedro vs. Monterrey» o «Serie Guía de todo San Pedro».)*
+### [10:50 – 11:30] CIERRE SUAVE + PUENTE A *COSTO DE VIDA 2027* Y *15 ZONAS*
+*(Pantalla final oficial: `CATY ERHARD` · `Cuarta generación en bienes raíces.` · `81 8087 2002` grande · logo AMETRÍA al pie. Tarjeta siguiente apuntando a «Costo de vida en San Pedro Garza García 2027» o «Serie Guía de todo San Pedro».)*
 
-Ahora que ya te ubicaste en todo Monterrey, el siguiente paso natural es comparar dónde te conviene vivir y cuánto cuesta: te dejo aquí arriba mi video **San Pedro vs. Monterrey** —y si ya sabes que tu foco es San Pedro Garza García, acompáñame en mi serie donde recorro mis **15 zonas propias** una por una—.
+Ahora que ya te ubicaste en todo Monterrey, el siguiente paso natural es ver cuánto cuesta vivir aquí y qué pros y contras tiene cada ciudad: te dejo aquí arriba mis videos de **Costo de vida en San Pedro Garza García 2027** y **Pros y contras de vivir en Monterrey** —y si ya sabes que tu foco es San Pedro Garza García, acompáñame en mi serie donde recorro mis **15 zonas propias** una por una—.
 
 Si estás planeando mudarte, invertir o vender una propiedad en Monterrey o San Pedro, escríbeme con calma y platicamos. Vendo propiedades. Asesoro personas. Mis datos están en la descripción y nos vemos en el próximo video.
 

@@ -1,4 +1,4 @@
-# Guion 04 · Costo de vida en Monterrey 2027
+# Guion 11 · Costo de vida en Monterrey 2027 *(video independiente por confirmar en calendario)*
 
 **Por qué lo pidió Caty (20 dic 2026):** *"me puedes hacer uno de costo de vida en Monterrey"*. Hoy el canal **no tiene ningún video dedicado únicamente al costo de vida en Monterrey** (solo existía el de San Pedro de 2024). En búsqueda de YouTube, *"costo de vida en Monterrey 2027"* tiene un volumen enorme de familias, jóvenes profesionistas y personas reubicadas por trabajo —es una pieza clave para superar las **10,000 vistas** y convertir tráfico amplio de Monterrey hacia Caty.
 

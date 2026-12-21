@@ -246,7 +246,7 @@ Caty preguntó directamente por qué su video con mapas de Monterrey y el área 
 5. **Sin capítulos en la descripción:** un espectador que busca dónde está San Pedro, el aeropuerto, el estadio o Carretera Nacional no puede ubicar su bloque en Google ni en la barra de YouTube.
 6. **Descripción desactualizada y con bloque de palabras clave sueltas:** todavía menciona `eXp Realty`, el teléfono anterior `81 1278 0388`, «2024» y una lista larga de etiquetas pegadas al fondo.
 
-**Plan de solución completo:** la estrategia detallada para superar las **10,000 vistas** en este y los demás videos —incluyendo métricas de medición en YouTube Studio— está documentada en `docs/estrategia-10k-vistas-youtube.md`, y el guion completamente rediseñado de la nueva versión está en `docs/guion-02-ubicate-en-monterrey-v2.md`.
+**Plan de solución completo:** la estrategia detallada para superar las **10,000 vistas** en este y los demás videos independientes —incluyendo métricas de medición en YouTube Studio— está documentada en `docs/estrategia-10k-vistas-youtube.md`, y el guion completamente rediseñado de la nueva versión está en `docs/guion-06-ubicate-en-monterrey-v2.md`.
 
 ---
 
