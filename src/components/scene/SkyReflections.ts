@@ -64,7 +64,8 @@ export class SkyReflections {
   get texture() { return this.result.texture; }
 
   update(moment: number) {
-    const step = Math.round(moment * 256) / 256;
+    // 32 smooth radiance stops avoid firing 48 CubeCamera mip passes on every single slider frame.
+    const step = Math.round(moment * 32) / 32;
     if (step === this.previous) return;
     const gl = this.renderer;
     const target = gl.getRenderTarget();

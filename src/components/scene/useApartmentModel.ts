@@ -44,15 +44,15 @@ export function useApartmentModel(url: string, unit?: UnitShowcase) {
       const name = original.name;
       if (name === 'Glazing') {
         const glass = new THREE.MeshPhysicalMaterial({
-          name, transparent: true, opacity: .105, side: THREE.DoubleSide,
-          depthWrite: false, color: '#b8d8e0', roughness: .095, metalness: .09,
-          ior: 1.52, clearcoat: .7, clearcoatRoughness: .085, envMapIntensity: 1.35,
+          name, transparent: true, opacity: .09, side: THREE.DoubleSide,
+          depthWrite: false, color: '#cfe0e8', roughness: .07, metalness: .12,
+          ior: 1.52, clearcoat: .85, clearcoatRoughness: .06, envMapIntensity: 1.65,
         });
         glass.forceSinglePass = true;
         glass.onBeforeCompile = shader => {
           shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
             float facing = clamp(abs(dot(normalize(vViewPosition), normal)), 0., 1.);
-            diffuseColor.a = .045 + .34 * pow(1.0-facing, 3.);
+            diffuseColor.a = .032 + .38 * pow(1.0-facing, 3.2);
             #include <opaque_fragment>
           `);
         };
@@ -62,17 +62,18 @@ export function useApartmentModel(url: string, unit?: UnitShowcase) {
       const mat = original.clone();
       materials.set(original, mat);
       if (name === 'Frost' || name === 'Cove') {
-        mat.emissiveIntensity = 2.1;
+        mat.emissiveIntensity = 2.25;
         lamps.push(mat);
       } else if (unit) {
         const metal = mat.metalness > .5;
-        // Local-space indirect cove wash keeps the millwork warm even after
-        // the ceiling closes. The sun and window reflections remain world-space.
-        mat.customProgramCacheKey = () => 'apartment-bounce-v1';
+        // Local-space indirect cove wash + cool perimeter sky fill + deep floor/cornice contact AO
+        // delivers warm-vs-cool architectural contrast even when the ceiling closes.
+        mat.customProgramCacheKey = () => 'apartment-bounce-v2';
         mat.onBeforeCompile = shader => {
           Object.assign(shader.uniforms, {
             uWorldToRoom: { value: inverse }, uRoomNight: night, uCeiling: { value: unit!.ceiling },
-            uCoves: { value: pools }, uBounce: { value: metal ? .08 : 1 },
+            uCoves: { value: pools }, uBounce: { value: metal ? .1 : 1 },
+            uHalfSpan: { value: new THREE.Vector2(unit!.width * .5, unit!.depth * .5) },
           });
           shader.vertexShader = 'uniform mat4 uWorldToRoom; varying vec3 vRoomPoint;\n' +
             shader.vertexShader.replace('#include <project_vertex>', `
@@ -81,25 +82,29 @@ export function useApartmentModel(url: string, unit?: UnitShowcase) {
             `);
           shader.fragmentShader = `varying vec3 vRoomPoint;
             uniform float uRoomNight, uCeiling, uBounce;
-            uniform vec3 uCoves[4];\n` + shader.fragmentShader.replace('#include <opaque_fragment>', `
+            uniform vec3 uCoves[4];
+            uniform vec2 uHalfSpan;\n` + shader.fragmentShader.replace('#include <opaque_fragment>', `
             float h = max(vRoomPoint.y, 0.);
             float edge = max(0.,uCeiling - h);
-            float baseAO = 1. - .33*exp(-6.*h) * smoothstep(.005,.045,h);
+            float baseAO = 1. - .38*exp(-6.5*h) * smoothstep(.004,.042,h);
+            float corniceAO = 1. - .16*exp(-7.5*edge) * smoothstep(.004,.045,edge);
             float wash = 0.;
             for(int i=0;i<4;i++) {
               vec2 offset = abs(vRoomPoint.xz-uCoves[i].xy);
               float reach = max(offset.x,offset.y) / uCoves[i].z;
               wash += exp(-1.32*reach*reach);
             }
-            float ambient = .077 + .11*wash + .046*smoothstep(.0,1.75,h);
-            float cove = (.14 + .42*wash) * exp(-3.85*edge);
-            vec3 bounce = mix(vec3(1.,.84,.68),vec3(1.,.605,.31),uRoomNight);
-            vec3 gi = bounce * (ambient+cove) * (.75 + 1.43*uRoomNight) * uBounce;
+            float perim = smoothstep(.52, 1.0, max(abs(vRoomPoint.x)/max(uHalfSpan.x, 1.), abs(vRoomPoint.z)/max(uHalfSpan.y, 1.)));
+            float ambient = .065 + .115*wash + .05*smoothstep(.0,1.75,h);
+            float cove = (.15 + .46*wash) * exp(-3.65*edge);
+            vec3 warmBounce = mix(vec3(1.,.86,.70),vec3(1.,.62,.32),uRoomNight);
+            vec3 skyFill = mix(vec3(.78,.88,1.), vec3(.22,.32,.52), uRoomNight) * (.13 * perim * (1. - .68*uRoomNight));
+            vec3 gi = (warmBounce * (ambient+cove) * (.76 + 1.48*uRoomNight) + skyFill) * uBounce;
             float ao = 1.;
             #ifdef USE_AOMAP
               ao = texture2D(aoMap,vAoMapUv).r;
             #endif
-            outgoingLight = (outgoingLight + gi*diffuseColor.rgb*ao) * baseAO * mix(.63,1.,ao);
+            outgoingLight = (outgoingLight + gi*diffuseColor.rgb*ao) * baseAO * corniceAO * mix(.58,1.,ao);
             #include <opaque_fragment>
           `);
         };

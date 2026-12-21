@@ -177,3 +177,103 @@
   .live-info h2 { font-size: 24px; }
   .live-first .live-sun { top: 0; left: 56%; width: 310px; }
 }
+
+/* 3D Floating Floor Callout anchored beside the highlighted floor band on the literal 3D building */
+.live-floor-callout {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: 26px;
+  padding: 10px 16px 10px 12px;
+  border-radius: 16px;
+  background: rgb(31 42 68 / 92%);
+  backdrop-filter: blur(16px);
+  border: 1.5px solid #f5c76b;
+  color: var(--ce-ivory);
+  box-shadow: 0 14px 36px rgb(10 16 30 / 48%);
+  pointer-events: auto;
+  cursor: pointer;
+  white-space: nowrap;
+  text-align: left;
+  transform: translateY(-50%);
+  transition: transform .18s ease, background-color .18s ease, border-color .18s ease;
+}
+.live-floor-callout::before {
+  content: '';
+  position: absolute;
+  left: -26px;
+  top: 50%;
+  width: 26px;
+  height: 2px;
+  background: linear-gradient(90deg, #fff9ec, #f5c76b);
+  pointer-events: none;
+}
+.live-floor-callout:hover {
+  background: var(--ce-navy);
+  border-color: var(--ce-ivory);
+  transform: translateY(-50%) scale(1.03);
+}
+.live-floor-callout-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #f5c76b;
+  box-shadow: 0 0 0 4px rgb(245 199 107 / 32%);
+}
+.live-floor-callout-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.live-floor-callout-copy small {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--ce-sand);
+}
+.live-floor-callout-copy strong {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ce-ivory);
+}
+.live-cutaway-cue {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 15px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ce-ivory);
+  border-color: rgb(245 199 107 / 55%);
+}
+.live-fp-hint {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--live-top) + 64px);
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 16px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ce-ivory);
+  pointer-events: none;
+  border-color: rgb(245 199 107 / 50%);
+}
+@media (max-width: 750px) {
+  .live-floor-callout {
+    margin-left: 14px;
+    padding: 7px 11px 7px 9px;
+    gap: 7px;
+  }
+  .live-floor-callout::before { left: -14px; width: 14px; }
+  .live-floor-callout-copy small { font-size: 10px; }
+  .live-floor-callout-copy strong { font-size: 12px; }
+  .live-cutaway-cue { font-size: 12px; padding: 0 12px; min-height: 32px; }
+  .live-fp-hint { top: calc(var(--live-top) + 116px); font-size: 12px; min-height: 34px; padding: 0 12px; }
+}

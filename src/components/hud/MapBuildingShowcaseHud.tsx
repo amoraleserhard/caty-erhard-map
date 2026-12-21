@@ -27,13 +27,18 @@ type Props = {
   onOpenLightbox: (photos: string[], index: number, title: string) => void;
 };
 
-function ViewRadar({ liveRoom, lang }: Pick<Props, 'liveRoom' | 'lang'>) {
+function ViewRadar({ liveRoom, lang, onLookMoved }: Pick<Props, 'liveRoom' | 'lang'> & { onLookMoved?: () => void }) {
   const counter = useRef<HTMLElement>(null);
   const cone = useRef<SVGGElement>(null);
   const path = useRef<SVGPathElement>(null);
   useLayoutEffect(() => {
-    let last = -1, fov = 0;
+    let last = -1, fov = 0, startHeading: number | null = null, moved = false;
     liveRoom.onBearing = (heading, angle) => {
+      if (startHeading === null) startHeading = heading;
+      else if (!moved && Math.abs(heading - startHeading) > 5) {
+        moved = true;
+        onLookMoved?.();
+      }
       const deg = Math.round(heading) % 360;
       if (deg !== last && counter.current) {
         counter.current.textContent = deg + '°';
@@ -48,7 +53,7 @@ function ViewRadar({ liveRoom, lang }: Pick<Props, 'liveRoom' | 'lang'>) {
       cone.current?.setAttribute('transform', `rotate(${heading.toFixed(1)} 30 30)`);
     };
     return () => { delete liveRoom.onBearing; };
-  }, [liveRoom]);
+  }, [liveRoom, onLookMoved]);
   return <div className="live-radar live-glass">
     <svg viewBox="0 0 60 60" aria-hidden="true">
       <circle cx="30" cy="30" r="26" stroke="currentColor" opacity=".6" fill="none" />
@@ -103,7 +108,9 @@ export function MapBuildingShowcaseHud(props: Props) {
   const copy = landingT(lang);
   const ui = t(lang);
   const [photoOpen, setPhotoOpen] = useState(false);
+  const [fpHintDismissed, setFpHintDismissed] = useState(false);
   const [loaded, setLoaded] = useState(liveRoom.readyListing);
+  const handleLookMoved = useCallback(() => setFpHintDismissed(true), []);
   const back = useRef<HTMLButtonElement>(null);
   const section = useRef<HTMLElement>(null);
   const curtain = useRef<HTMLDivElement>(null);
@@ -145,7 +152,10 @@ export function MapBuildingShowcaseHud(props: Props) {
       ? root?.querySelector<HTMLElement>(`[data-room-chip="${badge}"]`)
       : root?.querySelector<HTMLElement>(`[data-building-tab="${mode}"]`);
     (target ?? back.current)?.focus({ preventScroll: true });
-    if (mode !== 'first-person') lastRoom.current = undefined;
+    if (mode !== 'first-person') {
+      lastRoom.current = undefined;
+      setFpHintDismissed(false);
+    }
   }, [mode]);
   useEffect(() => {
     if (!active) return;
@@ -189,11 +199,17 @@ export function MapBuildingShowcaseHud(props: Props) {
       <div ref={curtain} className="live-curtain" aria-hidden="true" />
       {active ? <>
         <div className="live-top live-first">
-          <ViewRadar liveRoom={liveRoom} lang={lang} />
+          <ViewRadar liveRoom={liveRoom} lang={lang} onLookMoved={handleLookMoved} />
           {sun}
           <button type="button" ref={back} className="live-close live-glass" onClick={close}
             aria-label={copy.showcaseBackToCutaway}><span>{copy.showcaseBackToCutaway}</span><X /></button>
         </div>
+        {!fpHintDismissed && (
+          <div className="live-fp-hint live-glass" aria-hidden="true">
+            <MoveHorizontal />
+            <span>{es ? 'Arrastra para mirar 360°' : 'Drag to look 360°'}</span>
+          </div>
+        )}
         <div className="live-room-bar live-glass">
           <div className="live-caption" aria-live="polite">
             <small>{tower.name} · {floorLabel(unit, lang)} · {es ? 'Espacio' : 'Space'} {active.badge}</small>
@@ -247,7 +263,7 @@ export function MapBuildingShowcaseHud(props: Props) {
                 {es ? 'Explorar en 3D' : 'Explore in 3D'}<ArrowRight /></button>
             </div>
             <div className="live-guidance">
-              <span className="live-hint live-glass"><MoveHorizontal />{es ? 'Arrastra para girar la torre' : 'Drag to rotate the tower'}</span>
+              <span className="live-hint live-glass"><MoveHorizontal />{es ? 'Toca el piso iluminado o arrastra para girar' : 'Tap the lit floor or drag to rotate'}</span>
               {sun}
             </div>
           </> : <>
@@ -257,6 +273,13 @@ export function MapBuildingShowcaseHud(props: Props) {
               <span>{es ? 'Vista sobre la azotea' : 'Rooftop display'}</span>
             </div>
             <div className="live-guidance">
+              {roofLifted && (
+                <span className="live-cutaway-cue live-glass">
+                  {es
+                    ? `Toca un círculo 01–${String(rooms.length).padStart(2, '0')} para entrar en 360°`
+                    : `Tap any 01–${String(rooms.length).padStart(2, '0')} circle for 360° view`}
+                </span>
+              )}
               {sun}
               {roofLifted && <div className="live-strip live-glass">{roomStrip}</div>}
             </div>

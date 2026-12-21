@@ -80,45 +80,26 @@ dialog:not(.lightbox) { border-radius: var(--ce-radius-lg); box-shadow: var(--ce
 .map-app:is([data-view="landing"], [data-view="videos"]) .map-scene > div { transform: scale(1.06); }
 
 
-/* Keep the projected tower stems and hit areas anchored as labels appear. */
-.map-scene button.group[aria-label] {
+/* Interactive 3D Hero Tower Beacons anchored on top of each clickable building */
+.map-scene button.group[data-tower-id] {
   position: relative;
-  width: 38px;
-  height: 32px;
-  border: 0;
-  background: transparent;
-  backdrop-filter: none;
-}
-
-.map-scene button.group[aria-label]::before {
-  content: "";
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  transform: translateX(-50%);
-  width: 9px;
-  height: 9px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 30px;
+  padding: 5px 11px;
   border-radius: var(--ce-radius-pill);
-  background: var(--ce-ivory);
-  box-shadow: 0 0 0 4px rgb(31 42 68 / 40%), 0 0 0 5px var(--ce-ivory), 0 2px 10px 3px rgb(31 42 68 / 40%);
+  border: 1px solid rgb(230 217 198 / 65%);
+  background: rgb(31 42 68 / 88%);
+  backdrop-filter: blur(12px);
+  color: var(--ce-ivory);
+  box-shadow: 0 8px 22px rgb(10 16 30 / 42%);
+  transition: transform 180ms ease, background-color 180ms ease, border-color 180ms ease;
 }
-
-.map-scene button.group[aria-label] > span {
-  position: absolute;
-  bottom: 34px;
-  left: 50%;
-  translate: -50% 4px;
-  text-shadow: 0 1px 4px var(--ce-navy), 0 0 10px var(--ce-navy), 0 1px 16px var(--ce-navy);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 200ms, translate 200ms;
-}
-
-.map-scene button.group[aria-label] > span:first-child { font-size: 18px; }
-.map-scene button.group[aria-label] > span:last-child { bottom: 19px; }
-.map-scene button.group:is(:hover, :focus-visible, :has(> span:last-child.block)) > span {
-  opacity: 1;
-  translate: -50% 0;
+.map-scene button.group[data-tower-id]:is(:hover, :focus-visible) {
+  background: var(--ce-navy);
+  border-color: var(--ce-ivory);
+  transform: translateY(-2px);
 }
 
 .brand-city {
@@ -3047,6 +3028,88 @@ dialog:not(.lightbox) { border-radius: var(--ce-radius-lg); box-shadow: var(--ce
   .zone-panel .zone-panel-toggle,
   .map-tools [aria-expanded] {
     padding: 0 8px;
+    font-size: 12px;
+  }
+}
+
+/* Always-discoverable 1-click 3D Tower Quick-Jump Strip on the 3D San Pedro map */
+.map-towers-strip {
+  position: fixed;
+  top: 140px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 22;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: calc(100vw - 260px);
+  padding: 5px 7px 5px 13px;
+  border-radius: var(--ce-radius-pill);
+  background: rgb(31 42 68 / 88%);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgb(230 217 198 / 42%);
+  box-shadow: 0 10px 30px rgb(10 16 30 / 34%);
+  overflow-x: auto;
+  scrollbar-width: none;
+  pointer-events: auto;
+}
+.map-towers-strip::-webkit-scrollbar { display: none; }
+.map-towers-label {
+  flex: none;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--ce-sand);
+  padding-right: 6px;
+  border-right: 1px solid rgb(230 217 198 / 28%);
+  white-space: nowrap;
+}
+.map-towers-strip button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: var(--ce-radius-pill);
+  color: var(--ce-ivory);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .16s ease, color .16s ease;
+}
+.map-towers-strip button:hover {
+  background: var(--ce-ivory);
+  color: var(--ce-navy);
+}
+.map-towers-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f5c76b;
+  flex: none;
+}
+@media (max-width: 1180px) {
+  .map-towers-strip {
+    top: 142px;
+    max-width: calc(100vw - 24px);
+  }
+}
+@media (max-width: 767px) {
+  .map-app:has(.map-towers-strip) .north-compass-rose {
+    top: calc(var(--action-top) + 104px);
+  }
+  .map-towers-strip {
+    top: calc(var(--action-top) + 52px);
+    max-width: calc(100vw - 20px);
+    padding: 4px 6px 4px 10px;
+    gap: 4px;
+  }
+  .map-towers-strip button {
+    min-height: 34px;
+    padding: 0 10px;
     font-size: 12px;
   }
 }

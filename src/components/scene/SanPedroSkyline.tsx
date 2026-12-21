@@ -680,10 +680,9 @@ function HeroTowers({
 > & { atmosphere: Atmosphere }) {
   const { width, height } = useThree((state) => state.size);
   const pins = useMemo(() => overviewPins(manifest, width, height), [manifest, width, height]);
-  // Avoid a stack of five overlapping pins at municipal scale. Meshes stay clickable.
   const [nearby, setNearby] = useState(false);
   useFrame(({ camera }) => {
-    const next = camera.position.length() < (nearby ? 355 : 320);
+    const next = camera.position.length() < (nearby ? 680 : 620);
     if (next !== nearby) setNearby(next);
   });
   return pins.map(({ id: towerId, stem }) => {
@@ -822,7 +821,7 @@ function HeroTowerModel({
           <button
             type="button"
             data-tower-id={towerId}
-            aria-label={`${meta.name}, ${copy.unitsCount(listings.length)}`}
+            aria-label={`${meta.name}, ${copy.unitsCount(listings.length)} · ${lang === 'es' ? 'Entrar al tour 3D' : 'Enter 3D tour'}`}
             onClick={(e) => {
               e.stopPropagation();
               onHover(false);
@@ -830,16 +829,24 @@ function HeroTowerModel({
             }}
             onMouseEnter={() => onHover(true)}
             onMouseLeave={() => onHover(false)}
-            className="group pointer-events-auto cursor-pointer rounded-sm border-b border-[#d8b683]/60 bg-[#0b0e14]/45 px-2.5 py-0.5 whitespace-nowrap text-[#fffaf1] backdrop-blur-md transition-colors select-none hover:border-[#f3d5a4] focus-visible:outline focus-visible:outline-[#f3d5a4]"
-            style={{ textShadow: '0 1px 3px rgba(4, 9, 16, 0.8)' }}
+            className="group pointer-events-auto cursor-pointer rounded-full border border-[#e6d9c6]/65 bg-[#1F2A44]/90 px-3 py-1.5 whitespace-nowrap text-[#F7F3EC] shadow-[0_8px_24px_rgba(12,18,32,0.45)] backdrop-blur-md transition-all select-none hover:-translate-y-0.5 hover:border-[#F7F3EC] hover:bg-[#1F2A44] focus-visible:outline focus-visible:outline-[#f3d5a4]"
           >
-            <span className="font-serif-editorial block text-[15px] leading-[18px] font-medium tracking-wide">
-              {meta.name}
+            <span className="flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className="inline-block size-2 rounded-full bg-[#f5c76b] shadow-[0_0_0_3px_rgba(245,199,107,0.28)]"
+              />
+              <span className="font-serif-editorial text-[14px] leading-[17px] font-semibold tracking-wide">
+                {meta.name}
+              </span>
+              <span className="rounded-full bg-[#F7F3EC] px-1.5 py-0.5 text-[10px] leading-none font-bold tracking-[0.08em] text-[#1F2A44] uppercase">
+                3D
+              </span>
             </span>
             <span
-              className={`text-[8px] leading-3 tracking-[0.14em] text-[#f5d9ac] uppercase group-focus-visible:block ${isHovered ? 'block' : 'hidden'}`}
+              className={`mt-0.5 text-[10px] leading-3 font-semibold tracking-[0.08em] text-[#E6D9C6] uppercase group-focus-visible:block ${isHovered ? 'block' : 'hidden'}`}
             >
-              {copy.unitsCount(listings.length)}
+              {lang === 'es' ? 'Entrar · Tour 3D →' : 'Enter · 3D Tour →'} · {copy.unitsCount(listings.length)}
             </span>
           </button>
           <span
@@ -1459,16 +1466,25 @@ function LightingRig({ timeOfDay, atmosphere, buildingShowcase, liveRoom }: {
       right.crossVectors(sun.shadow.camera.up, dir).normalize();
       up.crossVectors(dir, right);
 
-      const goal = anchor?.radius ?? THREE.MathUtils.clamp(camera.position.distanceTo(focus) * .48, 75, 900);
-      // Settle at a fixed scale so tiny OrbitControls roundoff cannot cause a redraw.
-      const difference = Math.abs(shadow.extent - goal);
-      const d = difference < 1e-6 ? shadow.extent : !shadow.extent || difference < .001
-        ? goal : THREE.MathUtils.damp(shadow.extent, goal, 12, delta);
+      let d: number;
+      if (anchor) {
+        d = anchor.radius;
+      } else {
+        // Bucket city shadow extent with hysteresis so normal panning/orbiting does NOT
+        // re-render a 2048x2048 shadow map on every single frame.
+        const raw = camera.position.distanceTo(focus) * .48;
+        const cur = shadow.extent || 340;
+        if (raw < 175 && cur > 140) d = 140;
+        else if (raw > 215 && raw < 480 && (cur < 200 || cur > 520)) d = 340;
+        else if (raw > 560 && cur < 640) d = 860;
+        else d = cur < 200 ? 140 : cur < 560 ? 340 : 860;
+      }
       const texel = 2 * d / sun.shadow.mapSize.x;
+      const snapStep = anchor ? texel : texel * 24;
       // Snap in the shadow camera's basis, never on the world's XZ grid.
-      center.copy(right).multiplyScalar(Math.round(focus.dot(right) / texel) * texel)
-        .addScaledVector(up, Math.round(focus.dot(up) / texel) * texel)
-        .addScaledVector(dir, Math.round(focus.dot(dir)));
+      center.copy(right).multiplyScalar(Math.round(focus.dot(right) / snapStep) * snapStep)
+        .addScaledVector(up, Math.round(focus.dot(up) / snapStep) * snapStep)
+        .addScaledVector(dir, Math.round(focus.dot(dir) / (anchor ? 1 : 8)) * (anchor ? 1 : 8));
       if (moving || d !== shadow.extent || !center.equals(sun.target.position)) {
         const ortho = sun.shadow.camera;
         const wide = THREE.MathUtils.smoothstep(d, 8, 75);
@@ -2446,19 +2462,19 @@ export const SanPedroSkyline: React.FC<SanPedroSkylineProps> = ({
       <EffectComposer multisampling={0}>
         {/* Keep contact occlusion at furniture scale when the camera dives inside. */}
         <N8AO ref={configureSceneDepth} halfRes
-          aoRadius={roomScale ? roomScale * .76 : buildingShowcase ? 1.15 : 5.5}
-          distanceFalloff={roomScale ? .72 : 1.3} intensity={roomScale ? 1.32 : 1.65}
-          aoSamples={roomScale ? 10 : 6} denoiseSamples={4} color="#181f2c" />
+          aoRadius={roomScale ? roomScale * .78 : buildingShowcase ? 1.15 : 5.2}
+          distanceFalloff={roomScale ? .72 : 1.3} intensity={roomScale ? 1.42 : 1.55}
+          aoSamples={roomScale ? 6 : 4} denoiseSamples={3} color="#161d2b" />
         <Bloom
           intensity={roomScale ? lighting.bloomIntensity * .78 : lighting.bloomIntensity}
           luminanceThreshold={1.05}
           luminanceSmoothing={0.12}
           mipmapBlur
         />
-        <HueSaturation saturation={roomScale ? -.015 : .025} />
+        <HueSaturation saturation={roomScale ? .015 : .035} />
         {/* The composer renders linear HDR and takes over tone mapping from WebGLRenderer. */}
         <ToneMapping mode={ToneMappingMode.AGX} />
-        <Vignette eskil={false} offset={0.23} darkness={timeOfDay === 'evening' ? 0.23 : 0.16} />
+        <Vignette eskil={false} offset={0.23} darkness={timeOfDay === 'evening' ? 0.24 : 0.17} />
         <SMAA />
       </EffectComposer>
     </Canvas>

@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { getListingsForTower, type Language } from '../../data/listings';
-import { APARTMENTS, unitBand, type UnitShowcase } from '../../data/buildingShowcases';
+import { APARTMENTS, floorLabel, unitBand, type UnitShowcase } from '../../data/buildingShowcases';
 import type { LiveRoomControls, MapBuildingShowcaseState } from '../../data/omnyaShowcase';
 import { PolishedFloor } from './PolishedFloor';
 import { useApartmentModel } from './useApartmentModel';
@@ -23,19 +23,20 @@ interface Props {
 
 const asset = (path: string) => import.meta.env.BASE_URL + path.replace(/^\//, '');
 
-function Floor({ unit, selected, hovered, onHoverFloor, onActivateFloor, reducedMotion }: {
-  unit: UnitShowcase; selected: boolean; hovered: boolean;
+function Floor({ unit, selected, hovered, lang, onHoverFloor, onActivateFloor, reducedMotion }: {
+  unit: UnitShowcase; selected: boolean; hovered: boolean; lang: Language;
 } & Pick<Props, 'onHoverFloor' | 'onActivateFloor' | 'reducedMotion'>) {
   const fill = useRef<THREE.MeshBasicMaterial>(null);
   const { y, height, id } = unitBand(unit);
   const { shaft: [w, d], center: [x, z], yaw } = unit.mount;
   const punto = unit.listing.towerId === 'punto-central';
   const rotation = punto ? yaw : 0;
-  const width = w + .09, depth = d + (punto ? .84 : .09);
+  const width = w + .18, depth = d + (punto ? .92 : .18);
+  const showRails = hovered || selected;
   useFrame(({ clock }) => {
     if (!fill.current) return;
-    const pulse = reducedMotion ? 0 : Math.sin(2.2 * clock.elapsedTime) * .055;
-    fill.current.opacity = hovered ? .42 : selected ? .25 + pulse : .04;
+    const pulse = reducedMotion ? 0 : Math.sin(2.4 * clock.elapsedTime) * .07;
+    fill.current.opacity = hovered ? .60 : selected ? .44 + pulse : .12;
   });
   return <group position={[x,y,z]} rotation={[0,rotation,0]}>
     <mesh onPointerOver={event => { event.stopPropagation(); onHoverFloor(id); }}
@@ -44,13 +45,39 @@ function Floor({ unit, selected, hovered, onHoverFloor, onActivateFloor, reduced
         if (event.delta <= 4) onActivateFloor(id);
       }}>
       <boxGeometry args={[width,height,depth]} />
-      <meshBasicMaterial ref={fill} color="#E6D9C6" transparent depthWrite={false} blending={THREE.AdditiveBlending} />
+      <meshBasicMaterial ref={fill} color="#F5C76B" transparent depthWrite={false} />
     </mesh>
-    {(selected || hovered) && [-1,1].map(sign => <mesh key={sign}
-      position={[0,sign * height/2,0]} raycast={() => null}>
-      <boxGeometry args={[width+.038,.044,depth+.038]} />
-      <meshBasicMaterial color="#F7F3EC" />
-    </mesh>)}
+    {showRails && [-1,1].map(sign => <group key={sign} position={[0,sign * height/2,0]}>
+      <mesh raycast={() => null}>
+        <boxGeometry args={[width+.10,.11,depth+.10]} />
+        <meshBasicMaterial color="#FFF9EC" />
+      </mesh>
+      <mesh position={[0, sign * .07, 0]} raycast={() => null}>
+        <boxGeometry args={[width+.14,.04,depth+.14]} />
+        <meshBasicMaterial color="#1F2A44" />
+      </mesh>
+    </group>)}
+    {selected && (
+      <Html position={[width * 0.56, 0, depth * 0.12]} zIndexRange={[24, 12]} style={{ pointerEvents: 'none' }}>
+        <button
+          type="button"
+          className="live-floor-callout"
+          data-floor-callout={id}
+          onPointerEnter={() => onHoverFloor(id)}
+          onPointerLeave={() => onHoverFloor(null)}
+          onClick={event => {
+            event.stopPropagation();
+            onActivateFloor(id);
+          }}
+        >
+          <span className="live-floor-callout-dot" aria-hidden="true" />
+          <span className="live-floor-callout-copy">
+            <small>{floorLabel(unit, lang)} · {Math.round(unit.listing.totalAreaM2)} m²</small>
+            <strong>{lang === 'es' ? 'Abrir departamento 3D →' : 'Open 3D apartment →'}</strong>
+          </span>
+        </button>
+      </Html>
+    )}
   </group>;
 }
 
@@ -164,7 +191,7 @@ export function TowerBuildingExperience3D(props: Props) {
       </mesh>
       {getListingsForTower(showcase.towerId).map(item => <Floor key={item.id}
         unit={APARTMENTS[item.id]} selected={item.id === showcase.listingId} hovered={item.id === hoveredFloorId}
-        reducedMotion={props.reducedMotion} onActivateFloor={onActivateFloor} onHoverFloor={props.onHoverFloor} />)}
+        lang={props.lang} reducedMotion={props.reducedMotion} onActivateFloor={onActivateFloor} onHoverFloor={props.onHoverFloor} />)}
     </> : <Suspense fallback={null}>
       <Apartment key={showcase.listingId} {...props} unit={unit} />
     </Suspense>}

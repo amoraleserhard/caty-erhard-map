@@ -903,6 +903,30 @@ export const App: React.FC = () => {
             />
           )}
 
+          {view === 'map' && sceneReady && !sceneFailed && !selectedTower && !tourActive && !zoneReveal && !buildingShowcase && panel === null && (
+            <nav
+              className="map-towers-strip"
+              aria-label={lang === 'es' ? 'Torres con recorrido 3D' : 'Towers with 3D tour'}
+            >
+              <span className="map-towers-label">
+                {lang === 'es' ? 'Tours 3D' : '3D Tours'}
+              </span>
+              {(['torre-arbol', 'torre-dana', 'torre-la-nube', 'torre-dahlia', 'punto-central'] as TowerId[]).map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  data-quick-tower={id}
+                  onMouseEnter={() => setHoveredTower(id)}
+                  onMouseLeave={() => setHoveredTower(null)}
+                  onClick={() => handleMapTower(id)}
+                >
+                  <span className="map-towers-dot" aria-hidden="true" />
+                  <span>{HERO_TOWERS[id].name}</span>
+                </button>
+              ))}
+            </nav>
+          )}
+
           {view === 'map' && !selectedTower && !tourActive && !zoneReveal && !buildingShowcase && (
             <div className="map-left-panels">
               <ZoneExplorerPanel
