@@ -30,18 +30,18 @@ Caty ya tiene escritos los guiones del Episodio 1 (Zonas 1, 2 y 3) y del Episodi
 ### Embudo completo con los videos independientes 10k+ (sin mezclar temas)
 
 ```text
-[Descubrimiento amplio · 1 tema por video · Meta >= 10,000 vistas (`docs/estrategia-10k-vistas-youtube.md`)]
-  1. Costo de vida en San Pedro Garza García 2027        ──┐
-  2. Desventajas de vivir en Monterrey                   ──┤
-  3. Ventajas de vivir en Monterrey                      ──┤
-  4. Desventajas de vivir en San Pedro                   ──┤
-  5. Ventajas de vivir en San Pedro                      ──┼──▶ [Episodio 0: Recorrido rápido de todo San Pedro]
-  6. Ubícate en Monterrey (v2 · mapa completo)           ──┤         │
-  7. Pros y contras de vivir en Monterrey                ──┤         ▼
-  8. Pros y contras de vivir en San Pedro                ──┤    [Episodios 1 a 15: 1 video por cada zona]
-  9. Todos los colegios privados en San Pedro            ──┤         │ (oriente → poniente + 1 Short por zona)
- 10. San Pedro Inaccesible (opcional independiente)      ──┤         ▼
- 11. Costo de vida en Monterrey 2027 (opcional indep.)   ──┘    [Mapa 3D interactivo + contacto directo 81 8087 2002]
+[Descubrimiento amplio · 10 videos independientes · Meta >= 10,000 vistas (`docs/estrategia-10k-vistas-youtube.md`)]
+  1. Costo de vida en San Pedro Garza García 2027 («¿San Pedro Inaccesible?») ──┐
+  2. Desventajas de vivir en Monterrey                                        ──┤
+  3. Ventajas de vivir en Monterrey                                           ──┤
+  4. Desventajas de vivir en San Pedro                                        ──┤
+  5. Ventajas de vivir en San Pedro                                           ──┼──▶ [Episodio 0: Recorrido rápido de todo San Pedro]
+  6. Ubícate en Monterrey (v2 · mapa completo)                                ──┤         │
+  7. Pros y contras de vivir en Monterrey                                     ──┤         ▼
+  8. Pros y contras de vivir en San Pedro                                     ──┤    [Episodios 1 a 15: 1 video por cada zona]
+  9. Todos los colegios privados en San Pedro (esqueleto listo en lista)      ──┤         │ (oriente → poniente + 1 Short por zona)
+ 10. Costo de vida en Monterrey 2027                                          ──┘         ▼
+                                                                                     [Mapa 3D interactivo + contacto directo 81 8087 2002]
 ```
 
 ---
@@ -250,7 +250,7 @@ Para aprovechar el impulso de búsqueda de inicio de año 2027 sin saturar la ag
 
 | Fase | Piezas a publicar | Por qué en este orden |
 |---|---|---|
-| **Fase 1 · Biblioteca ancla 10k+ (videos independientes)** | Guiones 01 a 09 (1 video por tema: Costo SPGG 2027, Desventajas/Ventajas MTY, Desventajas/Ventajas SPGG, Ubícate en Monterrey v2, Pros y contras MTY/SPGG, Todos los colegios privados en San Pedro) + opcionales #10 (*San Pedro Inaccesible*) y #11 (*Costo de vida MTY 2027*) + *Episodio 0 · Recorrido rápido de todo San Pedro* | Cada tema va por separado (siguiendo `docs/estrategia-10k-vistas-youtube.md`) para atacar búsquedas limpias de >10,000 vistas y alimentar toda la serie de 15 zonas. |
+| **Fase 1 · Biblioteca ancla 10k+ (10 videos independientes)** | Guiones 01 a 10 (1 video por tema: Costo SPGG 2027 / «¿San Pedro Inaccesible?», Desventajas/Ventajas MTY, Desventajas/Ventajas SPGG, Ubícate en Monterrey v2, Pros y contras MTY/SPGG, Todos los colegios privados en San Pedro —en lista esperando datos de Caty—, y Costo de vida MTY 2027) + *Episodio 0 · Recorrido rápido de todo San Pedro* | Cada tema va por separado (siguiendo `docs/estrategia-10k-vistas-youtube.md`) para atacar búsquedas limpias de >10,000 vistas y alimentar toda la serie de 15 zonas. |
 | **Fase 2 · Zonas 1 a 5 (semanas 6–10)** | 1 video por semana: Z1 Valle Oriente → Z2 Campestre → Z3 Arboleda → Z4 Chipinque → Z5 Carrizalejo (+ 1 Short 9:16 por zona) | Ya tienen guiones base avanzados (Ep. 1 y Ep. 2 de Caty) y la Zona 1 ya cuenta con 79 s de B-roll verificado. |
 | **Fase 3 · Corazón de San Pedro, Zonas 6 a 10 (semanas 11–15)** | Z6 Sta. Engracia/Centrito/Fuentes → Z7 Del Valle/Los Ríos → Z8 Bosques/Lomas → Z9 Pedregal/El Rosario → Z10 Mirasierra/Palo Blanco | Zonas con altísima búsqueda de familias y gran potencial para captar propietarios vendedores. |
 | **Fase 4 · Historia y Poniente, Zonas 11 a 15 (semanas 16–20)** | Z11 La Cima/Villamontaña → Z12 Callejones/Casco Urbano → Z13 Valle Poniente/Jiménez → Z14 San Pedro Poniente → Z15 Santa Catarina/Valle Poniente | Completa las 15 zonas, cierra la playlist oficial de referencia y consolida la autoridad total de Caty sobre el municipio. |

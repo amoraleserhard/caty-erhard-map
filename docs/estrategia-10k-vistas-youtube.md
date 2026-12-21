@@ -24,9 +24,8 @@ Y los otros dos temas que rozaron el umbral muestran exactamente qué faltó aju
 
 ### Pilar 1 · Elegir temas con demanda masiva (búsqueda + recomendación)
 Un video supera las 10,000 vistas cuando combina **búsqueda constante en YouTube/Google** (gente planeando mudanza, viaje o inversión) con **curiosidad amplia** (personas en todo México y EE. UU. a las que les llama la atención Monterrey y San Pedro):
-- **Videos enfocados (un solo tema claro por video — nunca mezclar temas):** cada video responde exactamente una pregunta concreta de búsqueda (`Costo de vida en San Pedro Garza García 2027`, `Desventajas de vivir en Monterrey`, `Ventajas de vivir en Monterrey`, `Desventajas de vivir en San Pedro`, `Ventajas de vivir en San Pedro`, `Pros y contras de Monterrey`, `Pros y contras de San Pedro`).
+- **Videos enfocados (un solo tema claro por video — nunca mezclar temas):** cada video responde exactamente una pregunta concreta de búsqueda (`Costo de vida en San Pedro Garza García 2027` con el gancho `¿San Pedro Inaccesible?`, `Costo de vida en Monterrey 2027`, `Desventajas de vivir en Monterrey`, `Ventajas de vivir en Monterrey`, `Desventajas de vivir en San Pedro`, `Ventajas de vivir en San Pedro`, `Pros y contras de Monterrey`, `Pros y contras de San Pedro`).
 - **Guías de orientación práctica:** *Ubícate en Monterrey* (mapa claro de dónde vivir, dónde hospedarte, dónde está el aeropuerto, San Pedro y las montañas) y *Todos los colegios privados en San Pedro Garza García* (ubicación, costos y cómo es cada colegio).
-- **Ángulo viral de alto alcance:** *San Pedro Inaccesible* (ciudad más rica de México y América Latina, pero de las más caras para vivir) + *Costo de vida en Monterrey 2027*.
 
 ### Pilar 2 · Regla del empaque (título y miniatura trabajan juntos, nunca repiten lo mismo)
 - **Título (máximo 55–68 caracteres visibles en celular):**
@@ -93,7 +92,7 @@ Cada video se evalúa con **5 métricas concretas** de YouTube Studio en tres co
 
 | # | Video independiente | Archivo de guion en `docs/` | Papel dentro del canal |
 |---:|---|---|---|
-| **1** | **Costo de vida en San Pedro Garza García 2027** | `docs/guion-01-costo-de-vida-san-pedro-2027.md` | Actualiza el núcleo del video #1 (41,505 vistas) para búsquedas exactas de 2027. |
+| **1** | **Costo de vida en San Pedro Garza García 2027 («¿San Pedro Inaccesible?»)** | `docs/guion-01-costo-de-vida-san-pedro-2027.md` | Un solo video que une el gancho #1 del canal (41,505 vistas: *¿San Pedro inaccesible?*, ciudad más rica vs. más cara) con el desglose 2027. |
 | **2** | **Desventajas de vivir en Monterrey** | `docs/guion-02-desventajas-de-vivir-en-monterrey.md` | Renueva el #2 histórico (11,531 vistas, 195 comentarios) con marca limpia y capítulos. |
 | **3** | **Ventajas de vivir en Monterrey** | `docs/guion-03-ventajas-de-vivir-en-monterrey.md` | Renueva el #3 histórico (10,914 vistas, 120 comentarios) para tráfico de mudanza. |
 | **4** | **Desventajas de vivir en San Pedro Garza García** | `docs/guion-04-desventajas-de-vivir-en-san-pedro.md` | Renueva el #4 histórico (6,921 vistas, 4.93 % interacción) para empujarlo arriba de 10k. |
@@ -101,7 +100,6 @@ Cada video se evalúa con **5 métricas concretas** de YouTube Studio en tres co
 | **6** | **Ubícate en Monterrey (v2)** | `docs/guion-06-ubicate-en-monterrey-v2.md` | Rediseño completo del video de 6,918 vistas con mapa por puntos cardinales y todos los municipios. |
 | **7** | **Pros y contras de vivir en Monterrey** | `docs/guion-07-pros-y-contras-de-vivir-en-monterrey.md` | Mirada equilibrada (5 pros vs. 5 contras + mitos/realidades) renovando `kfmOgZ3H2j8` (6,260 vistas). |
 | **8** | **Pros y contras de vivir en San Pedro Garza García** | `docs/guion-08-pros-y-contras-de-vivir-en-san-pedro.md` | Mirada equilibrada *Born and Raised* renovando `_Ppe9wQmYNE` (3,094 vistas). |
-| **9** | **Todos los colegios privados en San Pedro Garza García** | `docs/guion-09-colegios-privados-san-pedro.md` | Nuevo video ancla de altísima intención familiar (ubicación en el mapa de 15 zonas, costos y perfil de cada colegio). |
-| **10** | **San Pedro Inaccesible (versión independiente)** *(confirmar si se graba aparte o usa su miniatura en #1)* | `docs/guion-10-san-pedro-inaccesible-v2.md` | Captura la curiosidad masiva de «la ciudad más rica de México / América Latina vs. más cara para vivir». |
-| **11** | **Costo de vida en Monterrey 2027** *(confirmar orden en calendario)* | `docs/guion-11-costo-de-vida-monterrey-2027.md` | Captura búsquedas de presupuesto en Monterrey fuera de San Pedro. |
-| **12+** | **Serie *Guía de todo San Pedro Garza García* (Ep. 0 + 15 zonas)** | `docs/plan-serie-guia-san-pedro-15-zonas.md` | Convierte todo el tráfico anterior en autoridad local *Born and Raised* y leads de compradores y propietarios. |
+| **9** | **Todos los colegios privados en San Pedro Garza García** *(esqueleto en lista; Caty enviará datos después)* | `docs/guion-09-colegios-privados-san-pedro.md` | Nuevo video ancla de altísima intención familiar (ubicación en el mapa de 15 zonas, costos y perfil de cada colegio). |
+| **10** | **Costo de vida en Monterrey 2027** | `docs/guion-10-costo-de-vida-monterrey-2027.md` | Video independiente que captura búsquedas de presupuesto en Monterrey fuera de San Pedro. |
+| **11+** | **Serie *Guía de todo San Pedro Garza García* (Ep. 0 + 15 zonas)** | `docs/plan-serie-guia-san-pedro-15-zonas.md` | Convierte todo el tráfico anterior en autoridad local *Born and Raised* y leads de compradores y propietarios. |
