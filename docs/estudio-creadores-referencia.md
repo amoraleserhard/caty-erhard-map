@@ -2,7 +2,7 @@
 
 **Fecha de corte:** 20 de diciembre de 2026  
 **Alcance:** Investigación directa de los canales, transcripciones, listas recomendadas, entrevistas, títulos, miniaturas y fórmulas de desempeño de:
-- **Coaches / arquitectos del método:** **Mike Sherrard** (*The Agent Wolf Pack*, eXp Realty) y su contraparte en español **Vane Monroe** *(nota de transcripción de voz: en el audio apareció como «Danny Monroe», verificado como Vane Monroe, co-líder del Wolfpack en español)*.
+- **Coaches / arquitectos del método:** **Mike Sherrard** (*The Agent Wolf Pack*, eXp Realty) y su contraparte en español **Vane Monroe** (co-líder del Wolfpack en español y fundadora de *Cracks Inmobiliarios*).
 - **Agentes entrevistados por ellos:** **Soomin Kim**, **Gail DeMarco** y **Peter Twolan** (*Living in Ottawa*), además de los casos en español citados por Vane Monroe (**Felipe Padilla**, **Rosina Montero**, **Noah / Sarasota**).
 - **Los 8 creadores mencionados por Caty:** **Sandy Erhard** (Saltillo), **Felipe Padilla** (Houston), **Shannon Gillette** (Arizona), **Meghan y Noe** *(«Megan Ino» por voz, Mérida)*, **Rosina Montero** (Tarragona, España), **Verónica Figueroa** (Orlando, FL), más el estatus transparente de **«Emilio Edgaray»** y **«Lily Balario»** *(pendientes de verificación exacta de nombre/enlace — cero canales inventados)*.
 
@@ -49,7 +49,7 @@
 ---
 
 ### 1.2 Vane Monroe (contraparte en español de Mike Sherrard · *The Wolf Pack Latino*, eXp Realty)
-- **Aclaración de nombre:** en la nota de voz apareció transcrito como «Danny Monroe»; corresponde a **Vane Monroe**, fundadora de *Cracks Inmobiliarios* y co-líder del *Wolf Pack* en español.
+- **Perfil:** fundadora de *Cracks Inmobiliarios* y co-líder del *Wolf Pack* en español (confirmada directamente por Caty).
 - **Canal verificado:** `https://www.youtube.com/channel/UCu4ytLq78nhWdlduR3AJUHg` (`146,000` suscriptores · `547` videos · `2,998,906` vistas totales · `50` videos ≥ 10,000 vistas).
 - **Su lista oficial en español — Los 8 temas comprobados para explotar un canal inmobiliario en YouTube** *(fuente: su video `1kQmYv_SODM`, «8 Ideas de Videos Inmobiliarios para YouTube que EXPLOTARÁN TU CANAL» — donde incluso pone a **Monterrey** como ejemplo de búsqueda: «costo de vida, escuelas, colonias, universidades»)*:
   1. **5 cosas que debes saber antes de venirte a vivir a [Ciudad]** (tráfico, clima, tiempos, trámites que te hubiera gustado saber).
