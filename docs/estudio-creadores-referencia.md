@@ -4,7 +4,7 @@
 **Alcance:** Investigación directa de los canales, transcripciones, listas recomendadas, entrevistas, títulos, miniaturas y fórmulas de desempeño de:
 - **Coaches / arquitectos del método:** **Mike Sherrard** (*The Agent Wolf Pack*, eXp Realty) y su contraparte en español **Vane Monroe** (co-líder del Wolfpack en español y fundadora de *Cracks Inmobiliarios*).
 - **Agentes entrevistados por ellos:** **Soomin Kim**, **Gail DeMarco** y **Peter Twolan** (*Living in Ottawa*), además de los casos en español citados por Vane Monroe (**Felipe Padilla**, **Rosina Montero**, **Noah / Sarasota**).
-- **Los 8 creadores mencionados por Caty:** **Sandy Erhard** (Saltillo), **Felipe Padilla** (Houston), **Shannon Gillette** (Arizona), **Emilia Videgaray** (Puerto Vallarta), **Meghan y Noe** *(«Megan Ino» por voz, Mérida)*, **Rosina Montero** (Tarragona, España), **Verónica Figueroa** (Orlando, FL), más el estatus transparente de **«Lily Balario»** *(pendiente de verificación exacta de nombre/enlace — cero canales inventados)*.
+- **Los 8 creadores mencionados por Caty:** **Sandy Erhard** (Saltillo), **Felipe Padilla** (Houston), **Shannon Gillette** (Arizona), **Emilia Videgaray** (Puerto Vallarta), **Meghan y Noé** (Mérida), **Rosina Montero** (Tarragona, España), **Verónica Figueroa** (Orlando, FL), más el estatus transparente de **«Lily Balario»** *(pendiente de verificación exacta de nombre/enlace — cero canales inventados)*.
 
 > **Regla permanente de método con Caty (20 dic 2026):** trabajar **un solo video y una sola pregunta corta a la vez** (respetando su déficit de atención; cero listas largas de tareas en sus mensajes), investigando nosotros todos los datos públicos con fuente real antes de presentarle cada guion.
 
@@ -78,7 +78,7 @@
 | **Felipe Padilla** | Houston, TX (hispanos / mudanza) | 4,350 | 223 | 336,729 | **10** | **38,000** (*10 lugares donde NO vivir*) | Tensión protectora + mapa completo + videos por zona |
 | **Shannon Gillette** | Phoenix / East Valley, AZ (alto nivel) | 9,990 | 789 | **14,484,571** | **346** | **225,882** (*Private Mesa Estate*) | Recorridos cinematográficos cortos (1.5–3.5 min) con narrativa de estilo de vida |
 | **Emilia Videgaray** | Puerto Vallarta / Riviera Nayarit | 1,670 | 65 | 162,785 | **4** | **22,512** (*Qué hacer en Bucerías*) | Videos ágiles de 5–7 min (zonas, pros/contras, costo de vida y casas) + miniaturas azul marino limpias |
-| **Meghan y Noe** *(«Megan Ino»)* | Mérida, Yucatán (bilingüe / expats) | 2,790 | 119 | 177,494 | **1** | **15,550** (*Real Cost of Living Merida*) | Costo de vida hiperdetallado (12 capítulos) + casas con precio claro |
+| **Meghan y Noé** | Mérida, Yucatán (bilingüe / expats) | 2,790 | 119 | 177,494 | **1** | **15,550** (*Real Cost of Living Merida*) | Costo de vida hiperdetallado (12 capítulos) + casas con precio claro |
 | **Rosina Montero** | Tarragona, España (costa / mudanza) | 1,630 | 112 | 81,919 | 0 | **6,006** (*Pros y Contras Tarragona*) | Guías cortas y cálidas (5–9 min) de pros/contras, mejores zonas, coste de vida y trámites |
 | **Verónica Figueroa** | Orlando, FL (mega-equipo / liderazgo) | ~1k | 31 | 9,864 | 0 | **8,800** (*Hiring Agents*) | Canal corporativo de reclutamiento y liderazgo (no es modelo de YouTube para compradores) |
 | **«Lily Balario»** | `[VERIFICAR NOMBRE/ENLACE]` | — | — | — | — | — | Referenciada como *Lily / Sold by Lily* en ecosistema eXp; canal propio por confirmar (ver §2.8) |
@@ -123,7 +123,7 @@
 - **Qué SÍ adaptar para Caty:** cuando Caty grabe **recorridos de propiedades en San Pedro** (torres de Arboleda, casas en Campestre o Valle Oriente), usar esta fórmula de **2–3 minutos con narrativa de estilo de vida y tomas propias luminosas** —además sirve como prueba visual muy fuerte para que más propietarios te elijan para vender su casa, exactamente como recomienda Mike Sherrard.
 - **Qué NO copiar:** su volumen de 789 videos pagados con productora masiva diaria ni términos en inglés que chocan con las palabras prohibidas de la marca de Caty.
 
-### 2.4 Meghan y Noe (*Merida Mexico Bilingual Realtors* — «Megan Ino» por voz)
+### 2.4 Meghan y Noé (*Merida Mexico Bilingual Realtors*, Mérida, Yucatán)
 - **Canal:** `https://www.youtube.com/channel/UCDO1TpwuGw3KCLoPQYOkDjQ` (`2,790` suscriptores · `119` videos · `177,494` vistas).
 - **Top videos:**
   1. `Exposing the Truth: Real Cost of living in Merida, Mexico 2024` — **15,550 vistas** (20:15, **12 capítulos exactos**)
@@ -154,7 +154,7 @@
 - **Canal verificado:** `https://www.youtube.com/channel/UCikVWLnz7AVCCoRrY5en80w` (`31` videos · `9,864` vistas totales · #1 `Now Hiring Agents | Join the #1 eXp Team in Florida!` con `8,800` vistas).
 - **Diagnóstico honesto:** Verónica Figueroa es una líder gigante de la industria inmobiliaria (mega-equipo de más de 2,000 casas/año en Orlando, eXp/PLACE, conferencista e invitada recurrente en pódcasts de liderazgo), pero **su canal de YouTube está orientado a reclutar agentes y liderazgo de equipos, NO a atraer compradores o vendedores de casas**.
 - **Qué SÍ tomar de ella:** su presencia ejecutiva, claridad de marca personal y visión de sistemas.
-- **Qué NO copiar en YouTube:** su estructura de canal ni sus temas corporativos internos (para atraer familias y propietarios en San Pedro y Monterrey, los modelos correctos son **Sandy Erhard**, **Felipe Padilla**, **Shannon Gillette**, **Meghan y Noe** y **Rosina Montero**).
+- **Qué NO copiar en YouTube:** su estructura de canal ni sus temas corporativos internos (para atraer familias y propietarios en San Pedro y Monterrey, los modelos correctos son **Sandy Erhard**, **Felipe Padilla**, **Shannon Gillette**, **Emilia Videgaray**, **Meghan y Noé** y **Rosina Montero**).
 
 ### 2.7 Emilia Videgaray (Puerto Vallarta y Riviera Nayarit, México)
 - **Canal verificado:** `https://www.youtube.com/channel/UCFhEFtvZ-VLdtCAwVV3_eHg` (`1,670` suscriptores · `65` videos · `162,785` vistas totales · **4 videos ≥ 10,000 vistas**).
@@ -186,7 +186,7 @@ Al cruzar a **Mike Sherrard**, **Vane Monroe** y los **7 agentes verificados**, 
 | **2. Gancho en los primeros 10–15 s** | Entrar directo a un error caro o paradoja real sin saludos largos (Sandy `58k` y `35k`, Vane Monroe). | Gancho directo en 15 s → presentación breve de Caty (15 s) → entrar de inmediato al primer dato o mapa. |
 | **3. Miniaturas sobrias de 3–5 palabras** | Limpieza y legibilidad tipo Sandy `#119`, Rosina Montero y Shannon Gillette (descartando neón/emojis de Felipe y Meghan). | **Montserrat** >= 60 px, **Azul Tinta `#1F2A44`**, **Hueso `#F7F3EC`**, detalle fino **Champaña `#A88B5C`**, foto real propia + prueba A/B de 2–3 variantes en YouTube Studio. |
 | **4. Grabación bloque por bloque** | Enseñado por Vane Monroe (1 punto a la vez con pausa) + sencillez de equipo de Gail DeMarco y Peter Twolan. | Ideal para el déficit de atención de Caty: revisar y grabar **bloque por bloque**, sin memorizar 12 minutos de corrido. |
-| **5. Capítulos + Shorts puente** | Capítulos detallados tipo Meghan y Noe (12 capítulos) y Rosina + clips verticales enlazados al video largo. | Capítulos exactos en el 100 % de videos + 2–3 Shorts puente en las primeras 2 semanas (editados por Astra 6.3 con cadencia 2.0–3.0 s, `docs/RULES-EDICION.md`). |
+| **5. Capítulos + Shorts puente** | Capítulos detallados tipo Meghan y Noé (12 capítulos) y Rosina + clips verticales enlazados al video largo. | Capítulos exactos en el 100 % de videos + 2–3 Shorts puente en las primeras 2 semanas (editados por Astra 6.3 con cadencia 2.0–3.0 s, `docs/RULES-EDICION.md`). |
 | **6. Constancia semanal + actualización anual** | Sandy (`122` videos), Felipe (`223`), Shannon (`789`), Rosina (`112`) — todos superan los 100 videos y refrescan sus hits cada año (`2025`, `2026`, `2027`). | Publicar de forma constante los 10 videos ancla + la serie de 15 zonas, sumando después **recorridos cortos de 2–3 min estilo Shannon Gillette** (con tomas propias de Caty) para atraer a más propietarios vendedores. |
 
 ---
